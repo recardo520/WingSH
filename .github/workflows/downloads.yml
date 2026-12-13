@@ -1,0 +1,52 @@
+name: Installer downloads
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/downloads.yml']
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: installer-downloads
+
+jobs:
+  badge:
+    if: github.repository == 'recardo520/WingSH' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Count installer downloads across published releases
+        shell: bash
+        run: |
+          # Match the installer names in internal/update/manifest.go, not update metadata.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -se '[.[][] | select(.draft == false) | .assets[]
+              | select(.state == "uploaded")
+              | select(.name | test("^WingSH-[0-9]+\\.[0-9]+\\.[0-9]+-(macos-(arm64|x64)\\.dmg|windows-x64-Setup\\.exe|linux-(amd64|arm64)\\.(deb|rpm|AppImage))$"))
+              | .download_count] | add // 0
+              | {schemaVersion: 1, label: "installer downloads", message: tostring, color: "blue"}' \
+              > "$RUNNER_TEMP/installers.json"
+      - name: Publish only when the count changes
+        shell: bash
+        run: |
+          gh auth setup-git
+          git init -b badges
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          branch=$(git ls-remote --heads origin refs/heads/badges)
+          if [[ -n "$branch" ]]; then
+            git fetch --depth=1 origin refs/heads/badges
+            git checkout -B badges FETCH_HEAD
+          fi
+          cp "$RUNNER_TEMP/installers.json" installers.json
+          git add installers.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update installer download count'
+          git push origin HEAD:refs/heads/badges
