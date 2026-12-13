@@ -23,7 +23,7 @@ https://github.com/user-attachments/assets/93c3f6e7-d0aa-4735-a9e4-b471070ba5d7
 
 ### You set the goal. Your agent handles the rest.
 
-With **Auto-run** and on-demand connections enabled, your agent connects over SSH, runs commands, and uses the output to decide what to do next. It then verifies the result against your goal. You don't have to copy commands and logs back and forth between chat and the terminal.
+With **Auto-run** enabled, your AI agent uses WingSH to run commands on the servers you’ve authorized. It uses each result to decide what to do next and checks whether it met your goal. No more copying commands and logs between chat and the terminal.
 
 ```mermaid
 flowchart LR
