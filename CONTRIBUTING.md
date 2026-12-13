@@ -1,16 +1,16 @@
-# 参与 WingSH 开发
+# Contributing to WingSH
 
-欢迎修复问题、改进文档或提交新功能。**如果问题可能导致越权、凭据泄露或隐私保护失效，请先按[安全策略](SECURITY.md)私下报告，不要公开提交 Issue 或 PR。**
+Contributions that fix bugs, improve documentation, or add features are welcome. **If a problem could allow unauthorized access, expose credentials, or weaken privacy protection, report it privately through the [security policy](SECURITY.md). Do not open a public issue or pull request.**
 
-## 提交问题
+## Reporting an issue
 
-- **Bug**：先搜索已有 Issue，再提供 WingSH 版本、操作系统和架构、复现步骤、预期与实际结果。涉及 AI 工具时，请注明工具、CLI 和 Skill 版本或来源。
-- **功能建议**：说明你想完成的任务、目前卡在哪里。涉及权限模型、数据格式或跨平台行为的大改动，建议先开 Issue 讨论。
-- **示例数据**：使用虚构主机和测试账号，例如 `web-01`、`192.0.2.10`。检查截图、终端输出和文件路径，删除真实服务器信息、凭据及个人信息。
+- **Bugs:** Search existing issues first. Include the WingSH version, operating system and architecture, reproduction steps, and expected and actual results. For issues involving an AI tool, include the tool, CLI, and Skill version or source.
+- **Feature requests:** Describe what you want to accomplish and what is blocking you. For major changes to permissions, data formats, or cross-platform behavior, open an issue for discussion first.
+- **Example data:** Use fictional hosts and test accounts such as `web-01` and `192.0.2.10`. Remove real server details, credentials, and personal information from screenshots, terminal output, and file paths.
 
-## 本地开发
+## Local development
 
-从 `main` 创建分支，在仓库根目录执行以下命令。Go 工具链以 [go.mod](go.mod) 为准，前端使用 Node.js 22 和 npm。平台依赖见[源码构建](README.md#源码构建)。
+Create a branch from `main` and run the following commands from the repository root. Use the Go version specified in [go.mod](go.mod). The frontend uses Node.js 22 and npm. See [Build from source](README.md#build-from-source) for platform dependencies.
 
 ```sh
 npm --prefix frontend ci
@@ -21,16 +21,16 @@ go test ./...
 (cd third_party/vt && go test ./...)
 ```
 
-Go 桌面端会嵌入 `frontend/dist`，首次运行 Go 测试前必须构建前端。`third_party/vt` 是独立 Go 模块，根目录的测试不会覆盖它。Windows 上可以在 Git Bash 中执行上述前端构建命令；部分 Go 测试依赖 POSIX 环境，Windows 原生检查范围见 [CI](.github/workflows/ci.yml)。
+The Go desktop app embeds `frontend/dist`, so build the frontend before running Go tests for the first time. `third_party/vt` is a separate Go module and is not covered by tests at the repository root. On Windows, run the frontend build commands above in Git Bash. Some Go tests require a POSIX environment; see [CI](.github/workflows/ci.yml) for the checks available on native Windows.
 
-按改动选择额外检查：
+Run additional checks when relevant:
 
-- **界面交互**：在 macOS 上将 `WINGSH_CHROME` 设为 Chrome 可执行文件路径，再运行 `npm --prefix frontend run test:ui`。Playwright 已锁定为开发依赖。测试使用模拟桌面接口，不需要真实 SSH 主机。
-- **并发与生命周期**：运行 `go test -race ./internal/core ./internal/desktop ./internal/ipc`，重点覆盖取消、断连、退出与恢复。
-- **桌面接口**：修改 Go 定义后运行 `npm --prefix frontend run contracts:generate`，检查并提交生成的 TypeScript 差异。公开契约变更还须核对 [Go 契约基线](internal/architecture/testdata/contracts.json)，在 PR 中说明兼容性影响。
+- **UI interactions:** On macOS, set `WINGSH_CHROME` to the Chrome executable path, then run `npm --prefix frontend run test:ui`. Playwright is pinned as a development dependency. Tests use a mock desktop API and don't require a real SSH host.
+- **Concurrency and lifecycle:** Run `go test -race ./internal/core ./internal/desktop ./internal/ipc`, with particular attention to cancellation, disconnects, shutdown, and recovery.
+- **Desktop API:** After changing Go definitions, run `npm --prefix frontend run contracts:generate` and review the generated TypeScript changes. For public contract changes, also check the [Go contract baseline](internal/architecture/testdata/contracts.json) and describe compatibility impacts in the pull request.
 
-## 提交 PR
+## Submitting a pull request
 
-1. 一个 PR 解决一个问题。保持 [Go 模块边界](internal/architecture/architecture_test.go) 和[前端分层](frontend/tests/unit/architecture.test.mjs)，不要让 CLI 或界面绕过 Core 的授权与审批。CLI 行为变更时同步核对 [Skill](skills/wingsh/SKILL.md) 示例。
-2. 修复 Bug 时尽量补充能复现原问题的回归用例。不要提交构建产物、真实凭据、私钥、本地数据库或未经脱敏的日志。
-3. 在 PR 中说明改动原因、影响范围、已验证的平台与命令，以及未验证的部分。界面变更可附脱敏截图。确认你有权按项目的 [GPL-3.0-only 许可证](LICENSE) 提交贡献，并保留第三方声明。
+1. Keep each pull request focused on one problem. Preserve the [Go module boundaries](internal/architecture/architecture_test.go) and [frontend layers](frontend/tests/unit/architecture.test.mjs). The CLI and UI must not bypass Core authorization or approval. When changing CLI behavior, update and review the examples in the [Skill](skills/wingsh/SKILL.md).
+2. For bug fixes, add a regression case that reproduces the issue when practical. Do not commit build artifacts, real credentials, private keys, local databases, or unsanitized logs.
+3. Explain the reason for the change, its scope, the platforms and commands you verified, and anything you could not verify. Include sanitized screenshots for UI changes. Confirm that you have the right to contribute the change under the project's [GPL-3.0-only license](LICENSE), and preserve third-party notices.
