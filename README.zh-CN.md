@@ -25,12 +25,7 @@ https://github.com/user-attachments/assets/39945825-8281-4bdf-8e03-59362df7135d
 
 你只需要说出目标。开启自动执行后，AI 即可通过 WingSH 操作授权的服务器，根据每一步的结果自主决定下一步，并验证目标是否达成。无需在聊天窗口和终端之间反复复制命令和日志。
 
-```mermaid
-flowchart LR
-    goal([你说出目标]) --> run[AI 执行操作] --> check[检查结果]
-    check -->|需要下一步| run
-    check -->|目标达成| done([报告结果])
-```
+![你说出目标，AI 通过 WingSH 执行命令、检查结果，按需继续操作，最后向你汇报。](docs/images/auto-run.zh-CN.svg)
 
 ### 服务器敏感信息脱敏，AI 用代号照常操作
 
@@ -47,11 +42,7 @@ flowchart LR
 
 你为每个项目指定服务器。WingSH 根据工作目录自动识别当前项目，将 AI 会话限定在这个项目授权的主机内。
 
-```mermaid
-flowchart LR
-    session([当前 AI 会话]) --> shop[商城项目] --> web["web-01 / api-01"]
-    session -. 无权访问 .-> billing[账务项目] --> db[billing-01]
-```
+![商城项目的 AI 会话可以访问 web-01 和 api-01，不能访问账务项目的 billing-01。](docs/images/project-access.zh-CN.svg)
 
 在商城项目里，AI 即使中途切换目录也不能通过 WingSH 访问 `billing-01`。如果你把同一台主机分配给两个项目，它们也会共享这台主机的任务和终端。
 

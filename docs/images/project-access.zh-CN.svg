@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="280" viewBox="0 0 880 280" role="img" aria-labelledby="title desc">
+  <title id="title">项目级主机隔离</title>
+  <desc id="desc">商城项目的 AI 会话可以访问 web-01 和 api-01，不能访问账务项目的 billing-01。</desc>
+  <style>
+    svg { --paper: #f6f8fb; --ink: #192c47; --face: #fff; --edge: #c0d5f9; --blue: #165bd3; --line: #78889e; --stop: #b6323e; }
+    @media (prefers-color-scheme: dark) {
+      svg { --paper: #151c26; --ink: #e2eaf5; --face: #202c3e; --edge: #35527c; --blue: #81b4ff; --line: #93a6bd; --stop: #ff9399; }
+    }
+    .face { fill: var(--face) }
+    .edge { fill: var(--edge) }
+    .accent { stroke: var(--blue) }
+    text { font: 600 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--ink); text-anchor: middle; }
+    .status { font-size: 19px; font-weight: 500; fill: var(--blue) }
+    .blocked { fill: var(--stop) }
+    .host { font: 500 21px 'SFMono-Regular', Consolas, monospace; text-anchor: start }
+    @media (max-width: 540px) {
+      text { font-size: 27px }
+      .status { font-size: 24px }
+      .host { font-size: 26px }
+    }
+  </style>
+  <defs>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="var(--line)"/>
+    </pattern>
+    <ellipse id="shadow" rx="48" ry="6" fill="url(#dots)" opacity=".55" stroke="none"/>
+    <g id="folder">
+      <use href="#shadow" y="34"/>
+      <path class="edge" d="M-38 21v-44q0-7 7-7h20l10 10h32q7 0 7 7v34q0 7-7 7h-62q-7 0-7-7Z"/>
+      <path class="face" d="M-37 23l7-29q1-5 7-5h61q6 0 5 6l-7 28q-1 5-7 5h-60q-7 0-6-5Z"/>
+      <path d="M-18 1h16" stroke-width="4"/>
+    </g>
+    <g id="server">
+      <path class="edge" d="M-37-5l7-7q2-2 6-2h55q6 0 6 6V3q0 3-3 6l-6 5Z"/>
+      <rect class="face" x="-38" y="-7" width="69" height="22" rx="4"/>
+      <path d="M-26 4h.5m8 0h.5" stroke-width="4.5"/>
+      <path d="M6 4h15"/>
+    </g>
+  </defs>
+  <rect width="880" height="280" rx="12" fill="var(--paper)"/>
+  <g fill="none" stroke="var(--line)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+    <path class="accent" d="M158 129h30q16 0 16-16V76q0-16 16-16h141m-10-8 10 8-10 8"/>
+    <path stroke-dasharray="6 7" d="M189 129q15 0 15 16v39q0 16 16 16h119"/>
+    <g stroke="var(--stop)" stroke-width="3">
+      <circle cx="352" cy="200" r="13"/>
+      <path d="M343 191l18 18"/>
+    </g>
+    <path d="M494 60h30q14 0 14-14v-1q0-6 7-6h42m-8-6 8 6-8 6M524 60q14 0 14 14v1q0 6 7 6h42m-8-6 8 6-8 6M494 200h93m-9-7 9 7-9 7"/>
+  </g>
+  <g stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <g transform="translate(100 60)">
+      <use href="#shadow" y="105"/>
+      <path class="edge" d="M-38 46l7-6q3-3 9-3h49q13 0 13 13v24q0 6-5 10l-6 5-43-1-12 12-6-4Z"/>
+      <path class="face" d="M-27 43h49q12 0 12 12v23q0 12-12 12H-8l-17 12V90h-2q-12 0-12-12V55q0-12 12-12Z"/>
+      <path class="accent" stroke-width="5" d="M-19 67h.5m16 0h.5m16 0h.5"/>
+    </g>
+    <use href="#folder" x="428" y="60"/>
+    <use href="#folder" x="428" y="200"/>
+    <use href="#server" x="641" y="39"/>
+    <use href="#server" x="641" y="81"/>
+    <use href="#server" x="641" y="200"/>
+  </g>
+  <text x="100" y="200">当前 AI 会话</text>
+  <text class="status" x="278" y="44">允许访问</text>
+  <text class="status blocked" x="278" y="184">无权访问</text>
+  <text x="428" y="123">商城项目</text>
+  <text x="428" y="263">账务项目</text>
+  <text class="host" x="700" y="48">web-01</text>
+  <text class="host" x="700" y="90">api-01</text>
+  <text class="host" x="700" y="209">billing-01</text>
+</svg>

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="222" viewBox="0 0 880 222" role="img" aria-labelledby="title desc">
+  <title id="title">How Auto-run works</title>
+  <desc id="desc">Your agent runs a command through WingSH and checks the result. It repeats these steps as needed, then reports back.</desc>
+  <style>
+    svg { --paper: #f6f8fb; --ink: #192c47; --face: #fff; --edge: #c0d5f9; --blue: #165bd3; --line: #78889e; }
+    @media (prefers-color-scheme: dark) {
+      svg { --paper: #151c26; --ink: #e2eaf5; --face: #202c3e; --edge: #35527c; --blue: #81b4ff; --line: #93a6bd; }
+    }
+    .face { fill: var(--face) }
+    .edge { fill: var(--edge) }
+    .accent { stroke: var(--blue) }
+    text { font: 600 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--ink); text-anchor: middle; }
+    .loop { font-size: 19px; font-weight: 500; fill: var(--blue) }
+    @media (max-width: 540px) {
+      text { font-size: 27px }
+      .loop { font-size: 22px }
+    }
+  </style>
+  <defs>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="var(--line)"/>
+    </pattern>
+    <ellipse id="shadow" cy="105" rx="48" ry="6" fill="url(#dots)" opacity=".55"/>
+    <path id="arrow" d="M-48 69H48m-9-7 9 7-9 7"/>
+  </defs>
+  <rect width="880" height="222" rx="12" fill="var(--paper)"/>
+  <g fill="none" stroke="var(--line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#arrow" x="220"/>
+    <use href="#arrow" x="440"/>
+    <use href="#arrow" x="660"/>
+    <path class="accent" d="M550 159v10q0 15-15 15h-38m-114 0h-38q-15 0-15-15v-10m-7 9 7-9 7 9"/>
+  </g>
+  <g stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <g transform="translate(110 0)">
+      <use href="#shadow" stroke="none"/>
+      <path class="edge" d="M-38 46l7-6q3-3 9-3h49q13 0 13 13v24q0 6-5 10l-6 5-43-1-12 12-6-4Z"/>
+      <path class="face" d="M-27 43h49q12 0 12 12v23q0 12-12 12H-8l-17 12V90h-2q-12 0-12-12V55q0-12 12-12Z"/>
+      <path class="accent" stroke-width="4" d="M-23 61h40m-40 12h26"/>
+    </g>
+    <g transform="translate(330 0)">
+      <use href="#shadow" stroke="none"/>
+      <path class="edge" d="M-42 45l8-6q2-2 6-2h65q7 0 7 7v43q0 4-3 6l-7 5Z"/>
+      <rect class="face" x="-44" y="43" width="81" height="56" rx="7"/>
+      <path d="M-44 56h81m-71-6.5h1m6 0h1m6 0h1"/>
+      <path class="accent" stroke-width="4" d="M-26 67l11 10-11 10m19 0h17"/>
+    </g>
+    <g transform="translate(550 0)">
+      <use href="#shadow" stroke="none"/>
+      <rect class="edge" x="-36" y="38" width="60" height="54" rx="4"/>
+      <rect class="face" x="-42" y="44" width="60" height="54" rx="4"/>
+      <path d="M-32 56h30m-30 11h18m-18 11h26m-26 10h14"/>
+      <path class="edge" d="M21 80l20 16q4 4 0 8-3 3-7 0L15 86Z"/>
+      <circle class="face" cx="6" cy="69" r="23"/>
+      <path class="accent" stroke-width="3.5" d="M-10 70h7l5-10 7 18 5-10h7"/>
+    </g>
+    <g transform="translate(770 0)">
+      <use href="#shadow" stroke="none"/>
+      <path class="edge" d="M-30 41l6-6h40l16 16v44l-6 6Z"/>
+      <path class="face" d="M-30 41h40l16 16v44h-56Z"/>
+      <path d="M10 41v16h16l6-6m-50 6h15m-15 11H7m-25 11h11m-11 11h8"/>
+      <circle cx="19" cy="85" r="19" fill="var(--blue)" stroke="var(--blue)"/>
+      <path stroke="var(--face)" stroke-width="4" d="M10 85l6 6 12-13"/>
+    </g>
+  </g>
+  <text x="110" y="142">Your goal</text>
+  <text x="330" y="142">Run command</text>
+  <text x="550" y="142">Check result</text>
+  <text x="770" y="142">Report back</text>
+  <text class="loop" x="440" y="190">Repeat</text>
+</svg>

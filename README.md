@@ -25,12 +25,7 @@ https://github.com/user-attachments/assets/93c3f6e7-d0aa-4735-a9e4-b471070ba5d7
 
 With **Auto-run** enabled, your AI agent uses WingSH to run commands on the servers you’ve authorized. It uses each result to decide what to do next and checks whether it met your goal. No more copying commands and logs between chat and the terminal.
 
-```mermaid
-flowchart LR
-    goal([Your goal]) --> run[Run a command] --> check[Check the result]
-    check -->|Next step| run
-    check -->|Goal met| done([Report back])
-```
+![You set the goal. The agent runs commands through WingSH, checks the results, and repeats as needed before reporting back.](docs/images/auto-run.svg)
 
 ### Your agent can use an alias instead of a secret
 
@@ -47,11 +42,7 @@ Turn on **Privacy Shield** to scan server output on your computer. Before your a
 
 Choose which servers each project can access. WingSH identifies the project from your working directory and binds the session to its approved servers. Here's how that works with two separate projects:
 
-```mermaid
-flowchart LR
-    session([AI session]) --> shop[Store] --> web["web-01 / api-01"]
-    session -. No access .-> billing[Billing] --> db[billing-01]
-```
+![The AI session in Store can access web-01 and api-01, but not billing-01 in Billing.](docs/images/project-access.svg)
 
 An agent working on the store can't use WingSH to reach `billing-01`, even if it changes directories. If you link the same host to both projects, they share that host's jobs and terminals.
 
