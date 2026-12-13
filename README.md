@@ -6,12 +6,12 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-**Run your servers with a single prompt.**
+**Let AI manage your servers safely.**
 
-WingSH is an open-source desktop SSH client.<br>
-With one Skill, your agent can deploy apps, run health checks, diagnose issues, apply fixes, and verify the results.
+WingSH is an open-source desktop SSH client for macOS, Windows, and Linux.<br>
+Install one Skill and your AI agent can run commands and verify the results for you.
 
-**End-to-end automation · Local redaction · Project-scoped server access**
+**Full automation · Sensitive data masking · Project-level server isolation**
 
 [Download WingSH](https://github.com/recardo520/WingSH/releases/latest) · [Quick start](#quick-start) · [AI tools](#supported-ai-tools) · [Screenshots](#screenshots) · [Build from source](#build-from-source)
 
@@ -23,25 +23,25 @@ https://github.com/user-attachments/assets/93c3f6e7-d0aa-4735-a9e4-b471070ba5d7
 
 ## Still copying commands from chat into your terminal?
 
-### Let your agent run the commands and verify the result
+### You set the goal. Your agent handles the rest.
 
-No more pasting logs into chat, running the suggested command, then copying the output back. With auto-run and on-demand connections enabled, your agent works over SSH, reads each result, and decides what to do next. After a fix, it checks whether the service is actually back online.
+With **Auto-run** and on-demand connections enabled, your agent can connect over SSH, run a command, and use the output to decide what to do next. It checks the final result against your goal. You don't have to relay commands and logs between chat and the terminal.
 
-### Keep server data private without interrupting the work
+### Your agent can use an alias instead of a secret
 
-With [Privacy Shield](#privacy-shield) enabled, WingSH scans server output on your computer. It replaces detected values such as database passwords, API keys, login tokens, server IPs, and customer phone numbers with aliases before your agent sees them.
+Turn on [Privacy Shield](#privacy-shield) to mask sensitive server output on your computer. Before your agent sees the output, WingSH replaces detected database passwords, API keys, login tokens, server IPs, and customer phone numbers with aliases.
 
-**Your agent can use those aliases in its next command.** WingSH checks the target host, permissions, and intended use, then resolves permitted aliases locally before execution. You don't have to paste the original values into chat or give the agent your SSH password or private key.
+**Your agent can use the same alias in its next command.** WingSH checks the target, permissions, and intended use, then restores the original value locally before running the command. You don't need to paste the secret into chat or share your SSH password or private key.
 
-### Give each project its own set of servers
+### Your agent can only reach servers approved for the current project
 
-Your website, store, and billing system can each have a separate host list. WingSH identifies the project from the working directory and binds the session to its authorized hosts. **An agent working on the store can't use WingSH to reach a server reserved for billing.**
+You choose which servers each project can use. WingSH identifies the project from your working directory and binds the session to it. **Even if your agent changes directories, it can't use WingSH to reach a server reserved for another project.**
 
-## Keep the tools you already use
+---
 
-- **Take over and hand back control.** Watch the session live, step in to enter a verification code, then click **Let AI continue**. [Set permissions per host](#permissions-and-terminal-handoff) to run automatically, review each request, or turn off AI access.
-- **Connect your agent with one Skill.** Select Claude Code, Codex, Gemini CLI, or another [supported tool](#supported-ai-tools) and install the Skill. Keep your existing AI account. WingSH doesn't need a separate API key.
-- **Prefer to SSH in yourself?** Use tabbed terminals, transfer files over SFTP, and monitor server resources on macOS, Windows, and Linux, even when your agent isn't running.
+- **Take over anytime.** Watch the session live, step in, then click **Let AI continue**. [Choose per server](#permissions-and-terminal-handoff) whether to allow automatic execution, review each request, or disable AI access.
+- **Keep your AI tool.** Install the WingSH Skill in Claude Code, Codex, Gemini CLI, or another [supported tool](#supported-ai-tools). Use your existing account without a separate API key for WingSH.
+- **Prefer to SSH in yourself?** Open a terminal, transfer files over SFTP, or monitor server resources in the same app, even when your agent is offline.
 
 ## Quick start
 
@@ -63,17 +63,17 @@ Official builds check for updates daily by default. In **Settings → Software U
 </details>
 
 > [!IMPORTANT]
-> The **Add Host** form defaults to **Auto-run** with on-demand auto-connect enabled. For manual review, choose **Ask every time**, turn off auto-connect, and clear the selections under **Auto-approve read-only inspections**.
+> New hosts default to **Auto-run** and on-demand connections. **Privacy Shield is off by default.** To review every request, choose **Ask every time**, turn off auto-connect, and deselect all **Auto-approve read-only inspections** options.
 
-1. **Add a test host.** Open **Hosts → Add Host** or **Settings → SSH Config Import**. Connect manually and verify the SSH host fingerprint.
-2. **Limit access.** In **Projects → New workspace**, select your local project directory and link only the hosts the agent should be able to access.
-3. **Enable Privacy Shield.** It is off by default. In **Privacy → Rules & model**, select **Built-in rules**, include your test host in the scope, and save before asking the agent to read logs or files.
-4. **Set up your agent.** In **AI Setup**, select the tools you use and click **Install to selected**. WingSH installs the [Skill](skills/wingsh/SKILL.md) and sets up the bundled CLI as needed. No separate CLI download or API key is required for WingSH.
-5. **Check the scope.** Keep WingSH running. Open a new conversation in the project directory and paste the prompt from **AI Setup → First test**, or ask:
+1. **Add a test server.** Use **Hosts → Add Host** or **Settings → SSH Config Import**. Connect manually and verify the SSH host fingerprint.
+2. **Link it to a project.** In **Projects → New workspace**, select your local project folder and link only the servers you want your agent to access.
+3. **Enable Privacy Shield.** Under **Privacy → Rules & model**, choose **Built-in rules**, include the test server, and save before your agent reads logs or files.
+4. **Install the [Skill](skills/wingsh/SKILL.md).** In **AI Setup**, choose your AI tool and click **Install to selected**. WingSH configures the bundled CLI for you.
+5. **Check access.** Keep WingSH open and start a new chat in the project folder. Use **AI Setup → First test** or ask:
 
 > Use WingSH to list the servers available to this project. Don't connect or run remote commands.
 
-Check that the list matches the hosts you linked. If not, review the project directory, linked hosts, and session permissions before continuing.
+The list should match the servers you linked. If it does, try an [everyday task](#everyday-tasks-and-recovery). If it doesn't, check the project folder, linked servers, and session permissions first.
 
 <details>
 <summary><strong>SSH, Skill installation, and CLI checks</strong></summary>
@@ -209,10 +209,11 @@ Project permissions apply only to requests made through WingSH. They aren't an o
 
 | Task | Example prompt |
 | --- | --- |
+| Find files | “Find last week's PDF reports in the reports folder. List their paths and sizes without reading the contents.” |
 | Check multiple hosts | “Check disk and memory only on `web-01` and `api-01`. List problems by host. Don't delete any files.” |
 | Edit a configuration | “Compare the current settings with the planned values. Change only the connection pool limit. Validate the saved configuration without restarting the service.” |
 | Deploy an app | “Use the project's existing process to deploy the build to staging. Verify the running version and health endpoint. If a step fails, tell me where it stopped.” |
-| Resume after an interruption | “Find the previous job and read the rest of its output. Don't deploy again.” |
+| Resume after an interruption | “Find the previous job and read the rest of its output. Don't run it again.” |
 
 </details>
 
