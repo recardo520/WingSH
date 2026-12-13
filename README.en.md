@@ -1,66 +1,77 @@
 <div align="center">
 
-<img src="assets/icon/appicon.png" width="88" height="88" alt="WingSH logo">
+<img src="assets/icon/appicon.png" width="80" height="80" alt="WingSH logo">
 
 # WingSH
 
 [简体中文](README.md) | **English**
 
-**Let your AI agent work on your servers without handing over your SSH keys.**
+**Run your servers with a single prompt.**
 
-WingSH is a desktop SSH client for Claude Code, Codex, and other coding agents.<br>
-Automate deployments and repairs, limit access by project, and let agents work with aliases instead of sensitive server data.
+WingSH is an open-source desktop SSH client.<br>
+With one Skill, your agent can deploy apps, run health checks, diagnose issues, apply fixes, and verify the results.
 
-[Install](#install) · [Quick start](#quick-start) · [AI tools](#supported-ai-tools) · [Privacy Shield](#privacy-shield) · [Build from source](#build-from-source)
+**End-to-end automation · Local redaction · Project-scoped server access**
 
-<sub>macOS · Windows · Linux &nbsp; / &nbsp; GPL-3.0-only</sub>
+[Download WingSH](https://github.com/recardo520/WingSH/releases/latest) · [Quick start](#quick-start) · [AI tools](#supported-ai-tools) · [Screenshots](#screenshots) · [Build from source](#build-from-source)
 
 </div>
 
-> Staging has been returning 502s since the last deploy. Find the cause, fix it, then hit the health endpoint and tell me which status code it returns.
+https://github.com/user-attachments/assets/93c3f6e7-d0aa-4735-a9e4-b471070ba5d7
 
-![An agent on web-01 corrects the upstream port, checks and reloads Nginx, and gets HTTP 200 from the health endpoint](docs/images/wingsh-workspace.png)
+## Still copying commands from chat into your terminal?
 
-<p align="center"><sub>Demo environment · Upstream port changed from 8081 to 8080. Nginx configuration passed. Health check: HTTP 200.</sub></p>
+### Let your agent run the commands and verify the result
 
-## From a 502 to a verified fix
+No more pasting logs into chat, running the suggested command, then copying the output back. With auto-run and on-demand connections enabled, your agent works over SSH, reads each result, and decides what to do next. After a fix, it checks whether the service is actually back online.
 
-- **Run the whole task.** Enable **Auto-run** and **Allow AI on-demand auto-connect** on staging. Your agent can connect, inspect logs, change the configuration, and send another request to verify recovery. Watch it work or [take over the terminal](#permissions-and-terminal-handoff) at any time.
-- **Keep secrets out of the conversation.** [Enable Privacy Shield](#privacy-shield) to replace detected passwords, API keys, and internal addresses with aliases. Your agent can reuse an alias. WingSH checks permissions and resolves it locally before execution.
-- **Scope access by project.** Start a conversation in `~/work/site` and WingSH limits the agent to the hosts assigned to that directory’s project. A production server assigned exclusively to another project stays out of reach, even if it's saved in the same app.
+### Keep server data private without interrupting the work
 
-## Install
+With [Privacy Shield](#privacy-shield) enabled, WingSH scans server output on your computer. It replaces detected values such as database passwords, API keys, login tokens, server IPs, and customer phone numbers with aliases before your agent sees them.
 
-Download the installer for your platform from [GitHub Releases](https://github.com/recardo520/WingSH/releases/latest) or [build from source](#build-from-source).
+**Your agent can use those aliases in its next command.** WingSH checks the target host, permissions, and intended use, then resolves permitted aliases locally before execution. You don't have to paste the original values into chat or give the agent your SSH password or private key.
 
-**Upgrading from v1.0.1?** Manually install v1.0.2 or later once. Official builds then check for updates automatically. You still decide when to download and install them.
+### Give each project its own set of servers
+
+Your website, store, and billing system can each have a separate host list. WingSH identifies the project from the working directory and binds the session to its authorized hosts. **An agent working on the store can't use WingSH to reach a server reserved for billing.**
+
+## Keep the tools you already use
+
+- **Take over and hand back control.** Watch the session live, step in to enter a verification code, then click **Let AI continue**. [Set permissions per host](#permissions-and-terminal-handoff) to run automatically, review each request, or turn off AI access.
+- **Connect your agent with one Skill.** Select Claude Code, Codex, Gemini CLI, or another [supported tool](#supported-ai-tools) and install the Skill. Keep your existing AI account. WingSH doesn't need a separate API key.
+- **Prefer to SSH in yourself?** Use tabbed terminals, transfer files over SFTP, and monitor server resources on macOS, Windows, and Linux, even when your agent isn't running.
+
+## Quick start
+
+[Get WingSH](https://github.com/recardo520/WingSH/releases/latest) · macOS (Apple Silicon) / Windows (x64) / Linux (x86-64)
 
 <details>
 <summary><strong>Installation and updates by platform</strong></summary>
 
-| Platform | Installation |
-| --- | --- |
-| macOS | Open the `.dmg` and drag `WingSH.app` to Applications. The app targets macOS 13.0 or later. Local builds use an ad hoc signature and are not notarized. |
-| Windows x64 | Run the installer ending in `-windows-x64-Setup.exe`, then open WingSH from the Start menu. |
-| Linux amd64 / arm64 | Install the `.deb` or `.rpm` with your package manager, or make the `.AppImage` executable and run it. Runtime dependencies include GTK 4 and WebKitGTK 6.0. |
+| Platform | File | Installation |
+| --- | --- | --- |
+| macOS 13+ · Apple Silicon | `.dmg` | Drag WingSH into Applications. The official build is ad hoc signed and not notarized by Apple. |
+| Windows · x64 | `Setup.exe` | Run the installer and open WingSH from the Start menu. |
+| Linux · x86-64 | `.deb`, `.rpm` or `.AppImage` | Use your package manager or make the AppImage executable. GTK 4 and WebKitGTK 6.0 are required. |
 
-**Updates:** Builds with updates enabled check GitHub Releases once a day. In **Settings → Software Update**, you can turn off automatic checks, check manually, or skip a version. WingSH verifies the installer after downloading it. Close active terminals and wait for transfers and jobs to finish before quitting and installing the update. WingSH won't overwrite a Skill you've edited. Review the differences in **AI Setup**.
+For Intel Macs or ARM64 Linux, see [Build from source](#build-from-source). To verify a manual download, compare its SHA-256 with `SHA256SUMS.txt` from the same release.
+
+Official builds check for updates daily by default. In **Settings → Software Update**, you can check manually or disable automatic checks. You decide when to download and install. Review changes to the Skill separately in **AI Setup**.
 
 </details>
 
-## Quick start
-
 > [!IMPORTANT]
-> **Privacy Shield is off by default.** Before your agent reads server logs or files, go to **Privacy → Rules & model**, enable protection, and check that it covers the target host.
+> The **Add Host** form defaults to **Auto-run** with on-demand auto-connect enabled. For manual review, choose **Ask every time**, turn off auto-connect, and clear the selections under **Auto-approve read-only inspections**.
 
-1. **Connect to a test server.** Under **Hosts**, add your test servers (for example, `web-01` and `api-01`) or import your SSH config. Connect manually once to verify the host key fingerprint. Start with **Ask every time** and leave auto-connect off.
-2. **Assign hosts to a project.** In **Projects**, create a project and select your local code directory, such as `~/work/site`. Select only the hosts it needs, for example `web-01` and `api-01`.
-3. **Connect your AI tool.** In **AI Setup**, install the local `wingsh` CLI and the [WingSH Skill](skills/wingsh/SKILL.md) for Claude Code, Codex, or another tool. WingSH doesn't need a separate chat model or API key.
-4. **Verify access.** Leave WingSH running and start a conversation in `~/work/site`. Use the prompt in **AI Setup → First test** or ask:
+1. **Add a test host.** Open **Hosts → Add Host** or **Settings → SSH Config Import**. Connect manually and verify the SSH host fingerprint.
+2. **Limit access.** In **Projects → New workspace**, select your local project directory and link only the hosts the agent should be able to access.
+3. **Enable Privacy Shield.** It is off by default. In **Privacy → Rules & model**, select **Built-in rules**, include your test host in the scope, and save before asking the agent to read logs or files.
+4. **Set up your agent.** In **AI Setup**, select the tools you use and click **Install to selected**. WingSH installs the [Skill](skills/wingsh/SKILL.md) and sets up the bundled CLI as needed. No separate CLI download or API key is required for WingSH.
+5. **Check the scope.** Keep WingSH running. Open a new conversation in the project directory and paste the prompt from **AI Setup → First test**, or ask:
 
-> Use WingSH to list the servers available to this project. Don't connect to them or run remote commands yet.
+> Use WingSH to list the servers available to this project. Don't connect or run remote commands.
 
-With the setup above, only `web-01` and `api-01` should appear. If you see other hosts, check the project directory, host assignments, and session authorization before continuing.
+Check that the list matches the hosts you linked. If not, review the project directory, linked hosts, and session permissions before continuing.
 
 <details>
 <summary><strong>SSH, Skill installation, and CLI checks</strong></summary>
@@ -81,6 +92,63 @@ wingsh ls --json
 `version` shows local CLI build information only. `status` checks the desktop connection. `ls` lists hosts in the current project. If the CLI works but your agent doesn't use it, check that the conversation has loaded the Skill and that the tool can run local commands.
 
 </details>
+
+## Supported AI tools
+
+**AI Setup** can install or update the Skill directly for [26 tools](internal/desktop/skill_targets.go). WingSH lists detected tools separately and shows the Skill's source and installation path.
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/images/ai-tools/claude-code.svg" width="36" height="36" alt=""><br><strong>Claude Code</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/codex.svg" width="36" height="36" alt=""><br><strong>Codex</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/gemini-cli.svg" width="36" height="36" alt=""><br><strong>Gemini CLI</strong></td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/images/ai-tools/opencode.svg" width="36" height="36" alt=""><br><strong>OpenCode</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/copilot-cli.svg" width="36" height="36" alt=""><br><strong>GitHub Copilot</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/kimi-code.svg" width="36" height="36" alt=""><br><strong>Kimi Code</strong></td>
+</tr>
+</table>
+
+<details>
+<summary><strong>Show the other 20 tools</strong></summary>
+
+- Amp, Antigravity, Cline, CodeBuddy, DeepSeek Harness, Goose, Grok Build
+- Hermes, Kilo Code, Kiro, MiniMax Code, OpenClaw, Pi
+- Qoder, Qwen Code, TRAE, Warp, WorkBuddy, ZCode, Zed
+
+</details>
+
+WingSH also provides plugin import instructions for **Doubao**, which isn't included in the 26 tools above. Importing the Skill doesn't connect Doubao to the local CLI. For any tool, use **First test** to confirm that the current conversation has loaded the Skill and can run local commands.
+
+## Screenshots
+
+You can also use WingSH without an AI account. The desktop app includes tabbed SSH terminals, session replay, SFTP folder transfers, resource monitoring, file diffs, and redaction report exports.
+
+![Live SSH session and server metrics in the WingSH workspace](docs/images/wingsh-workspace.png)
+
+<table>
+<tr>
+<td align="center" width="50%">
+<a href="docs/images/wingsh-ai-setup-en.png"><img src="docs/images/wingsh-ai-setup-en.png" width="440" alt="AI Setup showing CLI status, detected tools, and Skill installation options"></a><br>
+<strong>AI Setup</strong><br><sub>Check the CLI and manage shared or tool-specific Skills.</sub>
+</td>
+<td align="center" width="50%">
+<a href="docs/images/wingsh-privacy.png"><img src="docs/images/wingsh-privacy.png" width="440" alt="Privacy Shield showing redactions, alias lookups, and sensitive data types"></a><br>
+<strong>Privacy Shield</strong><br><sub>See what WingSH redacted and when it restored aliases.</sub>
+</td>
+</tr>
+<tr>
+<td align="center">
+<a href="docs/images/wingsh-files.png"><img src="docs/images/wingsh-files.png" width="440" alt="SFTP browser showing remote directories, permissions, and transfers"></a><br>
+<strong>Remote files</strong><br><sub>Browse directories and transfer files or folders over SFTP.</sub>
+</td>
+<td align="center">
+<a href="docs/images/wingsh-file-edit.png"><img src="docs/images/wingsh-file-edit.png" width="440" alt="File editor showing a diff before saving changes"></a><br>
+<strong>File editing</strong><br><sub>Review diffs, validate changes, and keep encrypted backups for rollback.</sub>
+</td>
+</tr>
+</table>
 
 ## Privacy Shield
 
@@ -132,62 +200,10 @@ Project permissions apply only to requests made through WingSH. They aren't an o
 
 </details>
 
-## Supported AI tools
-
-**AI Setup** can install or update the Skill directly for **26 tools**. WingSH lists detected tools separately and shows the Skill's source and installation path.
-
-<table>
-<tr>
-<td align="center" width="33%"><img src="docs/images/ai-tools/claude-code.svg" width="36" height="36" alt=""><br><strong>Claude Code</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/codex.svg" width="36" height="36" alt=""><br><strong>Codex</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/gemini-cli.svg" width="36" height="36" alt=""><br><strong>Gemini CLI</strong></td>
-</tr>
-<tr>
-<td align="center" width="33%"><img src="docs/images/ai-tools/opencode.svg" width="36" height="36" alt=""><br><strong>OpenCode</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/copilot-cli.svg" width="36" height="36" alt=""><br><strong>GitHub Copilot</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/kimi-code.svg" width="36" height="36" alt=""><br><strong>Kimi Code</strong></td>
-</tr>
-</table>
+## Everyday tasks and recovery
 
 <details>
-<summary><strong>Show the other 20 tools</strong></summary>
-
-- Amp, Antigravity, Cline, CodeBuddy, DeepSeek Harness, Goose, Grok Build
-- Hermes, Kilo Code, Kiro, MiniMax Code, OpenClaw, Pi
-- Qoder, Qwen Code, TRAE, Warp, WorkBuddy, ZCode, Zed
-
-</details>
-
-WingSH also provides plugin import instructions for **Doubao**, which isn't included in the 26 tools above. Importing the Skill doesn't connect Doubao to the local CLI. For any tool, use **First test** to confirm that the current conversation has loaded the Skill and can run local commands.
-
-## Screenshots
-
-You can also use WingSH without an AI account. The desktop app includes tabbed SSH terminals, session replay, SFTP folder transfers, resource monitoring, file diffs, and redaction report exports.
-
-<table>
-<tr>
-<td align="center" width="50%">
-<a href="docs/images/wingsh-ai-setup.png"><img src="docs/images/wingsh-ai-setup.png" width="440" alt="AI Setup showing CLI status, detected tools, and Skill installation options"></a><br>
-<strong>AI Setup</strong><br><sub>Check the CLI and manage shared or tool-specific Skills.</sub>
-</td>
-<td align="center" width="50%">
-<a href="docs/images/wingsh-privacy.png"><img src="docs/images/wingsh-privacy.png" width="440" alt="Privacy Shield showing redactions, alias lookups, and sensitive data types"></a><br>
-<strong>Privacy Shield</strong><br><sub>See what WingSH redacted and when it restored aliases.</sub>
-</td>
-</tr>
-<tr>
-<td align="center">
-<a href="docs/images/wingsh-files.png"><img src="docs/images/wingsh-files.png" width="440" alt="SFTP browser showing remote directories, permissions, and transfers"></a><br>
-<strong>Remote files</strong><br><sub>Browse directories and transfer files or folders over SFTP.</sub>
-</td>
-<td align="center">
-<a href="docs/images/wingsh-file-edit.png"><img src="docs/images/wingsh-file-edit.png" width="440" alt="File editor showing a diff before saving changes"></a><br>
-<strong>File editing</strong><br><sub>Review diffs, validate changes, and keep encrypted backups for rollback.</sub>
-</td>
-</tr>
-</table>
-
-## Everyday tasks and recovery
+<summary><strong>Example prompts for everyday tasks</strong></summary>
 
 | Task | Example prompt |
 | --- | --- |
@@ -195,6 +211,8 @@ You can also use WingSH without an AI account. The desktop app includes tabbed S
 | Edit a configuration | “Compare the current settings with the planned values. Change only the connection pool limit. Validate the saved configuration without restarting the service.” |
 | Deploy an app | “Use the project's existing process to deploy the build to staging. Verify the running version and health endpoint. If a step fails, tell me where it stopped.” |
 | Resume after an interruption | “Find the previous job and read the rest of its output. Don't deploy again.” |
+
+</details>
 
 <details>
 <summary><strong>How do I avoid running a job twice after a timeout?</strong></summary>
@@ -216,7 +234,7 @@ The CLI's `recovery` field suggests the next step. If the status is `unknown`, c
 For managed text edits, WingSH checks the original file's hash and metadata and saves an encrypted local backup. If someone else changed the file, read it again and compare versions instead of overwriting their changes. In **Jobs → File backups**, search by project, time, or path to review a diff or start a rollback. WingSH checks the remote file again before restoring it.
 
 - AI text edits are limited to 256 KiB. Managed edits and rollbacks require Python 3 on the remote host. The total backup limit is 2 GiB.
-- Binary uploads use chunks sized to fit the available staging space. They don't get the backup and rollback support of managed text edits. AI binary downloads are limited to 16 MiB and are blocked on protected hosts.
+- Binary uploads use 512 KiB chunks and require enough free staging space. They don't get the backup and rollback support of managed text edits. AI binary downloads are limited to 16 MiB and are blocked on protected hosts.
 - Editing files directly in a terminal doesn't create these backups.
 
 </details>
@@ -231,6 +249,8 @@ WingSH handles SSH authentication locally. The CLI has no interface for exportin
 </details>
 
 ## Build from source
+
+Local builds do not check for updates unless you configure an update source and public key.
 
 Use the Go toolchain specified in [go.mod](go.mod) (1.26.11). The frontend has been tested with Node.js 22.22.0 and npm. WingSH uses Wails 3.1.0 for the desktop app and React, TypeScript, Vite, and xterm.js for the frontend.
 

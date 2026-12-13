@@ -1,66 +1,77 @@
 <div align="center">
 
-<img src="assets/icon/appicon.png" width="88" height="88" alt="WingSH Logo">
+<img src="assets/icon/appicon.png" width="80" height="80" alt="WingSH Logo">
 
 # WingSH
 
 **简体中文** | [English](README.en.md)
 
-**让 AI 直接操作服务器，SSH 私钥留在你手里。**
+**一句话，让 AI 操控服务器。**
 
-在 Claude Code、Codex 里说出目标，让 AI 自动部署、巡检、排障、修复并验证结果。<br>
-WingSH 是一款桌面 SSH 客户端，负责项目授权、服务器信息脱敏和 SSH 认证。
+WingSH 是一款开源桌面 SSH 客户端。<br>
+装一个 Skill，让你常用的 AI 直接部署应用、巡检服务器、排查故障、修复并验证结果。
 
-[安装](#安装) · [快速开始](#快速开始) · [支持的 AI 工具](#支持的-ai-工具) · [隐私防护](#隐私防护) · [源码构建](#源码构建)
+**AI 全自动操作 · 服务器隐私脱敏 · 项目级主机隔离**
 
-<sub>macOS · Windows · Linux &nbsp; / &nbsp; GPL-3.0-only</sub>
+[下载 WingSH](https://github.com/recardo520/WingSH/releases/latest) · [快速开始](#快速开始) · [支持的 AI 工具](#支持的-ai-工具) · [界面预览](#界面预览) · [源码构建](#源码构建)
 
 </div>
 
-> 测试站部署后一直报 502。查明原因，修好后再访问一次健康检查接口，告诉我返回的状态码。
+https://github.com/user-attachments/assets/39945825-8281-4bdf-8e03-59362df7135d
 
-![WingSH 中的 AI 正在操作 web-01：修正上游端口、校验并重载 Nginx，健康检查返回 HTTP 200](docs/images/wingsh-workspace.png)
+## 还在把 AI 给的命令，一条条粘贴到服务器上？
 
-<p align="center"><sub>演示环境 · 上游端口从 8081 改为 8080，Nginx 校验通过，健康检查返回 HTTP 200。</sub></p>
+### 从执行到验证，AI 全程自动完成
 
-## 从报错到验证，全程不用来回复制命令和日志
+不用再把日志贴给 AI，等它给出命令，执行完再把结果贴回去。开启自动执行和按需自动连接后，你只需要说出目标。AI 直接通过 SSH 查看服务器状态，根据执行结果决定下一步，修复后再检查服务是否真的恢复。
 
-- **自动执行。** 测试机开启「自动执行」和「允许 AI 按需自动连接」后，AI 可以自己连上服务器、查看日志、修改配置，再发一次请求确认服务恢复。你可以在桌面查看执行过程，随时[接管终端](#权限与人工接管)。
-- **服务器隐私脱敏。** [开启防护](#隐私防护)后，WingSH 把识别出的密码、API 密钥和内网地址替换成代号。AI 看到的是代号，执行时由 WingSH 核对权限并在本机还原。
-- **项目级主机隔离。** WingSH 按工作目录识别项目。在 `~/work/site` 里打开 AI，它只能通过 WingSH 访问网站项目授权的主机，不能操作只分配给其他项目的服务器。
+### 服务器隐私脱敏，AI 用代号继续操作
 
-## 安装
+开启[隐私防护](#隐私防护)后，WingSH 在本机把服务器输出中识别到的数据库密码、API 密钥、登录凭证、服务器 IP 和客户手机号等替换成代号。
 
-从 [GitHub Releases](https://github.com/recardo520/WingSH/releases/latest) 下载对应平台的安装包，也可以[从源码构建](#源码构建)。
+AI 在下一条命令里直接使用代号。执行前，WingSH 核对目标主机、权限和用途，确认无误后在本机将代号还原。你不用把原文补发给 AI，也不用把 SSH 密码或私钥交给它。
 
-**从 v1.0.1 升级？** 请手动安装一次 v1.0.2 或更高版本。之后，官方安装包会自动检查更新，下载和安装仍需你确认。
+### 不同项目，各用各的服务器
 
-<details>
-<summary><strong>各平台安装与更新说明</strong></summary>
+官网、商城、账务系统可以各自绑定不同的服务器。WingSH 根据工作目录自动识别当前项目，把 AI 会话限定在这个项目授权的主机内。**在商城项目里，AI 无法通过 WingSH 操作只分配给账务系统的服务器。**
 
-| 平台 | 安装方式 |
-| --- | --- |
-| macOS | 打开 `.dmg`，将 `WingSH.app` 拖入「应用程序」。构建目标为 macOS 13.0 及以上，本地构建使用临时签名，未公证。 |
-| Windows x64 | 运行以 `-windows-x64-Setup.exe` 结尾的安装程序，安装后从开始菜单启动 WingSH。 |
-| Linux amd64 / arm64 | 用系统包管理器安装 `.deb` 或 `.rpm`，或为 `.AppImage` 添加执行权限后启动。需满足 GTK 4、WebKitGTK 6.0 等运行依赖。 |
+## 继续用你熟悉的工具
 
-**更新 WingSH**：启用更新的发行版每天从 GitHub Releases 检查一次。可在「设置 → 软件更新」关闭自动检查、手动检查或跳过某个版本。点击下载后会校验安装包；关闭活动终端并等传输和任务结束后，再确认退出并按上表安装。更新不会自动覆盖你修改过的 Skill，可在「AI 接入」中查看差异。
-
-</details>
+- **随时接管，再交还 AI。** 实时查看执行过程，遇到验证码等需要本人处理的步骤，接管终端，处理完点「让 AI 继续」。每台主机都能单独设置[自动执行、逐条审批或禁止 AI](#权限与人工接管)。
+- **接入你常用的 AI，只需一个 Skill。** 在 WingSH 里选择 Claude Code、Codex、Gemini CLI 等[支持的工具](#支持的-ai-工具)，安装 Skill 即可沿用已有的 AI 账号，无需另配 API 密钥。
+- **想自己连服务器？不用换工具。** 在 macOS、Windows 和 Linux 上，直接用多标签 SSH 终端、SFTP 文件传输和资源监控，不用启动 AI。
 
 ## 快速开始
 
-> [!IMPORTANT]
-> **隐私防护默认关闭。** 让 AI 读取服务器日志或文件之前，先在「隐私 → 规则与模型」开启防护，并确认目标主机在保护范围内。
+[获取 WingSH](https://github.com/recardo520/WingSH/releases/latest) · macOS（Apple Silicon） / Windows（x64） / Linux（x86-64）
 
-1. **连接测试机。** 在「主机」中添加测试机（例如 `web-01` 和 `api-01`），或导入 SSH 配置。手动连接一次，核对服务器指纹。首次试用建议选「逐条审批」，先不开启自动连接。
-2. **给项目分配主机。** 在「项目」里新建项目，选择本地代码目录 `~/work/site`，只勾选这个项目需要的主机，例如 `web-01` 和 `api-01`。
-3. **接入现有 AI 工具。** 打开「AI 接入」，安装本机 `wingsh` CLI，再为 Claude Code、Codex 等工具安装 [WingSH Skill](skills/wingsh/SKILL.md)。无需另外配置对话模型或 API Key。
-4. **验证范围。** 保持 WingSH 运行，在 `~/work/site` 开一个新对话，使用「AI 接入 → 首次测试」里的指令，或发送：
+<details>
+<summary><strong>各平台安装与软件更新</strong></summary>
+
+| 平台 | 选择文件 | 安装方式 |
+| --- | --- | --- |
+| macOS 13+ · Apple Silicon | `.dmg` | 将 WingSH 拖入「应用程序」。官方包使用临时签名，未经 Apple 公证。 |
+| Windows · x64 | `Setup.exe` | 运行安装程序，安装后从开始菜单启动。 |
+| Linux · x86-64 | `.deb`、`.rpm` 或 `.AppImage` | 用包管理器安装，或为 AppImage 添加执行权限。需要 GTK 4 和 WebKitGTK 6.0。 |
+
+Intel Mac 和 ARM64 Linux 请参考[源码构建](#源码构建)。手动下载后，可用同一版本的 `SHA256SUMS.txt` 核对安装包的 SHA-256。
+
+官方版默认每天检查更新，下载和安装由你确认。可在「设置 → 软件更新」手动检查或关闭自动检查。Skill 在「AI 接入」中单独更新，替换前可以查看差异。
+
+</details>
+
+> [!IMPORTANT]
+> **新建主机默认允许 AI 自动执行和按需自动连接。** 如需每次确认，请改选「逐条审批」，关闭自动连接，并取消「只读检查自动放行」中的勾选项。
+
+1. **添加测试机。** 在「主机 → 添加主机」录入服务器，或通过「设置 → SSH 配置导入」导入已有配置。手动连接一次，核对 SSH 指纹。
+2. **限定主机范围。** 在「项目」中点击「新建项目」，绑定本地项目目录，只勾选允许这个项目访问的服务器。
+3. **开启隐私防护。** 防护默认关闭。在「隐私 → 规则与模型」选择「内置规则」，确认保护范围包含测试机后保存，再让 AI 读取日志或文件。
+4. **给 AI 安装 Skill。** 打开「AI 接入」，勾选你使用的工具，点击「安装到所选工具」。WingSH 会安装 [Skill](skills/wingsh/SKILL.md)，并按需配置内置的 CLI。无需单独下载 CLI，也不用为 WingSH 另配 API 密钥。
+5. **验证授权。** 保持 WingSH 运行，在项目目录里打开新的 AI 对话，复制「AI 接入 → 首次测试」里的指令，或直接说：
 
 > 用 WingSH 列出当前项目能访问的服务器。先不要连接，也不要执行远程命令。
 
-按上面的配置，列表里应该只有 `web-01` 和 `api-01`。如果出现其他主机，先核对项目目录、关联主机和会话授权。
+确认列表与项目授权的主机一致。如果出现其他主机，先检查项目目录、关联主机和会话授权。
 
 <details>
 <summary><strong>连接、Skill 安装与 CLI 自检</strong></summary>
@@ -81,6 +92,63 @@ wingsh ls --json
 `version` 只显示本地 CLI 构建信息；`status` 检查桌面连接；`ls` 列出当前项目的主机。若 CLI 可以使用但 AI 不会调用，检查对应工具是否加载了 Skill，以及它是否允许执行本机命令。
 
 </details>
+
+## 支持的 AI 工具
+
+「AI 接入」支持为 [26 个工具](internal/desktop/skill_targets.go) 安装或更新 Skill。桌面端会区分已检测到的工具和其他可选工具，显示 Skill 的来源和安装路径。
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/images/ai-tools/claude-code.svg" width="36" height="36" alt=""><br><strong>Claude Code</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/codex.svg" width="36" height="36" alt=""><br><strong>Codex</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/gemini-cli.svg" width="36" height="36" alt=""><br><strong>Gemini CLI</strong></td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/images/ai-tools/opencode.svg" width="36" height="36" alt=""><br><strong>OpenCode</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/copilot-cli.svg" width="36" height="36" alt=""><br><strong>GitHub Copilot</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/kimi-code.svg" width="36" height="36" alt=""><br><strong>Kimi Code</strong></td>
+</tr>
+</table>
+
+<details>
+<summary><strong>查看其余 20 个工具</strong></summary>
+
+- Amp、Antigravity、Cline、CodeBuddy、DeepSeek Harness、Goose、Grok Build
+- Hermes、Kilo Code、Kiro、MiniMax Code、OpenClaw、Pi
+- Qoder、Qwen Code、TRAE、Warp、WorkBuddy、ZCode、Zed
+
+</details>
+
+**豆包**另提供插件导入指引，不计入上述 26 个工具。导入 Skill 不会自动连接本机 CLI。对任何工具，安装成功都不代表当前会话已加载 Skill 或具备本机命令执行权限，请用「首次测试」确认。
+
+## 界面预览
+
+桌面端也可以独立使用：多标签 SSH 终端、历史回放、SFTP 文件夹传输、资源状态、文件差异对比和脱敏报告导出都不需要 AI 账号。
+
+![WingSH 工作区：查看 SSH 终端、AI 执行过程和服务器资源状态](docs/images/wingsh-workspace.png)
+
+<table>
+<tr>
+<td align="center" width="50%">
+<a href="docs/images/wingsh-ai-setup.png"><img src="docs/images/wingsh-ai-setup.png" width="440" alt="AI 接入：CLI 状态、工具检测和 Skill 安装"></a><br>
+<strong>AI 接入</strong><br><sub>检查 CLI 状态，管理全局和工具专属的 Skill</sub>
+</td>
+<td align="center" width="50%">
+<a href="docs/images/wingsh-privacy.png"><img src="docs/images/wingsh-privacy.png" width="440" alt="隐私防护：本机脱敏、代号还原与保护统计"></a><br>
+<strong>隐私防护</strong><br><sub>查看替换次数、代号还原和敏感信息分布</sub>
+</td>
+</tr>
+<tr>
+<td align="center">
+<a href="docs/images/wingsh-files.png"><img src="docs/images/wingsh-files.png" width="440" alt="SFTP 文件管理：远程目录、文件权限和上传下载"></a><br>
+<strong>远程文件</strong><br><sub>浏览目录，上传、下载文件与文件夹</sub>
+</td>
+<td align="center">
+<a href="docs/images/wingsh-file-edit.png"><img src="docs/images/wingsh-file-edit.png" width="440" alt="安全编辑：文件内容、修改对比与保存"></a><br>
+<strong>安全编辑</strong><br><sub>检查差异，校验后保存，保留加密备份用于回滚</sub>
+</td>
+</tr>
+</table>
 
 ## 隐私防护
 
@@ -132,62 +200,10 @@ AI 首次访问时，WingSH 核验本机 CLI 进程的实际工作目录，匹�
 
 </details>
 
-## 支持的 AI 工具
-
-「AI 接入」可以为 **26 个工具**直接安装或更新 Skill。桌面端会区分已检测到的工具和其他可选工具，显示 Skill 的来源和安装路径。
-
-<table>
-<tr>
-<td align="center" width="33%"><img src="docs/images/ai-tools/claude-code.svg" width="36" height="36" alt=""><br><strong>Claude Code</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/codex.svg" width="36" height="36" alt=""><br><strong>Codex</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/gemini-cli.svg" width="36" height="36" alt=""><br><strong>Gemini CLI</strong></td>
-</tr>
-<tr>
-<td align="center" width="33%"><img src="docs/images/ai-tools/opencode.svg" width="36" height="36" alt=""><br><strong>OpenCode</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/copilot-cli.svg" width="36" height="36" alt=""><br><strong>GitHub Copilot</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/kimi-code.svg" width="36" height="36" alt=""><br><strong>Kimi Code</strong></td>
-</tr>
-</table>
+## 日常操作与恢复
 
 <details>
-<summary><strong>查看其余 20 个工具</strong></summary>
-
-- Amp、Antigravity、Cline、CodeBuddy、DeepSeek Harness、Goose、Grok Build
-- Hermes、Kilo Code、Kiro、MiniMax Code、OpenClaw、Pi
-- Qoder、Qwen Code、TRAE、Warp、WorkBuddy、ZCode、Zed
-
-</details>
-
-**豆包**另提供插件导入指引，不计入上述 26 个工具。导入 Skill 不会自动连接本机 CLI。对任何工具，安装成功都不代表当前会话已加载 Skill 或具备本机命令执行权限，请用「首次测试」确认。
-
-## 界面预览
-
-桌面端也可以独立使用：多标签 SSH 终端、历史回放、SFTP 文件夹传输、资源状态、文件差异对比和脱敏报告导出都不需要 AI 账号。
-
-<table>
-<tr>
-<td align="center" width="50%">
-<a href="docs/images/wingsh-ai-setup.png"><img src="docs/images/wingsh-ai-setup.png" width="440" alt="AI 接入：CLI 状态、工具检测和 Skill 安装"></a><br>
-<strong>AI 接入</strong><br><sub>检查 CLI 状态，管理全局和工具专属的 Skill</sub>
-</td>
-<td align="center" width="50%">
-<a href="docs/images/wingsh-privacy.png"><img src="docs/images/wingsh-privacy.png" width="440" alt="隐私防护：本机脱敏、代号还原与保护统计"></a><br>
-<strong>隐私防护</strong><br><sub>查看替换次数、代号还原和敏感信息分布</sub>
-</td>
-</tr>
-<tr>
-<td align="center">
-<a href="docs/images/wingsh-files.png"><img src="docs/images/wingsh-files.png" width="440" alt="SFTP 文件管理：远程目录、文件权限和上传下载"></a><br>
-<strong>远程文件</strong><br><sub>浏览目录，上传、下载文件与文件夹</sub>
-</td>
-<td align="center">
-<a href="docs/images/wingsh-file-edit.png"><img src="docs/images/wingsh-file-edit.png" width="440" alt="安全编辑：文件内容、修改对比与保存"></a><br>
-<strong>安全编辑</strong><br><sub>检查差异，校验后保存，保留加密备份用于回滚</sub>
-</td>
-</tr>
-</table>
-
-## 日常操作与恢复
+<summary><strong>巡检、配置修改、部署和任务恢复的提示词示例</strong></summary>
 
 | 场景 | 可以直接对 AI 说 |
 | --- | --- |
@@ -195,6 +211,8 @@ AI 首次访问时，WingSH 核验本机 CLI 进程的实际工作目录，匹�
 | 配置修改 | “先对比当前配置和计划值，只调整连接池上限。保存后验证配置，不要重启服务。” |
 | 应用部署 | “按项目现有流程把构建产物部署到测试机。核对运行版本和健康接口，失败时先报告执行到哪一步。” |
 | 中断后继续 | “先查询刚才的任务，接着读剩余输出。不要重新部署。” |
+
+</details>
 
 <details>
 <summary><strong>任务等待超时，怎么避免重复执行？</strong></summary>
@@ -216,7 +234,7 @@ CLI 的 `recovery` 字段会提示下一步。若状态为 `unknown`，先核对
 受控文本编辑会校验原文件哈希和元数据，在本机保留加密备份。文件已被别人修改时，应重新读取并比较，不要覆盖冲突。在「任务 → 管理文件备份」中可按项目、时间和路径查找备份，查看差异或发起回滚。回滚前会再次校验远端文件。
 
 - AI 文本编辑限 256 KiB，受控编辑和回滚需要远端 Python 3。备份总容量上限为 2 GiB。
-- 二进制上传按可用暂存空间分块处理，不提供文本编辑的备份回滚。AI 二进制下载限 16 MiB，受保护主机禁止此类下载。
+- 二进制上传按 512 KiB 分块，需有足够的暂存空间，不提供文本编辑的备份回滚。AI 二进制下载限 16 MiB，受保护主机禁止此类下载。
 - 直接在终端中修改文件不会自动生成上述编辑备份。
 
 </details>
@@ -231,6 +249,8 @@ WingSH 在本机完成 SSH 认证，CLI 不提供导出认证凭据的接口。�
 </details>
 
 ## 源码构建
+
+普通源码构建默认不检查更新，需配置更新源和公钥才可启用。
 
 项目使用 [go.mod](go.mod) 指定的 Go 工具链（1.26.11），前端已在 Node.js 22.22.0 和 npm 环境下验证。桌面端使用 Wails 3.1.0，前端使用 React、TypeScript、Vite 和 xterm.js。构建前先准备目标平台的工具：
 
