@@ -33,30 +33,20 @@ func VerifyDirectory(ctx context.Context, claimed string) (string, error) {
 		if err != nil || !filepath.IsAbs(value) {
 			return "", nil, fmt.Errorf("%w: %v", ErrDirectoryUnverified, err)
 		}
-		value, err = Normalize(value)
+		directory, info, err := normalizeDirectory(value)
 		if err != nil {
 			return "", nil, fmt.Errorf("%w: %v", ErrDirectoryUnverified, err)
 		}
-		info, err := os.Stat(value)
-		if err != nil {
-			return "", nil, fmt.Errorf("%w: %v", ErrDirectoryUnverified, err)
+		// The CLI resolves aliases before sending. Never look up an RPC-supplied
+		// path on the desktop, even to check whether it names the same directory.
+		if len(claimed) > 64<<10 || (claimed != directory && claimed != filepath.Clean(value)) {
+			return "", nil, ErrDirectoryMismatch
 		}
-		return value, info, nil
+		return directory, info, nil
 	}
-	_, before, err := read()
+	first, before, err := read()
 	if err != nil {
 		return "", err
-	}
-	if !filepath.IsAbs(claimed) || len(claimed) > 64<<10 {
-		return "", ErrDirectoryMismatch
-	}
-	canonical, err := Normalize(claimed)
-	if err != nil {
-		return "", ErrDirectoryMismatch
-	}
-	info, err := os.Stat(canonical)
-	if err != nil || !os.SameFile(before, info) {
-		return "", ErrDirectoryMismatch
 	}
 	// Recheck after path resolution so a concurrent chdir cannot silently select
 	// a project using a stale sample. The returned path comes from the OS.
@@ -64,7 +54,7 @@ func VerifyDirectory(ctx context.Context, claimed string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !os.SameFile(before, after) {
+	if first != directory || !os.SameFile(before, after) {
 		return "", ErrDirectoryMismatch
 	}
 	return directory, nil

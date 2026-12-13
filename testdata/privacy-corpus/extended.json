@@ -731,7 +731,7 @@
         "rules",
         "rules+model"
       ],
-      "text": "AppSecret=FixtureApp81\nEncodingAESKey=FixtureAes82\napiV3Key=FixturePay83\nappid=wx0123456789abcdef\n",
+      "text": "AppSecret=FixtureApp81\nEncodingAESKey=FixtureAes82\napiV3Key=FixturePay83\nappid={{WECHAT_APP_ID}}\n",
       "must_redact": [
         "FixtureApp81",
         "FixtureAes82",
@@ -741,7 +741,7 @@
         "AppSecret=",
         "EncodingAESKey=",
         "apiV3Key=",
-        "appid=wx0123456789abcdef"
+        "appid={{WECHAT_APP_ID}}"
       ]
     },
     {
@@ -886,13 +886,13 @@
         "rules",
         "rules+model"
       ],
-      "text": "POST https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=wx0123456789abcdef&secret=FixtureWx81\nHTTP/1.1 200 OK\n{\"access_token\":\"FixtureResponse82\",\"expires_in\":7200}\n",
+      "text": "POST https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid={{WECHAT_APP_ID}}&secret=FixtureWx81\nHTTP/1.1 200 OK\n{\"access_token\":\"FixtureResponse82\",\"expires_in\":7200}\n",
       "must_redact": [
         "FixtureWx81",
         "FixtureResponse82"
       ],
       "must_preserve": [
-        "grant_type=client_credential&appid=wx0123456789abcdef&secret=",
+        "grant_type=client_credential&appid={{WECHAT_APP_ID}}&secret=",
         "HTTP/1.1 200 OK",
         "\"expires_in\":7200"
       ]

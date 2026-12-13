@@ -83,8 +83,8 @@ func TestTencentAndMiniAppCredentialsAcrossReadPaths(t *testing.T) {
 
 func TestMiniAppPublicConfigurationRemainsReadable(t *testing.T) {
 	for _, input := range []string{
-		`{"appid":"wx0123456789abcdef","client_key":"public-miniapp","grant_type":"client_credential"}`,
-		"appId=wx0123456789abcdef\nappVersion=1.24.0\napiPath=/sns/jscode2session\n",
+		`{"appid":"` + fixtureWeChatAppID + `","client_key":"public-miniapp","grant_type":"client_credential"}`,
+		"appId=" + fixtureWeChatAppID + "\nappVersion=1.24.0\napiPath=/sns/jscode2session\n",
 		"token_count=12\nsecret_enabled=true\nsession_key_length=24\nappSecretLength=32\nsecretIdLength=36\n",
 		"accessTokenExpiresIn=7200\nsecretKeyVersion=2\nEncodingAESKeyEnabled=true\n",
 		"AKIDexample\npackage_AKID" + strings.Repeat("a", 32),
@@ -98,13 +98,13 @@ func TestMiniAppPublicConfigurationRemainsReadable(t *testing.T) {
 
 func TestMiniAppCredentialURLPreservesOtherParameters(t *testing.T) {
 	for _, value := range []string{"fictional-secret", "fictional%26secret%3Dtail", "fictional+secret/with=padding=="} {
-		input := "https://api.weixin.qq.com/sns/jscode2session?appid=wx0123456789abcdef&secret=" + value + "&grant_type=authorization_code#documentation"
+		input := "https://api.weixin.qq.com/sns/jscode2session?appid=" + fixtureWeChatAppID + "&secret=" + value + "&grant_type=authorization_code#documentation"
 		c := ruleConfig()
 		c.Network = false
 		e := New(c, nil)
 		e.HostID = "fixture"
 		safe := e.Text(input)
-		if strings.Contains(safe, value) || !strings.Contains(safe, "?appid=wx0123456789abcdef&secret=") || !strings.Contains(safe, "&grant_type=authorization_code#documentation") {
+		if strings.Contains(safe, value) || !strings.Contains(safe, "?appid="+fixtureWeChatAppID+"&secret=") || !strings.Contains(safe, "&grant_type=authorization_code#documentation") {
 			t.Fatal("URL credential leaked or public query parameters lost", safe)
 		}
 		restored, _, err := e.Map.Restore(safe, "fixture", 4096)

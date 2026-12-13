@@ -6,7 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"golang.org/x/crypto/ssh"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/ssh"
 	"wingsh/internal/protocol"
 	"wingsh/internal/store"
 )
@@ -239,6 +240,23 @@ func TestStreamingUploadLostCommitReplyIsVerified(t *testing.T) {
 	}
 }
 
+// Pause at the requested upload phase, then replay the original stdin to Python.
+func interceptUploadProbe(inspect func(string)) func(string, ssh.Channel) uint32 {
+	return func(command string, ch ssh.Channel) uint32 {
+		if !strings.Contains(command, "python3") || !strings.Contains(command, "-I -c") {
+			return localAgentlessExec(command, ch)
+		}
+		input, err := io.ReadAll(io.LimitReader(ch, 4096))
+		if err != nil || len(input) == 4096 {
+			return 1
+		}
+		if name, ok := bytes.CutPrefix(input, []byte("upload\x00")); ok {
+			inspect(string(name))
+		}
+		return localAgentlessExecInput(command, ch, bytes.NewReader(input))
+	}
+}
+
 func TestStreamingUploadCancelAndPermissionRevocation(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("requires the Linux SSH/SFTP filesystem fixture")
@@ -249,13 +267,12 @@ func TestStreamingUploadCancelAndPermissionRevocation(t *testing.T) {
 			unblock := sync.OnceFunc(func() { close(release) })
 			defer unblock()
 			var reachedOnce sync.Once
-			h := startSFTPLoopbackWithExec(t, "auto", 2, func(command string, ch ssh.Channel) uint32 {
-				if strings.Contains(command, ".wingsh-config-") && strings.Contains(command, " upload") {
+			h := startSFTPLoopbackWithExec(t, "auto", 2, interceptUploadProbe(func(name string) {
+				if strings.HasPrefix(filepath.Base(name), ".wingsh-config-") {
 					reachedOnce.Do(func() { close(reached) })
 					<-release
 				}
-				return localAgentlessExec(command, ch)
-			})
+			}))
 			dir, err := filepath.EvalSymlinks(h.remoteHome)
 			if err != nil {
 				t.Fatal(err)
@@ -318,13 +335,12 @@ func TestUploadPreparationAdmission(t *testing.T) {
 			release := make(chan struct{})
 			unblock := sync.OnceFunc(func() { close(release) })
 			defer unblock()
-			h := startSFTPLoopbackWithExec(t, "confirm", 4, func(command string, ch ssh.Channel) uint32 {
-				if strings.Contains(command, " upload;") && !strings.Contains(command, ".wingsh-config-") {
+			h := startSFTPLoopbackWithExec(t, "confirm", 4, interceptUploadProbe(func(name string) {
+				if filepath.Base(name) == "existing-artifact" {
 					reached <- struct{}{}
 					<-release
 				}
-				return localAgentlessExec(command, ch)
-			})
+			}))
 			// Cleanup must release the fake server before the harness waits for it.
 			t.Cleanup(unblock)
 			name := filepath.Join(h.remoteHome, "existing-artifact")

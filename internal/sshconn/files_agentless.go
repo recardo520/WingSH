@@ -18,14 +18,25 @@ import (
 	"wingsh/internal/protocol"
 )
 
-// The probe is application source streamed to an isolated system Python.
+// Only built-in source enters the shell command. Send the operation and raw
+// path bytes over stdin, never through the shell or the process argument list.
+var metadataProbeCommand = `for py in /usr/bin/python3 /usr/local/bin/python3 /opt/homebrew/bin/python3; do
+ if [ -x "$py" ]; then exec "$py" -I -c ` + Quote(safeMetadataProbe) + `; fi
+done
+exit 127`
+
+func metadataProbeInput(mode, name string) []byte {
+	return []byte(mode + "\x00" + name)
+}
+
 // Unsupported filesystems/tools fail closed instead of dropping attributes.
 const safeMetadataProbe = `import os,sys,stat,json,hashlib,fcntl,array,ctypes,struct
-p=sys.argv[1]
+mode,p=sys.stdin.buffer.read().split(b'\0',1)
+if mode not in (b'metadata',b'hash',b'upload') or not p.startswith(b'/'): raise ValueError('invalid metadata probe request')
 fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
 try:
  s=os.fstat(fd)
- if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.geteuid() or s.st_nlink!=1 or s.st_mode&0o7000 or (s.st_size>16777216 and sys.argv[2]=='hash'):
+ if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.geteuid() or s.st_nlink!=1 or s.st_mode&0o7000 or (s.st_size>16777216 and mode==b'hash'):
   raise RuntimeError('file ownership, links, type, mode or size cannot be preserved')
  if sys.platform=='linux':
   if os.listxattr(fd): raise RuntimeError('extended ACL/xattr/SELinux metadata requires manual editing')
@@ -49,7 +60,7 @@ try:
    count=struct.unpack_from('=I',buf.raw,offset+36)[0]
    if count not in (0,0xffffffff): raise RuntimeError('extended ACL requires manual editing')
  else: raise RuntimeError('metadata detection unsupported on this platform')
- if sys.argv[2]=='metadata':
+ if mode==b'metadata':
   print(json.dumps(dict(uid=s.st_uid,gid=s.st_gid,mode=stat.S_IMODE(s.st_mode))))
   sys.exit(0)
  h=hashlib.sha256()
@@ -58,9 +69,9 @@ try:
   b=os.read(fd,65536)
   if not b: break
   total+=len(b)
-  if total>16777216 and sys.argv[2]=='hash': raise RuntimeError('file grew beyond size limit')
+  if total>16777216 and mode==b'hash': raise RuntimeError('file grew beyond size limit')
   h.update(b)
-  if sys.argv[2]=='upload' and total%4194304<len(b):
+  if mode==b'upload' and total%4194304<len(b):
    print(json.dumps(dict(progress=total,size=s.st_size)),flush=True)
  after=os.fstat(fd)
  if (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns,after.st_ctime_ns) or total!=s.st_size:
@@ -81,8 +92,7 @@ func (c *Connection) probeFileMetadata(ctx context.Context, name string, hash bo
 	if hash {
 		mode = "hash"
 	}
-	command := "if [ -x /usr/bin/python3 ]; then exec /usr/bin/python3 -I - " + Quote(name) + " " + mode + "; elif [ -x /usr/local/bin/python3 ]; then exec /usr/local/bin/python3 -I - " + Quote(name) + " " + mode + "; elif [ -x /opt/homebrew/bin/python3 ]; then exec /opt/homebrew/bin/python3 -I - " + Quote(name) + " " + mode + "; else exit 127; fi"
-	b, err := c.controlInput(ctx, command, []byte(safeMetadataProbe), 8192)
+	b, err := c.controlInput(ctx, metadataProbeCommand, metadataProbeInput(mode, name), 8192)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()

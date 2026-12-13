@@ -10,22 +10,27 @@ import (
 )
 
 func Normalize(value string) (string, error) {
+	directory, _, err := normalizeDirectory(value)
+	return directory, err
+}
+
+func normalizeDirectory(value string) (string, os.FileInfo, error) {
 	abs, err := filepath.Abs(value)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	real, err := filepath.EvalSymlinks(abs)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	info, err := os.Stat(real)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if !info.IsDir() {
-		return "", fmt.Errorf("工作区路径必须为存在的目录: %s", value)
+		return "", nil, fmt.Errorf("工作区路径必须为存在的目录: %s", value)
 	}
-	return filepath.Clean(real), nil
+	return filepath.Clean(real), info, nil
 }
 
 func Contains(root, directory string) bool {

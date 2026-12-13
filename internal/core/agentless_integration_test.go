@@ -20,12 +20,16 @@ import (
 // Executes the fixed SSH requests against a local shell while retaining a real
 // SSH transport and real SFTP server. Only test-owned files are mutated.
 func localAgentlessExec(command string, ch ssh.Channel) uint32 {
+	return localAgentlessExecInput(command, ch, ch)
+}
+
+func localAgentlessExecInput(command string, ch ssh.Channel, input io.Reader) uint32 {
 	if strings.Contains(command, "systemd-run") {
 		_, _ = io.WriteString(ch.Stderr(), "systemd unavailable in local fixture")
 		return 127
 	}
 	cmd := exec.Command("/bin/sh", "-c", command)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = ch, ch, ch.Stderr()
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, ch, ch.Stderr()
 	err := cmd.Run()
 	if err == nil {
 		return 0
@@ -126,12 +130,17 @@ func TestAgentlessStdinInspectionAndFileLifecycle(t *testing.T) {
 }
 
 func TestAgentlessFileLifecycle(t *testing.T) {
-	h := startSFTPLoopbackWithExec(t, "confirm", 2, localAgentlessExec)
+	h := startSFTPLoopbackWithExec(t, "confirm", 2, func(command string, ch ssh.Channel) uint32 {
+		if strings.Contains(command, "metadata-probe") {
+			t.Error("file path appeared in the SSH command")
+		}
+		return localAgentlessExec(command, ch)
+	})
 	dir, err := filepath.EvalSymlinks(h.remoteHome)
 	if err != nil {
 		t.Fatal(err)
 	}
-	probe := filepath.Join(dir, "metadata-probe")
+	probe := filepath.Join(dir, "metadata-probe 中文 ' $HOME; config")
 	if err = os.WriteFile(probe, []byte("metadata"), 0600); err != nil {
 		t.Fatal(err)
 	}

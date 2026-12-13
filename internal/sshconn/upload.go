@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"strings"
 
 	"github.com/pkg/sftp"
 	"wingsh/internal/protocol"
@@ -31,6 +30,9 @@ func (w *uploadProgressWriter) Write(b []byte) (int, error) {
 // UploadSnapshot computes the digest on the server and receives only bounded
 // progress frames. Large deployments do not require downloading the file again.
 func (c *Connection) UploadSnapshot(ctx context.Context, name, phase string, progress func(string, int64, int64) error) (FileSnapshot, *protocol.FileMetadata, error) {
+	if !protocol.ValidRemoteFile(name) {
+		return FileSnapshot{}, nil, protocol.Fail("REMOTE_PATH_INVALID", "上传文件路径无效")
+	}
 	var before os.FileInfo
 	var resolved string
 	err := c.WithOrdinarySFTP(ctx, false, func(f *sftp.Client) error {
@@ -51,7 +53,6 @@ func (c *Connection) UploadSnapshot(ctx context.Context, name, phase string, pro
 	if !before.Mode().IsRegular() {
 		return FileSnapshot{}, nil, protocol.Fail("REMOTE_PATH_INVALID", "上传目标必须为真实普通文件")
 	}
-	command := "if [ -x /usr/bin/python3 ]; then exec /usr/bin/python3 -I - " + Quote(resolved) + " upload; elif [ -x /usr/local/bin/python3 ]; then exec /usr/local/bin/python3 -I - " + Quote(resolved) + " upload; elif [ -x /opt/homebrew/bin/python3 ]; then exec /opt/homebrew/bin/python3 -I - " + Quote(resolved) + " upload; else exit 127; fi"
 	session, release, err := c.ControlSession(ctx)
 	if err != nil {
 		return FileSnapshot{}, nil, err
@@ -60,14 +61,14 @@ func (c *Connection) UploadSnapshot(ctx context.Context, name, phase string, pro
 	output := &uploadProbeOutput{phase: phase, progress: progress}
 	stderr := &limitBuffer{max: 4096}
 	session.Stdout, session.Stderr = output, stderr
-	session.Stdin = strings.NewReader(safeMetadataProbe)
+	session.Stdin = bytes.NewReader(metadataProbeInput("upload", resolved))
 	if progress != nil {
 		if err = progress(phase, 0, before.Size()); err != nil {
 			return FileSnapshot{}, nil, err
 		}
 	}
 	done := make(chan error, 1)
-	go func() { done <- session.Run(command) }()
+	go func() { done <- session.Run(metadataProbeCommand) }()
 	select {
 	case err = <-done:
 	case <-ctx.Done():

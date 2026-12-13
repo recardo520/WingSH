@@ -103,8 +103,13 @@ func TestIPCPeerDirectoryComesFromClientProcess(t *testing.T) {
 	if err = os.Mkdir(actual, 0700); err != nil {
 		t.Fatal(err)
 	}
+	// Match the CLI, including on macOS where /var is a link to /private/var.
+	want, err := workspacepath.Normalize(actual)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct{ name, claim, code string }{
-		{"actual cwd", actual, ""},
+		{"actual cwd", want, ""},
 		{"forged project", t.TempDir(), "WORKSPACE_DIRECTORY_MISMATCH"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -125,7 +130,6 @@ func TestIPCPeerDirectoryComesFromClientProcess(t *testing.T) {
 			if !result.OK {
 				t.Fatalf("real peer lookup failed: %+v", result.Error)
 			}
-			want, _ := workspacepath.Normalize(actual)
 			if result.Data != want {
 				t.Fatal("server cwd substituted for client cwd", result.Data, want)
 			}

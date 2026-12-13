@@ -105,7 +105,7 @@ curl -u svc_deploy:FixtureCurlBasicPass56 -H "X-API-Key: FixtureHeaderApiKey78" 
 DINGTALK_WEBHOOK=https://oapi.dingtalk.com/robot/send?access_token=fixture_dingtalk_token_0123456789abcdef
 WECOM_WEBHOOK=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=11111111-2222-3333-4444-555555555555
 FEISHU_WEBHOOK=https://open.feishu.cn/open-apis/bot/v2/hook/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
-wechat.miniapp.appid=wx1234567890abcdef
+wechat.miniapp.appid=demo-miniapp
 wechat.miniapp.appsecret=FixtureWechatAppSecret0123456789ab
 
 === 07. 真实混合排障整段文档（Spring Boot + Nginx + docker-compose + Git diff） ===

@@ -80,7 +80,7 @@ func loadPrivacyCorpus(t *testing.T) privacyCorpusManifest {
 			t.Fatal(err)
 		}
 		var extra privacyCorpusManifest
-		if err := json.Unmarshal(extraData, &extra); err != nil {
+		if err := json.Unmarshal(redact.ExpandCredentialFixtures(extraData), &extra); err != nil {
 			t.Fatal(err)
 		}
 		manifest.Cases = append(manifest.Cases, extra.Cases...)

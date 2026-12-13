@@ -54,7 +54,7 @@ func TestVerifyDirectoryRequiresTrustedContextAndStableIdentity(t *testing.T) {
 	}
 }
 
-func TestVerifyDirectoryAcceptsDirectoryAliases(t *testing.T) {
+func TestVerifyDirectoryUsesOnlyPeerAndCLINormalizedPaths(t *testing.T) {
 	root := t.TempDir()
 	directory := filepath.Join(root, "project")
 	if err := os.Mkdir(directory, 0700); err != nil {
@@ -65,9 +65,18 @@ func TestVerifyDirectoryAcceptsDirectoryAliases(t *testing.T) {
 		t.Skipf("symlink unavailable: %v", err)
 	}
 	ctx := WithDirectoryVerifier(context.Background(), func() (string, error) { return directory, nil })
-	got, err := VerifyDirectory(ctx, alias)
-	want, _ := Normalize(directory)
-	if err != nil || got != want {
-		t.Fatal(got, want, err)
+	if _, err := VerifyDirectory(ctx, alias); !errors.Is(err, ErrDirectoryMismatch) {
+		t.Fatal("accepted an alias provided only by the caller", err)
+	}
+	claim, err := Normalize(alias) // The CLI resolves its working directory before RPC.
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, peer := range []string{directory, alias} {
+		ctx := WithDirectoryVerifier(context.Background(), func() (string, error) { return peer, nil })
+		got, err := VerifyDirectory(ctx, claim)
+		if err != nil || got != claim {
+			t.Fatal(peer, got, claim, err)
+		}
 	}
 }

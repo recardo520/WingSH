@@ -25,12 +25,14 @@ const (
 	fixtureJWT    = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.F7j2m8Q9r4T6v3X5z1C0b7N2a8D4e6F9h3K5p1Q0"
 )
 
+var fixtureWeChatAppID = "wx" + strings.Repeat("a1b2", 4)
 var fixtureFinePAT = "github_pat_" + strings.Repeat("q7W2e9R4t6Y3u8I5o1P0", 4) + "aB"
 
 // ExpandCredentialFixtures expands both the inputs and expected values before
 // the corpus readers interpret byte offsets. All replacements are ASCII.
 func ExpandCredentialFixtures(data []byte) []byte {
 	return []byte(strings.NewReplacer(
+		"{{WECHAT_APP_ID}}", fixtureWeChatAppID,
 		"{{AWS_ID}}", fixtureAWS,
 		"{{GITHUB_PAT}}", fixtureGitHub,
 		"{{GITHUB_FINE_PAT}}", fixtureFinePAT,
