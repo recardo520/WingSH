@@ -15,7 +15,7 @@ WingSH 是一款开源桌面 SSH 客户端。<br>
 
 [下载 WingSH](https://github.com/recardo520/WingSH/releases/latest) · [快速开始](#快速开始) · [支持的 AI 工具](#支持的-ai-工具) · [界面预览](#界面预览) · [源码构建](#源码构建)
 
-[![版本](https://img.shields.io/github/v/release/recardo520/WingSH?display_name=tag&label=%E7%89%88%E6%9C%AC&style=flat-square)](https://github.com/recardo520/WingSH/releases/latest) [![总下载量](https://img.shields.io/github/downloads/recardo520/WingSH/total?label=%E4%B8%8B%E8%BD%BD%E9%87%8F&style=flat-square)](https://github.com/recardo520/WingSH/releases) [![支持的 AI 工具](https://img.shields.io/badge/AI%20%E5%B7%A5%E5%85%B7-26-blue?style=flat-square)](#支持的-ai-工具) [![许可证](https://img.shields.io/github/license/recardo520/WingSH?style=flat-square)](LICENSE) [![支持平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%20%7C%20Windows%20%7C%20Linux-blue?style=flat-square)](#界面预览)
+[![CI 状态](https://img.shields.io/github/actions/workflow/status/recardo520/WingSH/ci.yml?branch=main&event=push&label=CI&style=flat-square)](https://github.com/recardo520/WingSH/actions/workflows/ci.yml?query=branch%3Amain) [![版本](https://img.shields.io/github/v/release/recardo520/WingSH?display_name=tag&label=%E7%89%88%E6%9C%AC&style=flat-square)](https://github.com/recardo520/WingSH/releases/latest) [![总下载量](https://img.shields.io/github/downloads/recardo520/WingSH/total?label=%E4%B8%8B%E8%BD%BD%E9%87%8F&style=flat-square)](https://github.com/recardo520/WingSH/releases) [![支持的 AI 工具](https://img.shields.io/badge/AI%20%E5%B7%A5%E5%85%B7-26-blue?style=flat-square)](#支持的-ai-工具) [![许可证](https://img.shields.io/github/license/recardo520/WingSH?style=flat-square)](LICENSE) [![支持平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%20%7C%20Windows%20%7C%20Linux-blue?style=flat-square)](#界面预览)
 
 </div>
 
