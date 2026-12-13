@@ -6,7 +6,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-**Let AI manage your servers safely.**
+**Let AI manage your servers automatically and safely.**
 
 WingSH is an open-source desktop SSH client.<br>
 Install one Skill to automate server tasks. You choose which servers your agent can reach and what to mask.
