@@ -1098,6 +1098,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await scenario.waitForFunction(() => window.workflowFixture.nativeLanguage === 'zh-CN');
     await scenario.getByLabel('AI 终端接管请求').getByRole('button', { name:'查看终端', exact:true }).click();
     await scenario.locator('.xterm').first().waitFor();
+    // The xterm node exists before the screen write finishes. Wait until the
+    // initial screen has rendered and the fixture's pending raw read has begun.
+    await scenario.waitForFunction(() => window.workflowFixture.calls.some(c => c.method === 'TerminalRead' && c.args[0].format === 'raw'));
     await scenario.evaluate(async () => {
       window.i18nTerminalNode = document.querySelector('.xterm');
       window.i18nTerminalReads = window.workflowFixture.calls.filter(c => c.method === 'TerminalRead').length;

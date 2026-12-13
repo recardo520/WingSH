@@ -575,6 +575,8 @@ const settleLayout=async page=>{
  const projectFilter=dialog.getByLabel('备份项目范围',{exact:true});
  await projectFilter.locator('option[value="w2"]').waitFor({state:'attached'});
  await projectFilter.selectOption('w1');
+ // selectOption waits for the input event, not the asynchronous backup reload.
+ await dialog.getByText('全选（3 条）',{exact:true}).waitFor();
  assert.equal(await dialog.getByRole('checkbox',{name:/^选择备份 /}).count(),3);
  await dialog.getByLabel('备份时间范围').selectOption('older');
  await dialog.getByText('/tmp/project-a-old',{exact:true}).waitFor();
