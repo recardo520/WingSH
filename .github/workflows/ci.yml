@@ -4,7 +4,14 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # Keep embedded files such as skills/wingsh/SKILL.md and app icons in CI.
+    paths-ignore: &docs-only
+      - 'README*.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - 'docs/**'
   pull_request:
+    paths-ignore: *docs-only
   workflow_dispatch:
 
 permissions:
