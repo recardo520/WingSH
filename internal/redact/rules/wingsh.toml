@@ -1,0 +1,64 @@
+# WingSH supplemental rules, authored from vendor documentation rather than
+# another scanner's regexes. These detect credential candidates, not validity.
+# The 20-character minimum is our false-positive policy, not a vendor length
+# guarantee. Accept a full URL-safe suffix without an upper bound so longer
+# credentials cannot leak a tail through a fixed-length match. No entropy gate
+# is applied to these distinctive prefixes. Shorter/unknown formats rely on
+# contextual credential rules and the optional model; they are not covered here.
+# A left delimiter is outside SecretGroup; no right delimiter is consumed, so
+# adjacent values separated by one character can each be detected.
+
+[[rules]]
+id = "wingsh-nvidia-api-key"
+description = "NVIDIA API credential candidate"
+# Official NIM documentation describes the nvapi- prefix.
+# https://docs.nvidia.com/nim/large-language-models/1.14.0/getting-started.html
+regex = '''(?:^|[^A-Za-z0-9_-])(nvapi-[A-Za-z0-9_-]{20,})'''
+secretGroup = 1
+keywords = ["nvapi-"]
+
+[[rules]]
+id = "wingsh-groq-api-key"
+description = "Groq API credential candidate"
+# Official production security examples use gsk_... credentials.
+# https://console.groq.com/docs/production-readiness/security-onboarding
+regex = '''(?:^|[^A-Za-z0-9_-])(gsk_[A-Za-z0-9_-]{20,})'''
+secretGroup = 1
+keywords = ["gsk_"]
+
+[[rules]]
+id = "wingsh-xai-api-key"
+description = "xAI API credential candidate"
+# Official Grok Build authentication examples use XAI_API_KEY="xai-...".
+# https://docs.x.ai/build/overview
+regex = '''(?:^|[^A-Za-z0-9_-])(xai-[A-Za-z0-9_-]{20,})'''
+secretGroup = 1
+keywords = ["xai-"]
+
+[[rules]]
+id = "wingsh-rootly-api-key"
+description = "Rootly API credential candidate"
+# Official API-key changelog documents the rootly_ prefix.
+# https://rootly.com/changelog/2023-03-02-api-key-format-improvements
+regex = '''(?:^|[^A-Za-z0-9_-])(rootly_[A-Za-z0-9_-]{20,})'''
+secretGroup = 1
+keywords = ["rootly_"]
+
+[[rules]]
+id = "wingsh-tencent-cloud-access-id"
+description = "Tencent Cloud access identifier candidate"
+# Tencent documents SecretId's AKID prefix. The minimum is WingSH's
+# candidate policy, not a guarantee about every Tencent credential's length.
+# https://cloud.tencent.com/document/product/598/125419
+regex = '''(?:^|[^A-Za-z0-9_-])(AKID[A-Za-z0-9]{20,})'''
+secretGroup = 1
+keywords = ["AKID"]
+
+# Legacy sk- hexadecimal API credentials have a distinctive prefix and body.
+# This is a format candidate; it does not verify a provider or a live key.
+[[rules]]
+id = "wingsh-sk-hex-api-key"
+description = "Legacy sk- hexadecimal API credential candidate"
+regex = '''(?:^|[^A-Za-z0-9_-])(sk-[0-9a-fA-F]{32,})'''
+secretGroup = 1
+keywords = ["sk-"]

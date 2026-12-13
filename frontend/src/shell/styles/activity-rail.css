@@ -1,0 +1,147 @@
+/* Primary navigation with persistent labels. */
+.activity-rail {
+  width: 64px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--bg-tabwell);
+  border-right: 1px solid var(--line);
+  min-height: 0;
+  z-index: 2;
+}
+/* macOS native traffic lights span ~9-67px; 78px centers them cleanly inside the rail. */
+.app-window.is-mac .activity-rail {
+  width: 78px;
+}
+.rail-top {
+  height: 38px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  --wails-draggable: drag;
+}
+.rail-mark {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  --wails-draggable: no-drag;
+  transition: opacity 110ms;
+}
+.rail-mark:hover {
+  opacity: 0.88;
+}
+.rail-mark-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: block;
+}
+.app-window.is-mac .rail-mark {
+  display: none;
+}
+.rail-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+.rail-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0 10px;
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+.rail-foot .rail-btn {
+  color: var(--ink-2);
+}
+.rail-foot .rail-btn .icon {
+  width: 18px;
+  height: 18px;
+}
+.rail-foot .rail-label {
+  font-size: 11px;
+  font-weight: 600;
+}
+.rail-btn {
+  position: relative;
+  width: 52px;
+  min-height: 48px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 110ms, color 110ms;
+}
+.rail-btn .icon {
+  width: 17px;
+  height: 17px;
+}
+.rail-btn:hover {
+  background: var(--bg-hover);
+  color: var(--ink);
+}
+.rail-btn.active {
+  background: var(--bg-sel);
+  color: var(--ink);
+}
+.rail-btn.active::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 8px;
+  bottom: 8px;
+  width: 2.5px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+}
+.app-window.is-mac .rail-btn {
+  width: 58px;
+}
+.app-window.is-mac .rail-btn.active::before {
+  left: -10px;
+}
+.rail-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--bg-tabwell);
+  pointer-events: none;
+}
+.rail-btn.active .rail-dot {
+  border-color: var(--bg-sel);
+}
+.rail-dot.live {
+  background: var(--live);
+}
+.rail-dot.warn {
+  background: var(--warn);
+}
+
+.rail-label { font-size: 10px; line-height: 1.2; font-weight: 500; }

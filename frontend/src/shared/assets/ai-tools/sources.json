@@ -1,0 +1,236 @@
+{
+  "repository": "https://github.com/farion1231/cc-switch",
+  "commit": "b0950d3d7aec1bdc25b23ec89fb401349e533609",
+  "upstreamLicense": "MIT",
+  "notice": "Third-party tool marks are retained for identification. Acquiring an icon does not verify WingSH client compatibility.",
+  "assets": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "file": "claude-code.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "claude",
+      "sha256": "a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364"
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "file": "codex.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "openai",
+      "sha256": "f3cf560e84bd85915e32b887cb2abd323529be62d8b4001d2f778669b77eda35"
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "file": "gemini-cli.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "gemini",
+      "sha256": "d7161ea5a85c51d996bb7611c665e9b531db5a4092d4978ed4d6ddf6c043257d"
+    },
+    {
+      "id": "grok-build",
+      "name": "Grok Build",
+      "file": "grok-build.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "grok",
+      "sha256": "9175fc90c22655160231976c849f25a03b888d7cc0e04c5f1b987b659bb07c95"
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "file": "opencode.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "opencode",
+      "sha256": "502841005dbdb145bf7aa00c253315cb8097a12420250f3b6838b238f476c6ae"
+    },
+    {
+      "id": "hermes",
+      "name": "Hermes",
+      "file": "hermes.png",
+      "source": "src/icons/extracted/hermes.png",
+      "sourceIconKey": "hermes",
+      "sha256": "8cf371872844d07db84bc2831c4c80e6ebc7b65e448930e034ce1fde17f4bc7e"
+    },
+    {
+      "id": "pi",
+      "name": "Pi",
+      "file": "pi.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "pi",
+      "sha256": "a9c7b4b41da207b940f9360998ecf9e2b1c42f769a51c7f51d4bce42b4002141"
+    },
+    {
+      "id": "minimax-code",
+      "name": "MiniMax Code",
+      "file": "minimax-code.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "minimax",
+      "sha256": "553256ae1bb6ea442649b8229a4a2e6e5a7e2008404ebd8788b06343fb5c7c1c"
+    },
+    {
+      "id": "kimi-code",
+      "name": "Kimi Code",
+      "file": "kimi-code.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "kimi",
+      "sha256": "40faf32d978f249cd4a92a1f21394bd28daa58782dc8bf38a66b049887c144d9"
+    },
+    {
+      "id": "deepseek-harness",
+      "name": "DeepSeek Harness",
+      "file": "deepseek-harness.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "deepseek",
+      "sha256": "deba5f98a5c1796e20fcac3149bcd7eb8a32f0bdd04d048819400b1f28bd1439"
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "file": "antigravity.svg",
+      "source": "src/icons/extracted/antigravity.svg",
+      "sourceIconKey": "antigravity",
+      "sha256": "652128cf55a28bb958563ee372d0bd00208d9e6fd446f523f77aafd811eef8ca"
+    },
+    {
+      "id": "copilot-cli",
+      "name": "Copilot CLI",
+      "file": "copilot-cli.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "githubcopilot",
+      "sha256": "bbc7fddc13448236e5edea8c399d2072dc40aa5da5bca07f7a2f412405c500a3"
+    },
+    {
+      "id": "codebuddy",
+      "name": "CodeBuddy",
+      "file": "codebuddy.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "codebuddy",
+      "sha256": "abe926f4acd9d56439bb5568a267d19d5a92201dbd69ad1cf179209b5ef79f91"
+    },
+    {
+      "id": "workbuddy",
+      "name": "WorkBuddy",
+      "file": "workbuddy.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "workbuddy",
+      "sha256": "5d5cfafb466bae12f615125d407c75473da5479b5bd0424fc4773b7fdcb0ab40"
+    },
+    {
+      "id": "zcode",
+      "name": "ZCode",
+      "file": "zcode.png",
+      "source": "src/icons/extracted/zcode.png",
+      "sourceIconKey": "zcode",
+      "sha256": "edd87a182097389b0f59c07f8de283dbe433c9d37cd6e9a2a372611516ab81eb"
+    },
+    {
+      "id": "cline",
+      "file": "cline.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "cline",
+      "sha256": "ff49b7b299da68180ba89ea42f0e34cf530d59615ec286bbe25bc65b216d388d"
+    },
+    {
+      "id": "openclaw",
+      "file": "openclaw.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "openclaw",
+      "sha256": "e2b1f309570c48b32b76fd5c0e23855e4473f679ed563db9c540861f9f668b9b"
+    },
+    {
+      "id": "qoder",
+      "file": "qoder.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "qoder",
+      "sha256": "77f2759f1a8846e221e3b2bb27387b87779b24d6ee47ea80e35488508953cd10"
+    },
+    {
+      "id": "doubao",
+      "file": "doubao.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "doubao",
+      "sha256": "4c8ef236fcf9173552ccad5c028b4b71f3ae0d61678e2b9996a9d70b315c00bf"
+    },
+    {
+      "id": "github-copilot",
+      "file": "github-copilot.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "githubcopilot",
+      "sha256": "6c654b6ff65785d294977b0757619737ecd5cfbba62b8082f9be76eb9db0b9b6"
+    },
+    {
+      "id": "qwen-code",
+      "file": "qwen-code.svg",
+      "source": "src/icons/extracted/index.ts",
+      "sourceIconKey": "qwen",
+      "sha256": "e127517d17e532000b77af336e472b3a5e99e91a4a17d13c69e582ebee2b6986"
+    },
+    {
+      "id": "zed",
+      "file": "zed.svg",
+      "source": "icons/zedindustries.svg",
+      "sourceIconKey": "zedindustries",
+      "sourceCommit": "7dad6e38d8e8b8081e75d0a6d9a245e4d3f3e097",
+      "license": "CC0-1.0; trademark rights reserved by their owners",
+      "sha256": "64898f69c53e59bfa948ffe41b3cf7632f6465fad9cc130701479b22dfe7279b",
+      "repository": "https://github.com/simple-icons/simple-icons"
+    },
+    {
+      "id": "amp",
+      "file": "amp.svg",
+      "source": "icons/amp.svg",
+      "sourceIconKey": "amp",
+      "sourceCommit": "7dad6e38d8e8b8081e75d0a6d9a245e4d3f3e097",
+      "license": "CC0-1.0; trademark rights reserved by their owners",
+      "sha256": "4e9a510c6dbd64061e55fbbdb39605acbc1ac4320aaa0b442f88c3ba101bcc4e",
+      "repository": "https://github.com/simple-icons/simple-icons"
+    },
+    {
+      "id": "warp",
+      "file": "warp.svg",
+      "source": "icons/warp.svg",
+      "sourceIconKey": "warp",
+      "sourceCommit": "7dad6e38d8e8b8081e75d0a6d9a245e4d3f3e097",
+      "license": "CC0-1.0; trademark rights reserved by their owners",
+      "sha256": "8d23ae205e3ecb82b9a590b1d319b413b64533dfae2d0373bc581506b194dd06",
+      "repository": "https://github.com/simple-icons/simple-icons"
+    },
+    {
+      "id": "trae",
+      "file": "trae.svg",
+      "source": "icons/trae.svg",
+      "sourceIconKey": "trae",
+      "sourceCommit": "7dad6e38d8e8b8081e75d0a6d9a245e4d3f3e097",
+      "license": "CC0-1.0; trademark rights reserved by their owners",
+      "sha256": "d2e7da3672104a0963f0d1d5d383753ab56a0fa9c114c008bc0da2485ba3b032",
+      "repository": "https://github.com/simple-icons/simple-icons"
+    },
+    {
+      "id": "goose",
+      "file": "goose.svg",
+      "source": "block/goose/ui/desktop/src/images/icon.svg",
+      "sourceCommit": "bcf21779dd7cfaa0ad5bee9c882d8de95044bd2f",
+      "license": "Apache-2.0; logo is a third-party mark",
+      "sha256": "b4a9ab0aa1da378732f41c0e00733e7a37c9b97bab368ea6fddc25821ddbefc2",
+      "repository": "https://github.com/block/goose"
+    },
+    {
+      "id": "kilo",
+      "file": "kilo.svg",
+      "source": "Kilo-Org/kilocode/packages/kilo-console/public/kilo-logo.svg",
+      "sourceCommit": "b6b344e9bd8c1f22f335d7960495a5188b6f6426",
+      "license": "Apache-2.0; logo is a third-party mark",
+      "sha256": "86f39e181b028ca35c4459b21ace680a5c0227f88cebc07066b8e243b1c202b3",
+      "repository": "https://github.com/Kilo-Org/kilocode"
+    },
+    {
+      "id": "kiro",
+      "file": "kiro.svg",
+      "source": "https://kiro.dev/icon.svg?fe599162bb293ea0",
+      "license": "Official product mark; trademark rights reserved by Amazon",
+      "sha256": "774cbc1c7ecec8c935a6091595583d7a92fc8289d6f1db3f071c0f50c61c369f",
+      "repository": "https://kiro.dev/"
+    }
+  ]
+}

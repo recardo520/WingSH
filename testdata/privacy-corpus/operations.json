@@ -1,0 +1,402 @@
+{
+  "version": "1.0",
+  "description": "Synthetic deployment, incident response and rollback fixtures.",
+  "cases": [
+    {
+      "id": "O01-01",
+      "category": "13_mixed_real_documents",
+      "title": "部署前环境检查",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "DEPLOY version=2.4.1 build=120 status:200\nDATABASE_URL=postgres://deploy:FixtureDeployPass91@db.deploy.internal:5432/orders?sslmode=require\nHEALTH=http://127.0.0.1:8080/health\n",
+      "must_redact": [
+        "FixtureDeployPass91",
+        "db.deploy.internal"
+      ],
+      "must_preserve": [
+        "DEPLOY version=2.4.1 build=120 status:200",
+        ":5432/orders?sslmode=require",
+        "HEALTH=http://127.0.0.1:8080/health"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O02-01",
+      "category": "13_mixed_real_documents",
+      "title": "服务启动失败排障",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "Dec 03 09:10:11 app[177]: ERROR Connection refused\nCaused by: com.example.db.ConnectionFactory.local(ConnectionFactory.java:91)\npassword=\"FixtureStartup Pass92\"\nretry_count=3 timeout_ms=5000\n",
+      "must_redact": [
+        "FixtureStartup Pass92"
+      ],
+      "must_preserve": [
+        "Dec 03 09:10:11 app[177]: ERROR Connection refused",
+        "com.example.db.ConnectionFactory.local(ConnectionFactory.java:91)",
+        "retry_count=3 timeout_ms=5000"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O03-01",
+      "category": "08_k8s_containers",
+      "title": "容器启动与探针失败",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "{\"State\":{\"Status\":\"exited\",\"ExitCode\":1},\"Env\":[\"DB_PASSWORD=FixtureDockerPass93\",\"PORT=8080\"]}\nReadiness probe failed: HTTP probe failed with statuscode: 503\n",
+      "must_redact": [
+        "FixtureDockerPass93"
+      ],
+      "must_preserve": [
+        "\"ExitCode\":1",
+        "\"PORT=8080\"",
+        "Readiness probe failed: HTTP probe failed with statuscode: 503"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O04-01",
+      "category": "09_ssh_net_cli_outputs",
+      "title": "数据库认证排障",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "mysql -h db.fail.internal -P 3306 -u app -p'FixtureDb Pass94' -e 'SELECT 1'\nERROR 1045 (28000): Access denied for user 'app'\n",
+      "must_redact": [
+        "db.fail.internal",
+        "FixtureDb Pass94"
+      ],
+      "must_preserve": [
+        "-P 3306 -u ",
+        "-p'",
+        "-e 'SELECT 1'",
+        "ERROR 1045 (28000): Access denied for user "
+      ],
+      "test_streaming_and_channels": true,
+      "note": "When PII is enabled, the model may legitimately pseudonymize the database account; command flags, SQL, and the diagnostic error must remain readable."
+    },
+    {
+      "id": "O05-01",
+      "category": "09_ssh_net_cli_outputs",
+      "title": "Redis带用户名认证",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "redis-cli -h redis.ops.internal -p 6379 --user default --pass FixtureRedisPass95 PING\n(error) WRONGPASS invalid username-password pair\n",
+      "must_redact": [
+        "redis.ops.internal",
+        "FixtureRedisPass95"
+      ],
+      "must_preserve": [
+        "-p 6379 --user default --pass",
+        "(error) WRONGPASS invalid username-password pair"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O06-01",
+      "category": "03_packages_builds",
+      "title": "npm认证与公开包源",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "//registry.npmjs.org/:_authToken=FixtureNpmToken96\nregistry=https://registry.npmjs.org/\n@types/node@22.10.0\n",
+      "must_redact": [
+        "FixtureNpmToken96"
+      ],
+      "must_preserve": [
+        "//registry.npmjs.org/:_authToken=",
+        "registry=https://registry.npmjs.org/",
+        "@types/node@22.10.0"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O07-01",
+      "category": "03_packages_builds",
+      "title": "Git带凭据克隆失败",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "git clone https://deploy:FixtureGitToken97@github.com/example/app.git\nfatal: unable to access repository: The requested URL returned error: 403\n",
+      "must_redact": [
+        "FixtureGitToken97"
+      ],
+      "must_preserve": [
+        "git clone https://",
+        "@github.com/example/app.git",
+        "The requested URL returned error: 403"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O08-01",
+      "category": "05_secrets_cloud_tokens",
+      "title": "AWS CLI环境与区域",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\nAWS_SECRET_ACCESS_KEY=FixtureAwsSecret98\nAWS_SESSION_TOKEN=FixtureAwsSession98\nAWS_DEFAULT_REGION=ap-southeast-1\n",
+      "must_redact": [
+        "AKIAIOSFODNN7EXAMPLE",
+        "FixtureAwsSecret98",
+        "FixtureAwsSession98"
+      ],
+      "must_preserve": [
+        "AWS_ACCESS_KEY_ID=",
+        "AWS_SECRET_ACCESS_KEY=",
+        "AWS_SESSION_TOKEN=",
+        "AWS_DEFAULT_REGION=ap-southeast-1"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O09-01",
+      "category": "10_db_gateway_json_logs",
+      "title": "HTTP认证失败带追踪",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "HTTP/1.1 401 Unauthorized\nAuthorization: Basic Zml4dHVyZTpGaXh0dXJlSHR0cFBhc3M5OQ==\nContent-Type: application/json\n{\"status\":401,\"retry\":false}\n",
+      "must_redact": [
+        "Zml4dHVyZTpGaXh0dXJlSHR0cFBhc3M5OQ=="
+      ],
+      "must_preserve": [
+        "HTTP/1.1 401 Unauthorized",
+        "Authorization: Basic ",
+        "Content-Type: application/json",
+        "{\"status\":401,\"retry\":false}"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O10-01",
+      "category": "10_db_gateway_json_logs",
+      "title": "带编码签名的下载失败",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "GET https://downloads.example.com/artifact.tgz?signature=FixtureSignature100&expires=1800000000&response-content-type=application%2Foctet-stream\nHTTP/2 403\n",
+      "must_redact": [
+        "FixtureSignature100"
+      ],
+      "must_preserve": [
+        "https://downloads.example.com/artifact.tgz?signature=",
+        "&expires=1800000000&response-content-type=application%2Foctet-stream",
+        "HTTP/2 403"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O11-01",
+      "category": "11_domestic_ecosystems",
+      "title": "企业微信机器人请求",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "POST https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=FixtureWecomKey101\n{\"msgtype\":\"text\",\"text\":{\"content\":\"build failed\"}}\nHTTP status:200\n",
+      "must_redact": [
+        "FixtureWecomKey101"
+      ],
+      "must_preserve": [
+        "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=",
+        "{\"msgtype\":\"text\",\"text\":{\"content\":\"build failed\"}}",
+        "HTTP status:200"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O12-01",
+      "category": "11_domestic_ecosystems",
+      "title": "钉钉机器人签名请求",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "https://oapi.dingtalk.com/robot/send?access_token=FixtureDingToken102&timestamp=1800000000000&sign=FixtureDingSign102\nerrcode=0 errmsg=ok\n",
+      "must_redact": [
+        "FixtureDingToken102",
+        "FixtureDingSign102"
+      ],
+      "must_preserve": [
+        "https://oapi.dingtalk.com/robot/send?access_token=",
+        "&timestamp=1800000000000&sign=",
+        "errcode=0 errmsg=ok"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O13-01",
+      "category": "12_encodings_zh_boundaries",
+      "title": "UTF8 BOM与CRLF配置",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "﻿PORT=8080\r\nDB_PASSWORD=\"Fixture Bom Pass103\"\r\nLOG_LEVEL=info\r\n",
+      "must_redact": [
+        "Fixture Bom Pass103"
+      ],
+      "must_preserve": [
+        "﻿PORT=8080",
+        "DB_PASSWORD=\"",
+        "LOG_LEVEL=info"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O14-01",
+      "category": "12_encodings_zh_boundaries",
+      "title": "Unicode密码值与中文诊断",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "PASSWORD=\"密碼🔑Fixture104\"\n启动失败，请检查端口8080和状态码503\n",
+      "must_redact": [
+        "密碼🔑Fixture104"
+      ],
+      "must_preserve": [
+        "PASSWORD=\"",
+        "启动失败，请检查端口8080和状态码503"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O15-01",
+      "category": "04_logs_timestamps_ops",
+      "title": "无秘密的值班诊断整段",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "2026-12-03T09:10:11.123+08:00 INFO host unreachable; server error\nstatus:503 code:500 pid:177 uid:1000 line:49 port:8080\nGET https://api.weixin.qq.com/ HTTP/2\nLISTEN 0.0.0.0:8080 [::]:8080 localhost:6379\n",
+      "must_redact": [],
+      "must_preserve": [
+        "2026-12-03T09:10:11.123+08:00 INFO host unreachable; server error\nstatus:503 code:500 pid:177 uid:1000 line:49 port:8080\nGET https://api.weixin.qq.com/ HTTP/2\nLISTEN 0.0.0.0:8080 [::]:8080 localhost:6379\n"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O16-01",
+      "category": "01_code_java_spring",
+      "title": "多层异常含秘密字段",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "at com.example.test.Service.local(Service.java:12)\nSuppressed: java.lang.IllegalStateException: failed\n\tat org.example.test.Client.test(Client.java:43)\napi_key=FixtureExceptionKey106\n",
+      "must_redact": [
+        "FixtureExceptionKey106"
+      ],
+      "must_preserve": [
+        "at com.example.test.Service.local(Service.java:12)",
+        "Suppressed: java.lang.IllegalStateException: failed",
+        "org.example.test.Client.test(Client.java:43)",
+        "api_key="
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O17-01",
+      "category": "06_network_hosts_cloud",
+      "title": "网络排障保留端口与CIDR",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "connect 10.56.78.91:8443 failed\nroute 10.56.0.0/16 via 10.56.0.1\nupstream https://api.ops.internal:443/health?timeout=3\n",
+      "must_redact": [
+        "10.56.78.91",
+        "10.56.0.0",
+        "10.56.0.1",
+        "api.ops.internal"
+      ],
+      "must_preserve": [
+        ":8443 failed",
+        "/16 via",
+        ":443/health?timeout=3"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O18-01",
+      "category": "07_pii_structured_model",
+      "title": "用户工单结构化信息",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "request_id=req_abcdefghijklmnop\n{\"email\":\"fixture.user@example.com\",\"phone\":\"13800138000\",\"status\":500}\n",
+      "must_redact": [
+        "fixture.user@example.com",
+        "13800138000"
+      ],
+      "must_preserve": [
+        "request_id=req_abcdefghijklmnop",
+        "\"email\":\"",
+        "\"phone\":\"",
+        "\"status\":500"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O19-01",
+      "category": "08_k8s_containers",
+      "title": "Helm失败保留布尔与端口",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "database:\n  host: postgres.helm.internal\n  password: \"FixtureHelmPass109\"\n  port: 5432\nreadinessProbe:\n  enabled: true\n  failureThreshold: 3\n",
+      "must_redact": [
+        "postgres.helm.internal",
+        "FixtureHelmPass109"
+      ],
+      "must_preserve": [
+        "database:",
+        "password: \"",
+        "port: 5432",
+        "enabled: true",
+        "failureThreshold: 3"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "O20-01",
+      "category": "13_mixed_real_documents",
+      "title": "回滚日志秘密回显",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "Rollback started version=2.4.0\nTOKEN=FixtureRollbackToken110\nremote=db.rollback.internal:5432\nhealth status:200 duration_ms=21\nRollback complete\n",
+      "must_redact": [
+        "FixtureRollbackToken110",
+        "db.rollback.internal"
+      ],
+      "must_preserve": [
+        "Rollback started version=2.4.0",
+        "remote=",
+        ":5432",
+        "health status:200 duration_ms=21",
+        "Rollback complete"
+      ],
+      "test_streaming_and_channels": true
+    }
+  ]
+}

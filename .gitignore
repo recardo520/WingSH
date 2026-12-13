@@ -1,0 +1,83 @@
+# WingSH builds and local caches
+/bin/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/bindings/
+/.cache/
+*.tsbuildinfo
+
+# Local environment settings; keep shareable templates visible
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# SSH credentials, signing keys and certificates
+.ssh/
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+id_ed25519_wingsh_*
+*.key
+.master.key-*
+*.pem
+*.ppk
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+
+# Local databases, SQLite sidecars and backups
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.bak
+*.backup
+
+# Logs, tests and profiling
+*.log
+*.test
+*.test.exe
+*.prof
+*.pprof
+coverage.out
+coverage.html
+coverage/
+playwright-report/
+test-results/
+
+# Python tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.tmp
+
+# Local promotional assets
+/tools/promo/
+/wingsh-promo*.mp4
+/wingsh-tutorial*.mp4
+*.mp4.sb-*

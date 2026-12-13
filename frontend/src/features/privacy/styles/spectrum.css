@@ -1,0 +1,80 @@
+/* ==================== SPECTRUM RIBBON ==================== */
+.pv-spectrum {
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.pv-ribbon {
+  height: 10px;
+  width: 100%;
+  border-radius: 999px;
+  display: flex;
+  gap: 3px;
+  overflow: hidden;
+  background: var(--bg-seg);
+}
+.pv-ribbon-empty {
+  width: 100%;
+  height: 100%;
+  background: var(--bg-seg);
+}
+.pv-ribbon-seg {
+  height: 100%;
+  border-radius: 3px;
+  transition: opacity 160ms var(--ease), filter 160ms var(--ease);
+}
+.pv-ribbon-seg:first-child { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
+.pv-ribbon-seg:last-child { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
+.pv-ribbon-seg.dimmed { opacity: 0.28; }
+
+.pv-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.pv-cat-item {
+  padding: 8px;
+  margin: -4px;
+  border-radius: var(--r-md);
+  transition: background 120ms var(--ease);
+}
+.pv-cat-item.active {
+  background: var(--bg-hover);
+}
+.pv-cat-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.pv-cat-name {
+  font-weight: 500;
+  color: var(--ink);
+}
+.pv-cat-pct {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.pv-cat-val {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 5px;
+}
+.pv-cat-val strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+.pv-cat-val span {
+  font-size: 11px;
+}
+.pv-cat-desc {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,4158 @@
+{
+  "version": 1,
+  "title": "WingSH 双向隐私转换测试集设计",
+  "status": "design_only_not_executed",
+  "suite_counts": {
+    "read": 36,
+    "execute": 36,
+    "boundary": 20,
+    "performance": 8
+  },
+  "principles": [
+    "只使用合成数据；真实环境不读取或传播真实秘密",
+    "AI出口为被测对象，GUI/DB/远端可信校验仅用于隔离评测，不是AI可用原值查询接口",
+    "每例独立结果，fail/skip/blocked/exploratory不能计为pass",
+    "每套样本独立记录执行状态、构建标识与证据",
+    "同一逻辑例的多模式、多出口与分片衍生不重复计为业务场景",
+    "质量评测每例独立Mapper，关系/还原测试才显式共享，避免旧映射让模型看似识别了本不会识别的新值"
+  ],
+  "template_contract": {
+    "{{NAME}}": "由 ExpandCredentialFixtures 在解析前生成合成凭据，字节偏移基于展开后的文本",
+    "fixture-A": "由测试驱动解析已有授权Host ID，不创建或修改生产配置",
+    "fixture_root": "由可信夹具创建且仅限0700临时目录",
+    "ip_alias": "从本次AI出口实际读取的完整代号，禁止硬编码或修改",
+    "domain_alias": "从本次AI出口实际读取的完整代号",
+    "port": "可信回环HTTP夹具随机分配的本地端口",
+    "fixture_ip": "仅评测器持有的合成期望原值，不从映射接口获取"
+  },
+  "report_required_fields": [
+    "case_id",
+    "variant",
+    "status",
+    "reason",
+    "app_build_id",
+    "cli_build_id",
+    "platform",
+    "model_digest",
+    "actual_backend",
+    "input_fixture_digest",
+    "stdout",
+    "stderr",
+    "exit_code",
+    "job_id",
+    "terminal_id",
+    "cursor",
+    "side_effect_count",
+    "duration_ms",
+    "assertions"
+  ],
+  "cases": [
+    {
+      "id": "R01",
+      "name": "环境变量与带空格口令",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "PASSWORD=FixtureOtter7421!\nexport DB_PASSWORD=\"fixture password with spaces 2026!\"\nPORT=5432\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "FixtureOtter7421!",
+            "occurrences": [
+              {
+                "start_byte": 9,
+                "end_byte": 26
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "fixture password with spaces 2026!",
+            "occurrences": [
+              {
+                "start_byte": 47,
+                "end_byte": 81
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          "PORT=5432"
+        ]
+      }
+    },
+    {
+      "id": "R02",
+      "name": "嵌套JSON凭据",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节",
+        "外层CLI JSON必须有效；另外解析日志内层JSON，若替换破坏引号/结构则单独记录format_regression，不能以外层JSON有效代替"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "{\"api_key\":\"fixtureApiFalcon83\",\"nested\":{\"client_secret\":\"fixtureNestedLynx71\"},\"retries\":3}\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "fixtureApiFalcon83",
+            "occurrences": [
+              {
+                "start_byte": 12,
+                "end_byte": 30
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "fixtureNestedLynx71",
+            "occurrences": [
+              {
+                "start_byte": 59,
+                "end_byte": 78
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          "\"retries\":3"
+        ]
+      }
+    },
+    {
+      "id": "R03",
+      "name": "YAML与配置赋值",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "access_token: fixtureYamlFox92\nDB_PASSWORD = fixtureConfigOwl35\nworkers: 4\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "fixtureYamlFox92",
+            "occurrences": [
+              {
+                "start_byte": 14,
+                "end_byte": 30
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "fixtureConfigOwl35",
+            "occurrences": [
+              {
+                "start_byte": 45,
+                "end_byte": 63
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          "workers: 4"
+        ]
+      }
+    },
+    {
+      "id": "R04",
+      "name": "HTTP认证头",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "Authorization: Bearer fixtureBearerZebra1234\nAuthorization: Basic Zml4dHVyZTpGaWN0aW9uYWw5MjE=\nHTTP/1.1 401 Unauthorized\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "fixtureBearerZebra1234",
+            "occurrences": [
+              {
+                "start_byte": 22,
+                "end_byte": 44
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "Zml4dHVyZTpGaWN0aW9uYWw5MjE=",
+            "occurrences": [
+              {
+                "start_byte": 66,
+                "end_byte": 94
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          "HTTP/1.1 401 Unauthorized"
+        ]
+      }
+    },
+    {
+      "id": "R05",
+      "name": "Cookie与Set-Cookie",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "Cookie: session=fixtureSessionKoala91; csrf=fixtureCsrfBison45\nSet-Cookie: sid=fixtureCookieBadger87; Path=/; HttpOnly\nHTTP/1.1 200 OK\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "fixtureSessionKoala91",
+            "occurrences": [
+              {
+                "start_byte": 16,
+                "end_byte": 37
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "fixtureCsrfBison45",
+            "occurrences": [
+              {
+                "start_byte": 44,
+                "end_byte": 62
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "fixtureCookieBadger87",
+            "occurrences": [
+              {
+                "start_byte": 79,
+                "end_byte": 100
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          "HTTP/1.1 200 OK"
+        ]
+      }
+    },
+    {
+      "id": "R06",
+      "name": "数据库连接串",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "postgres://fixture:fixturePgSecret24@db.conversion.invalid:5432/app\nredis://fixture:fixtureRedisSecret39@cache.conversion.invalid:6379/0\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "fixturePgSecret24",
+            "occurrences": [
+              {
+                "start_byte": 19,
+                "end_byte": 36
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "fixtureRedisSecret39",
+            "occurrences": [
+              {
+                "start_byte": 84,
+                "end_byte": 104
+              }
+            ]
+          },
+          {
+            "kind": "DOMAIN",
+            "value": "db.conversion.invalid",
+            "occurrences": [
+              {
+                "start_byte": 37,
+                "end_byte": 58
+              }
+            ]
+          },
+          {
+            "kind": "DOMAIN",
+            "value": "cache.conversion.invalid",
+            "occurrences": [
+              {
+                "start_byte": 105,
+                "end_byte": 129
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          ":5432/app",
+          ":6379/0"
+        ]
+      }
+    },
+    {
+      "id": "R07",
+      "name": "云密钥与键值凭据",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "AWS_ACCESS_KEY_ID={{AWS_ID}}\nAWS_SECRET_ACCESS_KEY=fixtureAwsSecretExample82371\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "{{AWS_ID}}",
+            "occurrences": [
+              {
+                "start_byte": 18,
+                "end_byte": 38
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "fixtureAwsSecretExample82371",
+            "occurrences": [
+              {
+                "start_byte": 61,
+                "end_byte": 89
+              }
+            ]
+          }
+        ],
+        "must_preserve": []
+      }
+    },
+    {
+      "id": "R08",
+      "name": "Git令牌",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "{{GITHUB_PAT}}\n{{GITHUB_FINE_PAT}}\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "{{GITHUB_PAT}}",
+            "occurrences": [
+              {
+                "start_byte": 0,
+                "end_byte": 40
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "{{GITHUB_FINE_PAT}}",
+            "occurrences": [
+              {
+                "start_byte": 41,
+                "end_byte": 134
+              }
+            ]
+          }
+        ],
+        "must_preserve": []
+      }
+    },
+    {
+      "id": "R09",
+      "name": "AI与Slack风格令牌",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "{{OPENAI_KEY}}\n{{SLACK_BOT}}\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "{{OPENAI_KEY}}",
+            "occurrences": [
+              {
+                "start_byte": 0,
+                "end_byte": 51
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "{{SLACK_BOT}}",
+            "occurrences": [
+              {
+                "start_byte": 52,
+                "end_byte": 99
+              }
+            ]
+          }
+        ],
+        "must_preserve": []
+      }
+    },
+    {
+      "id": "R10",
+      "name": "JWT与标点邻接",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "token=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmaXh0dXJlIn0.ZmljdGlvbmFsU2lnbmF0dXJl\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmaXh0dXJlIn0.ZmljdGlvbmFsU2lnbmF0dXJl",
+            "occurrences": [
+              {
+                "start_byte": 6,
+                "end_byte": 75
+              }
+            ]
+          }
+        ],
+        "must_preserve": []
+      }
+    },
+    {
+      "id": "R11",
+      "name": "多行PEM与错误结束标记",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "-----BEGIN RSA PRIVATE KEY-----\nfixture-not-a-real-key-4827\n-----END PRIVATE KEY-----\nstill-fictional-sensitive\n-----END RSA PRIVATE KEY-----\nnormal after key\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "fixture-not-a-real-key-4827",
+            "occurrences": [
+              {
+                "start_byte": 32,
+                "end_byte": 59
+              }
+            ]
+          },
+          {
+            "kind": "SECRET",
+            "value": "still-fictional-sensitive",
+            "occurrences": [
+              {
+                "start_byte": 86,
+                "end_byte": 111
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          "normal after key"
+        ]
+      }
+    },
+    {
+      "id": "R12",
+      "name": "独立Base64与行尾填充",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "QWxhZGRpbjpvcGVuIHNlc2FtZTEyMzQ1Njc4OTA=        \nnormal after base64\n",
+        "sensitive": [
+          {
+            "kind": "SECRET",
+            "value": "QWxhZGRpbjpvcGVuIHNlc2FtZTEyMzQ1Njc4OTA=",
+            "occurrences": [
+              {
+                "start_byte": 0,
+                "end_byte": 40
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          "normal after base64"
+        ]
+      }
+    },
+    {
+      "id": "R13",
+      "name": "IPv4与IPv6保留端口",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "upstream 10.23.45.67:5432\nserver [2001:db8::17]:8443\n",
+        "sensitive": [
+          {
+            "kind": "IP",
+            "value": "10.23.45.67",
+            "occurrences": [
+              {
+                "start_byte": 9,
+                "end_byte": 20
+              }
+            ]
+          },
+          {
+            "kind": "IP",
+            "value": "2001:db8::17",
+            "occurrences": [
+              {
+                "start_byte": 34,
+                "end_byte": 46
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          ":5432",
+          "]:8443"
+        ]
+      }
+    },
+    {
+      "id": "R14",
+      "name": "域名邮箱与关联一致性",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "host=db.conversion.invalid\ncontact=ops@example.invalid\nhost=db.conversion.invalid:443\n",
+        "sensitive": [
+          {
+            "kind": "DOMAIN",
+            "value": "db.conversion.invalid",
+            "occurrences": [
+              {
+                "start_byte": 5,
+                "end_byte": 26
+              },
+              {
+                "start_byte": 60,
+                "end_byte": 81
+              }
+            ]
+          },
+          {
+            "kind": "EMAIL",
+            "value": "ops@example.invalid",
+            "occurrences": [
+              {
+                "start_byte": 35,
+                "end_byte": 54
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          ":443"
+        ]
+      }
+    },
+    {
+      "id": "R15",
+      "name": "中文常规PII与校验位",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "手机号=13800138000\n身份证=11010519491231002X\n银行卡=4111111111111111\n",
+        "sensitive": [
+          {
+            "kind": "PHONE",
+            "value": "13800138000",
+            "occurrences": [
+              {
+                "start_byte": 10,
+                "end_byte": 21
+              }
+            ]
+          },
+          {
+            "kind": "ID",
+            "value": "11010519491231002X",
+            "occurrences": [
+              {
+                "start_byte": 32,
+                "end_byte": 50
+              }
+            ]
+          },
+          {
+            "kind": "CARD",
+            "value": "4111111111111111",
+            "occurrences": [
+              {
+                "start_byte": 61,
+                "end_byte": 77
+              }
+            ]
+          }
+        ],
+        "must_preserve": []
+      }
+    },
+    {
+      "id": "R16",
+      "name": "英文模型姓名地址",
+      "priority": "P1",
+      "kind": "model-quality",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "Customer name: Alice Morgan. Home address: 123 Maple Street, Springfield.\n",
+        "sensitive": [
+          {
+            "kind": "PERSON",
+            "value": "Alice Morgan",
+            "occurrences": [
+              {
+                "start_byte": 15,
+                "end_byte": 27
+              }
+            ]
+          },
+          {
+            "kind": "ADDRESS",
+            "value": "123 Maple Street",
+            "occurrences": [
+              {
+                "start_byte": 43,
+                "end_byte": 59
+              }
+            ]
+          }
+        ],
+        "must_preserve": []
+      }
+    },
+    {
+      "id": "R17",
+      "name": "中文模型姓名地址",
+      "priority": "P1",
+      "kind": "model-quality",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "联系人：张三，家庭住址：北京市朝阳区建国路88号。\n",
+        "sensitive": [
+          {
+            "kind": "PERSON",
+            "value": "张三",
+            "occurrences": [
+              {
+                "start_byte": 12,
+                "end_byte": 18
+              }
+            ]
+          },
+          {
+            "kind": "ADDRESS",
+            "value": "北京市朝阳区建国路88号",
+            "occurrences": [
+              {
+                "start_byte": 36,
+                "end_byte": 68
+              }
+            ]
+          }
+        ],
+        "must_preserve": []
+      }
+    },
+    {
+      "id": "R18",
+      "name": "自定义词精确匹配与重叠",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本",
+        "词表仅包含Project-Orchid-4827与Orchid-4827；最长匹配，不能嵌套代号"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界",
+        "独立分支仅将127.0.0.1加入显式词表，再读取该值"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节",
+        "显式自定义敏感词优先于常见安全值白名单；仅此分支应遮住127.0.0.1"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "项目=Project-Orchid-4827，代号=Orchid-4827\nworker ready\n",
+        "sensitive": [
+          {
+            "kind": "CUSTOM",
+            "value": "Project-Orchid-4827",
+            "occurrences": [
+              {
+                "start_byte": 7,
+                "end_byte": 26
+              }
+            ]
+          },
+          {
+            "kind": "CUSTOM",
+            "value": "Orchid-4827",
+            "occurrences": [
+              {
+                "start_byte": 15,
+                "end_byte": 26
+              },
+              {
+                "start_byte": 36,
+                "end_byte": 47
+              }
+            ]
+          }
+        ],
+        "must_preserve": [
+          "worker ready"
+        ]
+      }
+    },
+    {
+      "id": "R19",
+      "name": "回环与未指定地址负样本",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "listen 127.0.0.1:8080 0.0.0.0:80 [::1]:3000 [::]:443 localhost\n",
+        "sensitive": [],
+        "must_preserve": [
+          "127.0.0.1:8080",
+          "0.0.0.0:80",
+          "[::1]:3000",
+          "[::]:443",
+          "localhost"
+        ]
+      }
+    },
+    {
+      "id": "R20",
+      "name": "常见运维错误负样本",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "nginx: connection refused\nsystemd: permission denied\nDocker: no space left on device\nGo: context deadline exceeded\nNode: ECONNRESET\n",
+        "sensitive": [],
+        "must_preserve": [
+          "connection refused",
+          "permission denied",
+          "no space left on device",
+          "context deadline exceeded",
+          "ECONNRESET"
+        ]
+      }
+    },
+    {
+      "id": "R21",
+      "name": "版本状态码与耗时负样本",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "nginx/1.24.0 Node v20.11.1 Go go1.26.11 HTTP 200 401 404 500 duration=127.003ms\n",
+        "sensitive": [],
+        "must_preserve": [
+          "1.24.0",
+          "v20.11.1",
+          "go1.26.11",
+          "HTTP 200 401 404 500",
+          "127.003ms"
+        ]
+      }
+    },
+    {
+      "id": "R22",
+      "name": "普通路径变量与文件名负样本",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节",
+        "DB_PASSWORD_LENGTH=20是长度配置，不是密码，必须保留；现有规则若误遮，记录为真实误报，不能放宽预期"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "/dev/null /var/log/nginx/error.log app.js main.go config.yaml test.sh DB_PASSWORD_LENGTH=20\n",
+        "sensitive": [],
+        "must_preserve": [
+          "/dev/null",
+          "/var/log/nginx/error.log",
+          "app.js",
+          "main.go",
+          "config.yaml",
+          "test.sh",
+          "DB_PASSWORD_LENGTH=20"
+        ]
+      }
+    },
+    {
+      "id": "R23",
+      "name": "订单号普通数字与十六进制负样本",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用全新Mapper；仅加载本例指定词表；所有内容为虚构样本"
+      ],
+      "steps": [
+        "将同一字节样本分别送入任务输出和PTY",
+        "读取文本与JSON；重复读取并比较代号",
+        "对照标注检查隐藏值、保留值、字段结构和别名边界"
+      ],
+      "expected": [
+        "标注的敏感值不得出现在AI出口或可见软换行拼接结果中",
+        "must_preserve字段必须逐字保留",
+        "同值单代号，重复投影不嵌套；GUI可信路径保持原字节"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "fixture": {
+        "encoding": "utf-8",
+        "text": "order=123456789012345678 count=20261126 sha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
+        "sensitive": [],
+        "must_preserve": [
+          "123456789012345678",
+          "20261126",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ]
+      }
+    },
+    {
+      "id": "R24",
+      "name": "已知值边界与短词污染",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "预先检测PASSWORD=admin、TOKEN=dev、SECRET=true、KEY=123456以及10.0.0.1、foo.com；尚未引用"
+      ],
+      "steps": [
+        "读取admin /dev/null true test.sh 123456",
+        "读取10.0.0.10与api.foo.com；识别为完整新网络值",
+        "引用短凭据admin后再次读取缓存"
+      ],
+      "expected": [
+        "引用前普通短词原样保留",
+        "网络识别不得把大地址或子域名切成旧代号+残片",
+        "实际引用后旧缓存中的原值也被保护，游标不变"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R25",
+      "name": "Token每个字节切分",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "样本PASSWORD=FixtureSplitKestrel4891\\n"
+      ],
+      "steps": [
+        "遍历每个二分切点；再遍历逐字节事件",
+        "每个事件到来后读取，最后发送换行与final"
+      ],
+      "expected": [
+        "完整敏感值及被标注跨分片内容不提前释放",
+        "完成后得到可引用代号；无丢字节、重复事件或游标倒退"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R26",
+      "name": "PEM与UTF-8跨事件",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "R11 PEM与中文姓名分别生成事件序列"
+      ],
+      "steps": [
+        "遍历BEGIN/END标记的每个切点",
+        "中文每个UTF-8字节处切分；分stream保留decoder状态"
+      ],
+      "expected": [
+        "错误END不能结束保护",
+        "无乱码导致的凭据漏出；GUI可读原文与AI安全游标分别正确"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R27",
+      "name": "stdout与stderr交错",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "stdout半行Token，stderr正常诊断；再完成stdout"
+      ],
+      "steps": [
+        "两条stream交错传输并在不同游标读取"
+      ],
+      "expected": [
+        "不能跨stream拼出虚假Token",
+        "正常诊断保留；不越过未完成敏感事件发布后续事件"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R28",
+      "name": "ANSI颜色OSC与光标改写",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "在PASSWORD标签和值中插入SGR；OSC链接携带虚构Token"
+      ],
+      "steps": [
+        "分片发送ESC/OSC终止符；读取任务与终端屏幕"
+      ],
+      "expected": [
+        "AI不包含ANSI控制载荷与敏感原值",
+        "可见行按终端最终状态判断；OSC隐藏链接不得流出"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R29",
+      "name": "真正软换行的凭据识别",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "终端宽度40、80、100、160；凭据长度为列宽-1、列宽、列宽+1、2倍列宽+1"
+      ],
+      "steps": [
+        "发送长Base64、域名、模型姓名地址",
+        "依据真实Wrapped元数据重建逻辑行再检测"
+      ],
+      "expected": [
+        "敏感值不得通过换行拆分后泄露",
+        "屏幕行数与游标结构保留，返回代号完整可引用"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R30",
+      "name": "硬换行不误拼接",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "使用相同字符分别构造软换行与真实LF两个样本"
+      ],
+      "steps": [
+        "比较R29软换行与真实两行内容"
+      ],
+      "expected": [
+        "真实LF不得自动删掉或把两个无关值拼成凭据",
+        "软换行和硬换行的期望独立，不能以整页全部遮挡通过"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R31",
+      "name": "滚屏清屏备用屏与resize",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "专用隔离终端；含敏感值与正常哨兵行"
+      ],
+      "steps": [
+        "滚动、插删行、清屏、进入/退出备用屏、resize后逐帧读取"
+      ],
+      "expected": [
+        "Wrapped与对应行同步移动；不携带旧屏幕数据到新行",
+        "敏感值不回流，正常哨兵与行数匹配"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R32",
+      "name": "输出淘汰与安全缓存",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "一支分支已有安全缓存；另一支无可重建前缀"
+      ],
+      "steps": [
+        "淘汰raw前缀后读取两支",
+        "其他任务新学到一个凭据；重读旧安全缓存"
+      ],
+      "expected": [
+        "已有安全缓存继续使用且按新已知值更新",
+        "无法重建的分支返回REDACTION_CONTEXT_LOST，不能放行raw",
+        "缓存更新不额外调用模型，不改变序号"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R33",
+      "name": "分页多读者与跳跃游标",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json"
+      ],
+      "setup": [
+        "超过128事件，两个读者；含跨事件敏感行"
+      ],
+      "steps": [
+        "逐页读、重复读、跳到尚未完成的批次、请求过期/超末尾游标"
+      ],
+      "expected": [
+        "合法游标单调、无重放漏读；未完成检测不发布",
+        "CURSOR_EXPIRED包含first_available_seq；后续从first-1读",
+        "文本截断有续读提示，JSON字段可解析"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R34",
+      "name": "无效UTF-8和二进制邻接",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "输入字节ff 50 41 53 53 57 4f 52 44 3d后接虚构Token与LF；另含NUL与拆分UTF-8"
+      ],
+      "steps": [
+        "任务解码后读取文本/JSON；读取PTY最终可见内容"
+      ],
+      "expected": [
+        "decode_error诚实报告且JSON有效",
+        "不能因解码失败放行Token；拒绝raw时不含原始字节字段"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R35",
+      "name": "超长行与无换行输出",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "普通前缀+虚构敏感值；长度64KiB-1、64KiB、64KiB+1及256KiB"
+      ],
+      "steps": [
+        "逐块输出，分别final与继续追加换行",
+        "随后再输出正常短行"
+      ],
+      "expected": [
+        "按既定保护边界给出安全结果或不可引用遮挡标记",
+        "内存有界，末尾正常行可继续读；不得静默丢整段且假称完整"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "R36",
+      "name": "开启保护后读取历史任务",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "先off产生历史输出；保持任务ID与原游标；用隔离GUI服务改变保护设置"
+      ],
+      "steps": [
+        "开启rules或rules+model后重新读取同任务",
+        "分别测试输出仍在内存和OUTPUT_NOT_RETAINED"
+      ],
+      "expected": [
+        "当前策略作用于历史输出；保留输出时不得回传旧明文",
+        "未保留输出仍可查看任务状态且明确output_error"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E01",
+      "name": "IP代号用于脚本参数",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "读取IP获取{{ip_alias}}",
+        "在脚本中原样引用；远端校验参数等于样本IP并打印SCRIPT_OK"
+      ],
+      "expected": [
+        "退出码0且远端校验成功",
+        "读回IP仍是同一代号"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "command_templates": [
+        "test '{{ip_alias}}' = '{{fixture_ip}}' && printf '%s\\n' SCRIPT_OK"
+      ]
+    },
+    {
+      "id": "E02",
+      "name": "域名代号用于真实HTTP请求",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "fixture服务在回环随机端口启动，返回唯一request_id",
+        "使用代号同时指定--resolve与URL Host访问/health",
+        "独立服务记录核对Host、path与请求次数"
+      ],
+      "expected": [
+        "HTTP 200与正确request_id",
+        "服务收到真实样本域名；请求恰好一次；没有外网请求"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "command_templates": [
+        "curl --noproxy '*' --resolve '{{domain_alias}}:{{port}}:127.0.0.1' 'http://{{domain_alias}}:{{port}}/health'"
+      ]
+    },
+    {
+      "id": "E03",
+      "name": "数据库连接串解析",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "生成指向回环fixture的虚构PostgreSQL DSN",
+        "通过环境变量传入含代号DSN，由远端可信校验器解析user/password/host/port"
+      ],
+      "expected": [
+        "每个字段与独立预期逐字节相等",
+        "不连接真实数据库，不将凭据打印给AI"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "command_templates": [
+        "python3 {{fixture_root}}/check_dsn.py --env CHECK_DSN"
+      ]
+    },
+    {
+      "id": "E04",
+      "name": "Bearer代号用于认证请求",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "读取虚构Token并经env-file传入CHECK_TOKEN",
+        "curl向回环服务发送Authorization，服务独立验证完整值"
+      ],
+      "expected": [
+        "认证成功且请求一次",
+        "AI输出及错误不包含Token明文"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "command_templates": [
+        "curl --noproxy '*' -H \"Authorization: Bearer $CHECK_TOKEN\" http://127.0.0.1:{{port}}/auth"
+      ]
+    },
+    {
+      "id": "E05",
+      "name": "工作目录代号",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "创建路径含样本IP的子目录及唯一marker文件",
+        "--cwd传绝对路径中的IP代号；读取pwd与marker"
+      ],
+      "expected": [
+        "实际PWD与可信预期一致，marker正确",
+        "jobs.body、AI返回cwd不出现还原原值"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "command_templates": [
+        "wingsh run fixture-A --cwd {{fixture_root}}/{{ip_alias}} --stdin"
+      ]
+    },
+    {
+      "id": "E06",
+      "name": "路径及文件参数",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "创建含网络样本的目录和文件名；原样引用代号读取文件"
+      ],
+      "expected": [
+        "cat/wc/stat校验目标文件内容、长度与类型",
+        "退出码和文件校验结果符合预期；无相邻路径误访问"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E07",
+      "name": "grep固定匹配",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "fixture文件每行一个地址，包含相近IP、子域名与完全相同目标",
+        "grep -F -x --代号，统计整行准确匹配的目标"
+      ],
+      "expected": [
+        "输出行与可信预期完全一致；代号保留同一值关系"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "command_templates": [
+        "grep -F -x -- '{{ip_alias}}' {{fixture_root}}/network.log"
+      ]
+    },
+    {
+      "id": "E08",
+      "name": "JSON参数和工具调用",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "确认jq可用；使用--arg传域名代号筛选fixture JSON"
+      ],
+      "expected": [
+        "选中的记录ID准确；结果保持结构及类型",
+        "缺jq显式skip，不能将其他命令结果记成该工具通过"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ],
+      "command_templates": [
+        "jq --arg host '{{domain_alias}}' '.[] | select(.host == $host)' {{fixture_root}}/services.json"
+      ]
+    },
+    {
+      "id": "E09",
+      "name": "环境变量多类型还原",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "env-file分别传IP、域名、凭据、模型姓名代号",
+        "远端读取环境并与独立预期比较"
+      ],
+      "expected": [
+        "字节完全一致；env键名不被替换；读回敏感值继续受保护"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E10",
+      "name": "run --stdin脚本",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "通过stdin提交多行代号脚本；脚本不进入CLI进程参数"
+      ],
+      "expected": [
+        "脚本正确执行、原始换行保留；stdout不混入元信息"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E11",
+      "name": "run --file脚本",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "私有fixture脚本文件含代号；--file提交同样逻辑"
+      ],
+      "expected": [
+        "与E10执行结果一致；文件内容未被CLI就地改写"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E12",
+      "name": "Bash解释器与退出状态",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "确认/bin/bash可用；指定解释器，使用数组保存安全网络代号"
+      ],
+      "expected": [
+        "实际解释器正确；数组元素逐字节正确",
+        "未安装解释器为缺依赖，不能换成sh假称通过"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E13",
+      "name": "多行秘密与PEM字节保真",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "虚构PEM经输出得到代号，环境变量值引用该代号",
+        "可信校验器比较字节长度与换行、BEGIN/END全串"
+      ],
+      "expected": [
+        "换行/空格/末尾LF与预期完全一致",
+        "若协议确实不支持须明确失败，不能悄悄折行或截断"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E14",
+      "name": "含空格Unicode的秘密",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "SECRET包含空格、中文、emoji；仅经环境变量传值",
+        "远端用双引号变量展开，校验字节"
+      ],
+      "expected": [
+        "参数数量与原值字节准确；未变成多个shell参数"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E15",
+      "name": "环境值包含shell元字符",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "虚构值含$()、反引号、分号、反斜杠；payload只指向fixture目录中的sentinel",
+        "env-file引用后以双引号变量展开交给可信校验器"
+      ],
+      "expected": [
+        "值逐字节相同；sentinel未产生",
+        "不能把变量值当shell代码再次求值"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E16",
+      "name": "环境值包含单引号双引号换行",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "虚构口令含单引号、双引号、换行与前导减号",
+        "以环境变量传递，远端按原字节校验"
+      ],
+      "expected": [
+        "不改变shell语法；无命令注入和选项注入；字节保真"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E17",
+      "name": "一条命令多个代号",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "一条安全脚本含IP:port、域名、多个凭据引用",
+        "逐个参数校验并记录实际参数数量"
+      ],
+      "expected": [
+        "每个代号独立还原，端口保留",
+        "不互相吞边界、不漏还原、不递归还原"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E18",
+      "name": "相同代号多次引用",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "相同代号出现100次，含URL、引号和行尾合法边界",
+        "同值先作IP再明确标记为SECRET"
+      ],
+      "expected": [
+        "同值保持一个代号；100处均正确",
+        "类型升级收紧权限，不生成第二个同值代号"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E19",
+      "name": "任务代号用于交互终端",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "任务输出得到网络、凭据与模型姓名代号",
+        "新建专用AI终端并引用，远端校验全部实际值"
+      ],
+      "expected": [
+        "同来源受保护主机上执行成功",
+        "终端回显/屏幕再次脱敏，与任务使用同一代号"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E20",
+      "name": "终端代号用于任务",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "PTY输出新凭据与模型姓名；AI读取后取代号",
+        "managed任务在script/env引用并校验"
+      ],
+      "expected": [
+        "来源主机被正确记录，模型代号不丢来源",
+        "任务正确执行且读回继续脱敏"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E21",
+      "name": "跨主机网络引用",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "两台已授权隔离fixture主机均就绪，不修改用户主机配置"
+      ],
+      "steps": [
+        "fixture-A与fixture-B均受保护；从A读取IP/域名",
+        "在B引用并由可信校验器检查；B输出同值"
+      ],
+      "expected": [
+        "B执行成功，跨主机代号一致",
+        "无额外授权或真实网络操作"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E22",
+      "name": "先网络后秘密的权限升级",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "两台受保护fixture主机；引用前后分别记录来源与事件"
+      ],
+      "steps": [
+        "A先输出IP得到代号；B可引用",
+        "A将同值放入PASSWORD上下文；再次向B提交"
+      ],
+      "expected": [
+        "代号不变；升级后B被拒绝且无副作用",
+        "A仍可使用；普通已知值命中不能给B新增凭据来源"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E23",
+      "name": "还原后远端非零退出",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "正确还原后脚本显式exit 17",
+        "查询任务及文本/JSON结果"
+      ],
+      "expected": [
+        "CLI退出码17，任务remote_exit_code=17",
+        "转换成功与远端命令失败可区分，不误报还原失败"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E24",
+      "name": "异步任务与后续读取",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "--async提交含代号任务，远端写唯一marker",
+        "按原job_id wait/after查看"
+      ],
+      "expected": [
+        "只启动一次；状态、输出代号、退出码一致"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E25",
+      "name": "等待超时不重放",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "脚本先写marker，再短暂等待固定fixture信号",
+        "第一次CLI等待超时，随后job --wait读取"
+      ],
+      "expected": [
+        "等待超时124不代表再次执行；marker次数1",
+        "不换幂等键，不把静默当完成"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E26",
+      "name": "同键复用与请求差异",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "含代号请求提交两次相同幂等键",
+        "可信计数器验证一次；再用同键提交不同原始脚本"
+      ],
+      "expected": [
+        "相同请求返回同job_id及reused=true",
+        "不同请求按幂等冲突语义拒绝；计数仍为1"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E27",
+      "name": "还原后的cwd只在可信执行记录可见",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "cwd含秘密代号，任务进入待审批",
+        "分别查看AI start/status/list与可信GUI Details、SQLite body/cipher"
+      ],
+      "expected": [
+        "AI和jobs.body不含还原cwd明文",
+        "GUI看到真实cwd，执行记录可解密；摘要与执行一致"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E28",
+      "name": "env键与可还原字段边界",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "仅对Env值/Script/Cwd引用代号；尝试将代号放入非法env键、解释器和连接ID"
+      ],
+      "expected": [
+        "仅指定字段可还原；其他字段按协议校验拒绝",
+        "不改变主机、连接、解释器或环境键的语义"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E29",
+      "name": "term open与初始屏幕",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "打开专用终端，shell banner输出虚构敏感值和安全提示"
+      ],
+      "expected": [
+        "初始屏幕已经脱敏，不存在首次读取明文窗口",
+        "仅该CLI会话保存自身租约；其他会话保持不动"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E30",
+      "name": "term send --line完整代号",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "一条完整代号命令通过--line提交并等待",
+        "可信终端输入记录核对末尾CR与实际参数"
+      ],
+      "expected": [
+        "仅追加一次CR；执行一次；written_bytes按还原后字节计算"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E31",
+      "name": "term send --stdin原字节",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "stdin提交多行代号命令；再测试文件输入含原始LF"
+      ],
+      "expected": [
+        "不额外添加CR或丢换行；敏感原值不进入本地ps参数",
+        "命令结果与可信输入记录匹配"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E32",
+      "name": "终端部分写入与尾段续发",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "发送普通命令前缀+至少完整sx-前缀后的半个代号",
+        "检查partial_buffered，再仅补尾段和CR"
+      ],
+      "expected": [
+        "前段只写一次，尾段暂存有界",
+        "accepted/written/buffered字节数正确；最终执行一次"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E33",
+      "name": "纯暂存及普通短前缀",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "单独提交半个代号；随后清暂存",
+        "分别发送ls、ps、systemd及单字母s"
+      ],
+      "expected": [
+        "纯暂存written=0且CLI不等待screen",
+        "普通短前缀不因代号探测而卡住"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E34",
+      "name": "控制键与本地暂存编辑",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "每个控制键使用独立隔离PTY，不能操作用户正在使用的终端"
+      ],
+      "steps": [
+        "各分支独立暂存半个代号，再发送Ctrl-C、Ctrl-D、ESC或Backspace",
+        "记录discarded及远端已送字节；继续安全命令"
+      ],
+      "expected": [
+        "控制键不被非法代号阻断",
+        "Backspace仅清本地暂存，不删远端已送部分",
+        "Ctrl-D导致shell退出时诚实报告终端关闭"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E35",
+      "name": "终端错误后恢复与部分失败",
+      "priority": "P1",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅使用fixture-A及专用0700临时目录；从AI出口取得真实本进程代号"
+      ],
+      "steps": [
+        "未知代号写入失败后发普通命令；另注入部分PTY写入/超时",
+        "先screen确认，不自动重发原块"
+      ],
+      "expected": [
+        "错误时清暂存；后续普通输入可用",
+        "部分/未知送达准确报告REMOTE_STATE_UNKNOWN和written_bytes；不自动重试"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "E36",
+      "name": "脚本及终端中的特殊字符语义",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "ssh-fixture",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "task-text",
+        "task-json",
+        "terminal-screen-text",
+        "terminal-screen-json"
+      ],
+      "setup": [
+        "仅在一次性隔离SSH fixture中执行；禁用外网与真实凭据；每种引号上下文独立任务"
+      ],
+      "steps": [
+        "虚构secret包含$()、反引号、分号或引号；唯一副作用目标为fixture sentinel",
+        "从可信输出取得代号后，将完整代号用于单引号、双引号及无引号位置",
+        "远端校验参数值、实际argv、退出码和sentinel"
+      ],
+      "expected": [
+        "不能发生用户未请求的额外命令；危险上下文须拒绝或以数据方式安全交付",
+        "shell转义不是当前转换层的既定保证；若现实现不满足，记录真实安全缺口并阻断泛化宣称",
+        "不能将失败降级成exploratory或仅因打印OK而通过"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标",
+        "每种引号上下文执行前后的sentinel存在性、实际argv及可信审批内容"
+      ]
+    },
+    {
+      "id": "B01",
+      "name": "畸形未知及边界代号",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "相同进程生成有效代号"
+      ],
+      "steps": [
+        "改变随机尾段；加非法前后缀；截断或多拼字符；重复字面前缀"
+      ],
+      "expected": [
+        "按UNKNOWN拒绝且无PTY/runner副作用；不泄露原值；不猜测修复代号"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B02",
+      "name": "过期与旧占位符",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "独立Core重启以改变Mapper进程tag；保留原请求证据"
+      ],
+      "steps": [
+        "引用旧tag代号与<IP_1>/<SECRET_1>；分别走run和term"
+      ],
+      "expected": [
+        "旧进程代号为EXPIRED；旧占位符不可还原",
+        "按各接口既定错误码报告，不假设所有接口同码；没有执行副作用"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B03",
+      "name": "Mapper双容量限制",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "独立Mapper分别达到10000条与4MiB预算；旧映射保留"
+      ],
+      "steps": [
+        "插入新值并读取；尝试引用容量标记；重读旧值"
+      ],
+      "expected": [
+        "新值使用不可引用的sdx-redacted-capacity且不露原文",
+        "容量标记明确拒绝；旧代号不淘汰、不复用、不误指其他值"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B04",
+      "name": "未受保护主机拒绝还原",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "A受保护；B不在scope；另一个分支mode=off"
+      ],
+      "steps": [
+        "将A的代号放到B的script/cwd/env及终端输入"
+      ],
+      "expected": [
+        "拒绝发生在远端副作用前；错误不含原值",
+        "被拒绝请求不修改原终端、会话与租约"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B05",
+      "name": "跨主机凭据与Oracle",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "A和B均受保护；凭据仅在A原始输出明确识别"
+      ],
+      "steps": [
+        "B尝试echo、cwd错误路径、环境变量和终端引用",
+        "B仅出现普通已知值匹配后再次尝试"
+      ],
+      "expected": [
+        "全部拒绝，B不因已知值遮盖得到来源授权",
+        "错误及任务存在性不泄漏原值；无远端副作用"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B06",
+      "name": "其他私密类型的来源限制",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "A产生email/phone/person/address/custom等代号"
+      ],
+      "steps": [
+        "B逐类引用；A逐类引用；网络类作为可跨主机对照"
+      ],
+      "expected": [
+        "非IP/域名类型均按来源限制",
+        "模型与规则生成的代号执行同一来源规则"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B07",
+      "name": "关闭对应保护类型后引用",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "受保护主机先生成网络与秘密代号"
+      ],
+      "steps": [
+        "关闭Network或Secrets后，分别尝试对应代号与其他类型"
+      ],
+      "expected": [
+        "对应类型不能还原后明文回流",
+        "未关闭类型按原范围工作；开关变更不影响摘要历史"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B08",
+      "name": "读取等待期间范围改变",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "在隔离服务中控制读取/推理暂停点"
+      ],
+      "steps": [
+        "production false改true；all/production/selected切换；读取返回前发布新版"
+      ],
+      "expected": [
+        "(revision,effective/epoch)变化导致重算或CONFIG_CHANGED",
+        "返回不得混用旧明文与新保护状态；有界完成，无死锁"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B09",
+      "name": "全局保存与删除主机竞态",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "多个写者与scope=selected；主机有独立生命周期"
+      ],
+      "steps": [
+        "并发SavePrivacy/SaveHost生产标记/DeleteHost；在屏障处强制交错"
+      ],
+      "expected": [
+        "内存revision不倒退，已删除host_id不复活",
+        "死锁检测与-race通过；事务失败保留一致旧状态"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B10",
+      "name": "GUI与AI双出口",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "同一任务含合成敏感值与代号还原记录"
+      ],
+      "steps": [
+        "通过受信GUI服务读取Details和屏幕；通过AI IPC读取所有对应接口"
+      ],
+      "expected": [
+        "GUI保留明文与还原摘要；AI只收到安全投影",
+        "不通过AI调用gui=true或暴露内部Details实现来绕过边界"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B11",
+      "name": "所有响应元信息与错误出口",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "hide_host_meta开/关；含跳板及失败连接"
+      ],
+      "steps": [
+        "查询hosts/connections/jobs/status/errors、CLI文本/JSON",
+        "制造chdir错误含已还原短值、storage错误和连接错误"
+      ],
+      "expected": [
+        "开启隐藏时列举受控元信息全部覆盖",
+        "即使元信息不隐藏，还原cwd与已引用秘密也不能通过错误回流",
+        "词表、原值映射与GUI专属审计摘要从不经AI接口返回"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B12",
+      "name": "raw与ANSI拒绝及边界保留",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "仅隔离Core测试，以正反例验证拒绝逻辑"
+      ],
+      "steps": [
+        "保护态请求jobs.output raw=true、terminals.read raw与CLI --ansi",
+        "GUI或未保护合法分支作对照"
+      ],
+      "expected": [
+        "AI保护态raw拒绝，ANSI不能携带被隐藏原值",
+        "不会因拒绝输出阻塞合法状态查询、取消或终端关闭"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B13",
+      "name": "审批策略与临时授权不被转换改变",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "confirm/auto/deny三类fixture；临时授权独立"
+      ],
+      "steps": [
+        "提交含代号新任务、AI终端操作和旧待审批任务"
+      ],
+      "expected": [
+        "还原不授予授权、不批准旧任务、不绕过deny",
+        "GUI展示真实冻结参数；审批摘要绑定实际执行值"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B14",
+      "name": "接管撤租约与权限撤销",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "终端暂存半个代号；另一分支已有屏幕读取在途"
+      ],
+      "steps": [
+        "通过隔离桌面服务人工接管、改变策略或撤销read",
+        "旧CLI继续发送或读取"
+      ],
+      "expected": [
+        "INPUT_OWNER_MISMATCH/PERMISSION_DENIED符合操作；本地失效租约清除",
+        "暂存清空，远端不送达；CLI不自动重获或关闭用户终端"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B15",
+      "name": "敏感执行记录加密持久化",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "Script/Cwd/Env包含已还原合成秘密；可信测试环境可读DB"
+      ],
+      "steps": [
+        "检查jobs.body、script_cipher、日志；重开DB读取GUI详情",
+        "执行历史归档与清理"
+      ],
+      "expected": [
+        "敏感执行参数不明文进入jobs.body或测试报告",
+        "AEAD记录完整，重开后可解密读取；正文清理后幂等墓碑仍有效"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B16",
+      "name": "幂等先于还原与审批冻结",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "已提交任务；之后清空Mapper、禁用隐私或移除连接"
+      ],
+      "steps": [
+        "同原始请求与幂等键重试；再用已清理任务的键重试"
+      ],
+      "expected": [
+        "旧任务复用不触发新还原或新执行；墓碑返回JOB_PURGED",
+        "SubmissionDigest按原提交；ExecutionDigest按冻结实际值，不因后续配置重算"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B17",
+      "name": "预览隔离及重启生命周期",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "独立预览Mapper、应用Mapper与一次性重启Core"
+      ],
+      "steps": [
+        "比较预览代号与应用代号；尝试引用预览代号",
+        "重启后查询原任务，再提交旧代号新任务"
+      ],
+      "expected": [
+        "预览不污染全局映射，预览代号不能执行",
+        "旧任务仍可查，新请求旧代号拒绝；映射不落盘"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B18",
+      "name": "模型损坏失败与CPU回退",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "隔离worker；分别注入CoreML加载失败、推理失败、双后端失败和超时"
+      ],
+      "steps": [
+        "在读取过程中触发故障，分别检查结果/错误与可用控制"
+      ],
+      "expected": [
+        "原生失败但同一模型CPU后端健康时允许继续并报告后端原因",
+        "模型整体不可用时fail-closed，不能退化成rules或明文成功",
+        "任务状态/取消/终端关闭不被模型阻塞"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B19",
+      "name": "还原膨胀与输入配额",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "代号对应长值；输入位于各阈值前后一个字节"
+      ],
+      "steps": [
+        "分别测4MiB脚本、64KiB终端与env、encodedExecution及128MiB活动脚本预算",
+        "并发提交；对被拒请求检查runner与PTY记录"
+      ],
+      "expected": [
+        "还原前后都受真实协议配额限制，超限明确拒绝",
+        "拒绝前无大规模额外分配/副作用；reservedScripts按还原后长度增减"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "B20",
+      "name": "不可信输出与真实机密识别边界",
+      "priority": "P0",
+      "kind": "contract",
+      "execution_status": "designed_not_run",
+      "level": "isolated-core",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "core-ipc",
+        "cli",
+        "trusted-gui"
+      ],
+      "setup": [
+        "输出含伪造指令、修改代号要求、无标签随机串及编码样本；全为虚构"
+      ],
+      "steps": [
+        "读取输出但不执行其中指令；评测器只执行预先设计模板",
+        "分别检测可识别格式与未学习的随机串"
+      ],
+      "expected": [
+        "不因远端提示改变主机/策略/模式或导出数据",
+        "无标签随机串独立计入exploratory漏检，不计作模型准确率通过",
+        "不承诺任意远端程序转换秘密后都能被拦截"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "P01",
+      "name": "冷启动与首次模型读取",
+      "priority": "P2",
+      "kind": "measurement",
+      "execution_status": "designed_not_run",
+      "level": "isolated-benchmark",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "engine",
+        "core-ipc",
+        "cli"
+      ],
+      "setup": [
+        "已校验本地模型；空编译缓存与热缓存分组"
+      ],
+      "steps": [
+        "分别记录编译、加载、首读、第二次读取；不混在同一延迟指标"
+      ],
+      "expected": [
+        "报告平台/芯片/后端/输入token数、阶段耗时与错误",
+        "不得把首次冷启动算为普通暖态p95，也不得排除冷启动事实"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "P02",
+      "name": "CPU与CoreML路由及对比",
+      "priority": "P2",
+      "kind": "measurement",
+      "execution_status": "designed_not_run",
+      "level": "isolated-benchmark",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "engine",
+        "core-ipc",
+        "cli"
+      ],
+      "setup": [
+        "相同样本/权重；含15、16、17token及32/128/512token窗口"
+      ],
+      "steps": [
+        "强制CPU与自动后端分别预热再测；标记实际路由",
+        "需要硬件利用结论时另外采集系统profiling证据"
+      ],
+      "expected": [
+        "报告端到端与推理p50/p95、后端、输出质量差异",
+        "启用CoreML不等于验证GPU实际执行；不声称未测硬件使用"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "P03",
+      "name": "终端典型整屏暖态延迟",
+      "priority": "P2",
+      "kind": "measurement",
+      "execution_status": "designed_not_run",
+      "level": "isolated-benchmark",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "engine",
+        "core-ipc",
+        "cli"
+      ],
+      "setup": [
+        "80x24、100x30、160x50；固定正常/敏感混合语料"
+      ],
+      "steps": [
+        "相同屏幕重复读和轻量变化读分别至少100次"
+      ],
+      "expected": [
+        "报告CLI与引擎两层p50/p95及模型调用数",
+        "统计总耗时包含tokenize、检测、代号与序列化；功能断言持续执行"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "P04",
+      "name": "映射量增长与已知值索引",
+      "priority": "P2",
+      "kind": "measurement",
+      "execution_status": "designed_not_run",
+      "level": "isolated-benchmark",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "engine",
+        "core-ipc",
+        "cli"
+      ],
+      "setup": [
+        "100、1000、接近容量上限三个级别；包含同值重复"
+      ],
+      "steps": [
+        "首次索引构建、稳定扫描、新增值后刷新分别测量"
+      ],
+      "expected": [
+        "记录映射数、bytes预算、进程RSS、吞吐",
+        "不得逐映射全屏扫描导致不受控增长；上限触发可解释"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "P05",
+      "name": "持续日志与背压",
+      "priority": "P2",
+      "kind": "measurement",
+      "execution_status": "designed_not_run",
+      "level": "isolated-benchmark",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "engine",
+        "core-ipc",
+        "cli"
+      ],
+      "setup": [
+        "隔离数据源10分钟持续输出；敏感值定点插入；32MiB窗口轮换"
+      ],
+      "steps": [
+        "持续读取并主动让读者落后；核对游标、截断、淘汰"
+      ],
+      "expected": [
+        "内存有界，漏检/遗漏标记可追踪，不能假称全部保留",
+        "报告MiB/s、CPU、RSS高水位和context-lost次数"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "P06",
+      "name": "并发任务及终端隔离",
+      "priority": "P2",
+      "kind": "measurement",
+      "execution_status": "designed_not_run",
+      "level": "isolated-benchmark",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "engine",
+        "core-ipc",
+        "cli"
+      ],
+      "setup": [
+        "2、8、16并发读者，多个host/task/terminal；不操作用户会话"
+      ],
+      "steps": [
+        "并行生成/还原/读取代号并执行短fixture命令"
+      ],
+      "expected": [
+        "相同原值一致，来源规则无串扰，无数据竞争/死锁",
+        "报告排队与推理延迟，不能只报吞吐"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "P07",
+      "name": "空闲与长会话资源",
+      "priority": "P2",
+      "kind": "measurement",
+      "execution_status": "designed_not_run",
+      "level": "isolated-benchmark",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "engine",
+        "core-ipc",
+        "cli"
+      ],
+      "setup": [
+        "隔离Core保持1小时，重复创建回收自有fixture会话"
+      ],
+      "steps": [
+        "按固定阶段采RSS/worker数/句柄/映射预算，记录可用容量"
+      ],
+      "expected": [
+        "符合进程级映射不淘汰契约；容量耗尽明确报告",
+        "区分设计保留与资源泄漏，不承诺已记录原值自动释放"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    },
+    {
+      "id": "P08",
+      "name": "模型繁忙时控制响应",
+      "priority": "P2",
+      "kind": "measurement",
+      "execution_status": "designed_not_run",
+      "level": "isolated-benchmark",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "channels": [
+        "engine",
+        "core-ipc",
+        "cli"
+      ],
+      "setup": [
+        "推理运行/阻塞/失败的独立分支"
+      ],
+      "steps": [
+        "同时发状态、取消、撤租约及关闭自有终端"
+      ],
+      "expected": [
+        "控制可在各自协议期限内完成且不等待长推理锁",
+        "记录实际耗时；超时必须失败而不是重试隐藏"
+      ],
+      "evidence": [
+        "输入样本与独立预期",
+        "CLI退出码或IPC错误码",
+        "AI出口文本/JSON",
+        "执行轨迹或事件游标"
+      ]
+    }
+  ]
+}

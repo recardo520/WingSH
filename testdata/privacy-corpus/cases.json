@@ -1,0 +1,720 @@
+{
+  "version": "1.0",
+  "description": "WingSH 15-category synthetic privacy redaction & fidelity benchmark corpus. All secrets, keys, IPs, and PII are fictional placeholders.",
+  "categories": [
+    { "id": "01_code_java_spring", "name": "Java / Kotlin / Spring 代码与异常堆栈" },
+    { "id": "02_code_polyglot", "name": "JS/TS/Python/Go/Rust/C/C++/C#/PHP/Shell/SQL 代码" },
+    { "id": "03_packages_builds", "name": "包管理、依赖坐标、镜像与构建产物" },
+    { "id": "04_logs_timestamps_ops", "name": "系统日志、时间戳、版本号与运维高频词" },
+    { "id": "05_secrets_cloud_tokens", "name": "云密钥、Token、PEM 私钥与连接串" },
+    { "id": "06_network_hosts_cloud", "name": "IP、私网域名、云数据库端点与受管主机" },
+    { "id": "07_pii_structured_model", "name": "个人隐私 PII（结构化与模型层）" },
+    { "id": "08_k8s_containers", "name": "K8s / Helm / Docker 容器编排输出" },
+    { "id": "09_ssh_net_cli_outputs", "name": "SSH / 网络命令与命令行明文密码输出" },
+    { "id": "10_db_gateway_json_logs", "name": "数据库 CLI、网关日志与转义 JSON 日志" },
+    { "id": "11_domestic_ecosystems", "name": "国内 Webhook、小程序/支付与多语言配置" },
+    { "id": "12_encodings_zh_boundaries", "name": "URL/YAML/转义编码、中文无空格与 Git Diff" },
+    { "id": "13_mixed_real_documents", "name": "完整真实混合运维文档与日志" },
+    { "id": "14_streaming_ansi_channels", "name": "流式分片、ANSI 转义与跨通道一致" },
+    { "id": "15_priority_restore_guards", "name": "优先级、历史重裁决与还原安全守卫" }
+  ],
+  "cases": [
+    {
+      "id": "C01-01",
+      "category": "01_code_java_spring",
+      "title": "Spring Boot journalctl 异常堆栈（含 syslog 前缀与多段类名）",
+      "modes": ["rules"],
+      "text": "Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: java.lang.IllegalStateException: Failed to execute ApplicationRunner\nDec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: \tat org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)\nDec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: \tat org.springframework.boot.loader.Launcher.launch(Launcher.java:95)\nDec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: \tat java.base/java.lang.Thread.run(Thread.java:1583)\nDec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: Caused by: com.example.order.OrderService.save(OrderService.java:128)\nDec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: \tat com.example.order.OrderService.test(OrderService.java:92)\n",
+      "must_redact": [],
+      "must_preserve": [
+        "Dec 02 18:05:39",
+        "org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)",
+        "org.springframework.boot.loader.Launcher.launch(Launcher.java:95)",
+        "java.lang.Thread.run(Thread.java:1583)",
+        "com.example.order.OrderService.save(OrderService.java:128)",
+        "com.example.order.OrderService.test(OrderService.java:92)"
+      ]
+    },
+    {
+      "id": "C01-02",
+      "category": "01_code_java_spring",
+      "title": "Java / Kotlin 包声明、导入与注解代码",
+      "modes": ["rules"],
+      "text": "package com.chezhufadan.dispatch.local;\n\nimport org.springframework.web.bind.annotation.PostMapping;\nimport java.util.concurrent.FutureTask;\nimport java.io.InputStream;\nimport io.netty.channel.ChannelHandlerContext;\n\n@PostMapping(\"/orders/create\")\npublic class DispatchController {\n    public void handle() {\n        java.util.stream.ReferencePipeline.map(null);\n        com.chezhufadan.dispatch.local.Validator.check(arg1, \"ok\");\n    }\n}\n",
+      "must_redact": [],
+      "must_preserve": [
+        "package com.chezhufadan.dispatch.local;",
+        "import org.springframework.web.bind.annotation.PostMapping;",
+        "java.util.concurrent.FutureTask",
+        "java.io.InputStream",
+        "io.netty.channel.ChannelHandlerContext",
+        "java.util.stream.ReferencePipeline.map(null)",
+        "com.chezhufadan.dispatch.local.Validator.check(arg1, \"ok\")"
+      ]
+    },
+    {
+      "id": "C02-01",
+      "category": "02_code_polyglot",
+      "title": "JavaScript / TypeScript / Node.js 代码与堆栈",
+      "modes": ["rules"],
+      "text": "import express from 'express';\nconst pattern = /^[a-z]+$/;\nif (pattern.test(userInput) && router.post('/api/v1/items', handler)) {\n  console.info('route registered', app.name, req.host, res.data);\n}\nError: ECONNREFUSED\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1607:16)\n    at Object.<anonymous> (/srv/web/dist/index.js:42:13)\n",
+      "must_redact": [],
+      "must_preserve": [
+        "pattern.test(userInput)",
+        "router.post('/api/v1/items', handler)",
+        "console.info",
+        "app.name",
+        "req.host",
+        "res.data",
+        "node:net:1607:16",
+        "/srv/web/dist/index.js:42:13"
+      ]
+    },
+    {
+      "id": "C02-02",
+      "category": "02_code_polyglot",
+      "title": "Python 代码、threading.local() 与 Traceback",
+      "modes": ["rules"],
+      "text": "import asyncio\nimport threading\nfrom app.core.local import load_config\n\nctx = threading.local()\nasyncio.run(main())\nTraceback (most recent call last):\n  File \"/srv/pyapp/venv/lib/python3.12/site-packages/uvicorn/main.py\", line 410, in run\n    return app.open(cfg.map)\nRuntimeError: worker exited\n",
+      "must_redact": [],
+      "must_preserve": [
+        "from app.core.local import load_config",
+        "threading.local()",
+        "asyncio.run(main())",
+        "/srv/pyapp/venv/lib/python3.12/site-packages/uvicorn/main.py",
+        "app.open(cfg.map)"
+      ]
+    },
+    {
+      "id": "C02-03",
+      "category": "02_code_polyglot",
+      "title": "Go 代码、panic 堆栈与 go.work",
+      "modes": ["rules"],
+      "text": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n\t\"github.com/pkg/sftp\"\n)\n\npanic: runtime error: invalid memory address or nil pointer dereference\ngoroutine 1 [running]:\nmain.serve(0xc0001a2000)\n\t/app/cmd/server/main.go:84 +0x1b4\n// workspace file: go.work, errors.New, os.Open, fmt.Println\n",
+      "must_redact": [],
+      "must_preserve": [
+        "github.com/pkg/sftp",
+        "/app/cmd/server/main.go:84",
+        "go.work",
+        "errors.New",
+        "os.Open",
+        "fmt.Println"
+      ]
+    },
+    {
+      "id": "C02-04",
+      "category": "02_code_polyglot",
+      "title": "Rust / C / C++ / C# / PHP / Shell / SQL / Dockerfile 代码",
+      "modes": ["rules"],
+      "text": "error[E0382]: borrow of moved value in src/main.rs:42:10 (std::io::Error)\n/src/engine/main.cc:108: error: undefined reference to libssl.so.3\nusing System.Net;\nusing System.IO;\n<?php $route = Illuminate\\Support\\Facades\\Route::post('/health'); ?>\n#!/bin/bash\nset -euo pipefail\necho \"$HOME\" \"${DB_PASS}\" && SELECT id, status FROM orders WHERE user_id = 42;\nFROM ubuntu:24.04 AS builder\n",
+      "must_redact": [],
+      "must_preserve": [
+        "src/main.rs:42:10",
+        "std::io::Error",
+        "/src/engine/main.cc:108",
+        "libssl.so.3",
+        "System.Net",
+        "System.IO",
+        "$HOME",
+        "${DB_PASS}",
+        "FROM ubuntu:24.04 AS builder"
+      ]
+    },
+    {
+      "id": "C03-01",
+      "category": "03_packages_builds",
+      "title": "Maven / Gradle / npm / pip / Go / Cargo 包依赖与公开源",
+      "modes": ["rules"],
+      "text": "Downloading from central: https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-starter-web/3.3.5/spring-boot-starter-web-3.3.5.jar\nnpm http fetch GET 200 https://registry.npmjs.org/@scope/ui-kit/-/ui-kit-1.2.3.tgz 142ms\n\"integrity\": \"sha512-9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08==\"\nCollecting fastapi==0.115.0 from https://pypi.org/simple/fastapi/ (fastapi-0.115.0-py3-none-any.whl)\ngithub.com/gin-gonic/gin v1.10.0 h1:nNBdYOdycHv8i5b8B8vK2x8mN0pQ4rS6tU8vW0xY2zA=\nUpdating crates.io index -> serde v1.0.215\n",
+      "must_redact": [],
+      "must_preserve": [
+        "https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-starter-web/3.3.5/spring-boot-starter-web-3.3.5.jar",
+        "https://registry.npmjs.org/@scope/ui-kit/-/ui-kit-1.2.3.tgz",
+        "sha512-9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08==",
+        "https://pypi.org/simple/fastapi/",
+        "fastapi-0.115.0-py3-none-any.whl",
+        "github.com/gin-gonic/gin v1.10.0",
+        "crates.io"
+      ]
+    },
+    {
+      "id": "C03-02",
+      "category": "03_packages_builds",
+      "title": "APT / Docker 镜像 / Vite 打包产物哈希与 tar/sha256sum 输出",
+      "modes": ["rules"],
+      "text": "Get:1 http://mirrors.aliyun.com/ubuntu noble-updates/main amd64 openssl amd64 3.0.13-0ubuntu3.4 [1,002 kB]\nGet:2 https://deb.debian.org/debian bookworm InRelease\nPulling docker.io/library/nginx:1.27-alpine (ghcr.io/org/tool:latest)\nDigest: sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\ndist/assets/index-CPh16p7a.js   533.18 kB | gzip: 150.08 kB\ndist/assets/vendor-BrPBHRQl.js  215.52 kB | gzip:  67.93 kB\n-rw-r--r-- 1 ubuntu ubuntu 13367656 Dec  2 18:05 release-v1.4.2.tar.gz\n5d41402abc4b2a76b9719d911017c592  app-release.apk\n",
+      "must_redact": [],
+      "must_preserve": [
+        "http://mirrors.aliyun.com/ubuntu",
+        "https://deb.debian.org/debian",
+        "docker.io/library/nginx:1.27-alpine",
+        "ghcr.io/org/tool:latest",
+        "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "dist/assets/index-CPh16p7a.js",
+        "dist/assets/vendor-BrPBHRQl.js",
+        "release-v1.4.2.tar.gz",
+        "5d41402abc4b2a76b9719d911017c592  app-release.apk"
+      ]
+    },
+    {
+      "id": "C04-01",
+      "category": "04_logs_timestamps_ops",
+      "title": "时间格式、键值状态码与自然语言运维日志",
+      "modes": ["rules"],
+      "text": "Dec 02 18:05:39 web-01 systemd[1]: nginx.service: Failed with result 'exit-code'.\n2026-12-03T08:11:21.456+08:00 INFO server started; Server: nginx/1.24.0; Basic authentication enabled\n[03/Dec/2026:08:11:21 +0800] status:200 code:500 pid:1735 uid:1000 gid:1000 port:8080 line:49 err:404\nWARN host unreachable: host key verified, domain name lookup timed out, server error retried\nmetrics: token_count=128 secret_enabled=false password_min_length=12 timeout=30 retries=3\n",
+      "must_redact": [],
+      "must_preserve": [
+        "Dec 02 18:05:39",
+        "2026-12-03T08:11:21.456+08:00",
+        "server started",
+        "Server: nginx/1.24.0",
+        "Basic authentication enabled",
+        "status:200",
+        "code:500",
+        "pid:1735",
+        "uid:1000",
+        "port:8080",
+        "line:49",
+        "host unreachable",
+        "host key verified",
+        "domain name",
+        "server error",
+        "token_count=128",
+        "secret_enabled=false",
+        "password_min_length=12"
+      ]
+    },
+    {
+      "id": "C04-02",
+      "category": "04_logs_timestamps_ops",
+      "title": "高仿真数字伪阳性、版本号、回环地址与配置占位符",
+      "modes": ["rules"],
+      "text": "Linux kernel 6.8.0.45 nginx/1.24.0.1 Node.js v22.1.0 Docker version 27.0.1\nts_ms=1733184000000 order=13800138000 order_no=4111111111111111 snowflake=1863492817462915072\nrequest_id=550e8400-e29b-41d4-a716-446655440000 trace_id=req_9a8b7c6d5e4f3a2b\nlisten 0.0.0.0:8080 127.0.0.1:6379 [::1]:5432 localhost\nhttps://github.com/org/repo ssh://git@github.com/org/repo.git https://api.weixin.qq.com/sns/jscode2session\nPWD=/var/www/app\nDB_PASSWORD=\nSECRET=${HX_MINIAPP_SECRET:}\n",
+      "must_redact": [],
+      "must_preserve": [
+        "6.8.0.45",
+        "1.24.0.1",
+        "v22.1.0",
+        "1733184000000",
+        "order=13800138000",
+        "order_no=4111111111111111",
+        "1863492817462915072",
+        "550e8400-e29b-41d4-a716-446655440000",
+        "req_9a8b7c6d5e4f3a2b",
+        "0.0.0.0:8080",
+        "127.0.0.1:6379",
+        "[::1]:5432",
+        "localhost",
+        "https://github.com/org/repo",
+        "ssh://git@github.com/org/repo.git",
+        "https://api.weixin.qq.com/sns/jscode2session",
+        "PWD=/var/www/app",
+        "${HX_MINIAPP_SECRET:}"
+      ]
+    },
+    {
+      "id": "C05-01",
+      "category": "05_secrets_cloud_tokens",
+      "title": "主流云厂商与平台密钥（AWS / 阿里云 / GitHub / OpenAI / DeepSeek / 飞书）",
+      "modes": ["rules"],
+      "text": "AWS_ACCESS_KEY_ID={{CLOUD_ID}}\nAWS_SECRET_ACCESS_KEY={{CLOUD_SECRET}}\nALIBABA_ACCESS_KEY_ID={{ALIYUN_ID}}\nALIBABA_SECRET_KEY=q7W2e9R4t6Y3u8I5oq7W2e9R4t6Y3u\nGITHUB_TOKEN={{GITHUB_PAT}}\nDEEPSEEK_API_KEY=sk-7e2c9a4d0f6b8e3c7e2c9a4d0f6b8e3c\nlark tenant token: t-f7J2m8Q9r4T6v3X5zf7J2m8Q9r4T6v3X5z\n",
+      "must_redact": [
+        "{{CLOUD_ID}}",
+        "{{CLOUD_SECRET}}",
+        "{{ALIYUN_ID}}",
+        "q7W2e9R4t6Y3u8I5oq7W2e9R4t6Y3u",
+        "{{GITHUB_PAT}}",
+        "sk-7e2c9a4d0f6b8e3c7e2c9a4d0f6b8e3c",
+        "t-f7J2m8Q9r4T6v3X5zf7J2m8Q9r4T6v3X5z"
+      ],
+      "must_preserve": [
+        "AWS_ACCESS_KEY_ID=",
+        "ALIBABA_ACCESS_KEY_ID=",
+        "GITHUB_TOKEN=",
+        "DEEPSEEK_API_KEY="
+      ]
+    },
+    {
+      "id": "C05-02",
+      "category": "05_secrets_cloud_tokens",
+      "title": "Bearer / Basic / JWT / Cookie / 多行引号密码 / 配置默认值密钥",
+      "modes": ["rules"],
+      "text": "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmaXh0dXJlLXVzZXIiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3MzMxODQwMDB9.f7J2m8Q9r4T6v3X5z1K8p2W4n6B9c3D7e5H1m9Q2r4T\nAuthorization: Basic cm9vdDpGaXh0dXJlUGFzczk5\nCookie: sid=FixtureSessionCookieValue987654; theme=dark\nSet-Cookie: auth_token=FixtureSetCookieSecret12345; HttpOnly; Secure\n{\"password\":\n  \"FixtureQuotedPass88\",\n  \"port\": 8080}\nsecret: ${APP_SECRET:FixtureDefaultSecret77}\n",
+      "must_redact": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmaXh0dXJlLXVzZXIiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3MzMxODQwMDB9.f7J2m8Q9r4T6v3X5z1K8p2W4n6B9c3D7e5H1m9Q2r4T",
+        "cm9vdDpGaXh0dXJlUGFzczk5",
+        "FixtureSessionCookieValue987654",
+        "FixtureSetCookieSecret12345",
+        "FixtureQuotedPass88",
+        "FixtureDefaultSecret77"
+      ],
+      "must_preserve": [
+        "Authorization: Bearer ",
+        "Authorization: Basic ",
+        "\"port\": 8080",
+        "${APP_SECRET:"
+      ]
+    },
+    {
+      "id": "C05-03",
+      "category": "05_secrets_cloud_tokens",
+      "title": "多行 PEM 私钥块与多种数据库连接串（DSN / JDBC / Redis / Mongo / AMQP）",
+      "modes": ["rules"],
+      "text": "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAAFixtureSyntheticKeyMaterialOnlyNotReal0123456789\nFixtureLineTwoOfSyntheticPrivateKeyBlock9876543210abcdef\n-----END OPENSSH PRIVATE KEY-----\nDATABASE_URL=postgres://appuser:FixturePgPass24@db.internal:5432/orders\nREDIS_URL=redis://:FixtureRedisPass88@cache.internal:6379/0\nMONGO_URI=mongodb+srv://admin:FixtureMongoPass66@cluster0.internal/prod\nAMQP_URL=amqp://mq:FixtureAmqpPass33@mq.lan:5672/vhost\nJDBC_URL=jdbc:mysql://app:FixtureMysqlPass55@rm-bp1fixture.rds.aliyuncs.com:3306/app\n",
+      "must_redact": [
+        "b3BlbnNzaC1rZXktdjEAAAAAFixtureSyntheticKeyMaterialOnlyNotReal0123456789",
+        "FixtureLineTwoOfSyntheticPrivateKeyBlock9876543210abcdef",
+        "FixturePgPass24",
+        "db.internal",
+        "FixtureRedisPass88",
+        "cache.internal",
+        "FixtureMongoPass66",
+        "cluster0.internal",
+        "FixtureAmqpPass33",
+        "mq.lan",
+        "FixtureMysqlPass55",
+        "rm-bp1fixture.rds.aliyuncs.com"
+      ],
+      "must_preserve": [
+        ":5432/orders",
+        ":6379/0",
+        ":5672/vhost",
+        ":3306/app"
+      ]
+    },
+    {
+      "id": "C06-01",
+      "category": "06_network_hosts_cloud",
+      "title": "IPv4 / IPv6、私网保留域名与云数据库/缓存端点",
+      "modes": ["rules"],
+      "text": "upstream 10.20.30.40:8080 172.16.8.9:3306 192.168.50.12:6379 198.51.100.77:443\nipv6 [2001:db8::beef]:8443 and [::ffff:10.12.34.56]:443\nprivate: db.internal redis.prod.local pg.corp app.lan nas.home.arpa api.svc svc.cluster.local box.intranet host.private node.localdomain app.localhost\ncloud: inst1.rds.aliyuncs.com inst2.us-east-1.rds.amazonaws.com inst3.cn-north-1.rds.amazonaws.com.cn inst4.cdb.myqcloud.com inst5.redis.myqcloud.com vm01.internal.cloudapp.net\nsingle-url: https://intranet/admin/health\n",
+      "must_redact": [
+        "10.20.30.40",
+        "172.16.8.9",
+        "192.168.50.12",
+        "198.51.100.77",
+        "2001:db8::beef",
+        "::ffff:10.12.34.56",
+        "db.internal",
+        "redis.prod.local",
+        "pg.corp",
+        "app.lan",
+        "nas.home.arpa",
+        "api.svc",
+        "svc.cluster.local",
+        "box.intranet",
+        "host.private",
+        "node.localdomain",
+        "app.localhost",
+        "inst1.rds.aliyuncs.com",
+        "inst2.us-east-1.rds.amazonaws.com",
+        "inst3.cn-north-1.rds.amazonaws.com.cn",
+        "inst4.cdb.myqcloud.com",
+        "inst5.redis.myqcloud.com",
+        "vm01.internal.cloudapp.net",
+        "intranet"
+      ],
+      "must_preserve": [
+        ":8080",
+        ":3306",
+        ":6379",
+        ":443",
+        "]:8443",
+        "/admin/health"
+      ]
+    },
+    {
+      "id": "C06-02",
+      "category": "06_network_hosts_cloud",
+      "title": "受管主机与跳板机公网域名全链路保护（不误杀普通公开域名）",
+      "modes": ["rules"],
+      "host": {
+        "name": "prod-api",
+        "address": "prod.chezhufadan-fixture.com",
+        "user": "ubuntu"
+      },
+      "jump_addresses": ["bastion.chezhufadan-fixture.com"],
+      "text": "Connecting via bastion.chezhufadan-fixture.com to https://PROD.CHEZHUFADAN-FIXTURE.COM:8443/health\nFetching deps from https://github.com/org/repo and mirrors.aliyun.com\n",
+      "must_redact": [
+        "bastion.chezhufadan-fixture.com",
+        "PROD.CHEZHUFADAN-FIXTURE.COM"
+      ],
+      "must_preserve": [
+        ":8443/health",
+        "https://github.com/org/repo",
+        "mirrors.aliyun.com"
+      ]
+    },
+    {
+      "id": "C06-03",
+      "category": "06_network_hosts_cloud",
+      "title": "HideHostMeta 开启时隐藏自定义主机身份，同时保留 root/ubuntu//tmp 运维路径",
+      "modes": ["rules"],
+      "hide_host_meta": true,
+      "host": {
+        "name": "prod-box",
+        "address": "prod.example.com",
+        "user": "ubuntu",
+        "private_key_path": "/keys/ops-prod-ed25519"
+      },
+      "extra_hidden_user": "alice-ops-team",
+      "text": "root /var/www/html\ncd /tmp && git status\nuser=ubuntu\nssh ubuntu@prod.example.com -i /keys/ops-prod-ed25519\nowner=alice-ops-team\n",
+      "must_redact": [
+        "prod.example.com",
+        "/keys/ops-prod-ed25519",
+        "alice-ops-team"
+      ],
+      "must_preserve": [
+        "root /var/www/html",
+        "cd /tmp && git status"
+      ]
+    },
+    {
+      "id": "C07-01",
+      "category": "07_pii_structured_model",
+      "title": "结构化 PII（手机号、身份证、银行卡、邮箱）与非 PII 区分",
+      "modes": ["rules"],
+      "text": "联系人邮箱: ops-contact@fixture-company.com\n电话: 13800138000, 备用 +86 13900139000\n身份证: 11010519491231002X\n银行卡: 4111111111111111\n非敏感单号: order=13812345678 tracking=4111111111111112\n",
+      "must_redact": [
+        "ops-contact@fixture-company.com",
+        "13800138000",
+        "13900139000",
+        "11010519491231002X",
+        "4111111111111111"
+      ],
+      "must_preserve": [
+        "联系人邮箱:",
+        "身份证:",
+        "银行卡:",
+        "order=13812345678",
+        "tracking=4111111111111112"
+      ]
+    },
+    {
+      "id": "C07-02",
+      "category": "07_pii_structured_model",
+      "title": "非结构化中英文姓名与家庭地址（本地模型层 rules+model）",
+      "modes": ["rules+model"],
+      "text": "Customer name: Evelyn Parker. Shipping address: 742 Cedar Avenue, Brookfield.\n联系人：李晓梅，收货地址：上海市浦东新区海桐路126号502室。\n",
+      "must_redact": [
+        "Evelyn Parker",
+        "742 Cedar Avenue",
+        "李晓梅",
+        "上海市浦东新区海桐路126号502室"
+      ],
+      "must_preserve": [
+        "Customer name:",
+        "Shipping address:",
+        "联系人：",
+        "收货地址："
+      ]
+    },
+    {
+      "id": "C08-01",
+      "category": "08_k8s_containers",
+      "title": "kubectl get pods -o wide 与 K8s 环境变量、Docker 端口映射",
+      "modes": ["rules"],
+      "text": "NAME                         READY   STATUS    RESTARTS   AGE   IP            NODE          NOMINATED NODE\norders-api-7d9f8c6b5-abc12   1/1     Running   0          4d    10.244.1.18   node-01.lan   <none>\nKUBERNETES_PORT=tcp://10.96.0.1:443\nREDIS_HOST=redis-master.prod.svc.cluster.local\nCONTAINER ID   IMAGE                        PORTS                                      NAMES\n9a8b7c6d5e4f   docker.io/library/redis:7.2  0.0.0.0:6379->6379/tcp, 127.0.0.1:8080->80/tcp   local-redis\n",
+      "must_redact": [
+        "10.244.1.18",
+        "node-01.lan",
+        "10.96.0.1",
+        "redis-master.prod.svc.cluster.local"
+      ],
+      "must_preserve": [
+        "orders-api-7d9f8c6b5-abc12",
+        "Running",
+        ":443",
+        "docker.io/library/redis:7.2",
+        "0.0.0.0:6379->6379/tcp",
+        "127.0.0.1:8080->80/tcp"
+      ]
+    },
+    {
+      "id": "C08-02",
+      "category": "08_k8s_containers",
+      "title": "Kubernetes Secret YAML（data 下 Base64 编码凭据）",
+      "modes": ["rules"],
+      "text": "apiVersion: v1\nkind: Secret\nmetadata:\n  name: app-db-secret\n  namespace: prod\ntype: Opaque\ndata:\n  db_password: Rml4dHVyZUs4c1Bhc3M5OSE=\n  api_token: Rml4dHVyZUs4c1Rva2VuODg=\n  tls.key: LS0tLS1CRUdJTiBSU0EgUFJJVkFURSBLRVktLS0tLQ==\n",
+      "must_redact": [
+        "Rml4dHVyZUs4c1Bhc3M5OSE=",
+        "Rml4dHVyZUs4c1Rva2VuODg=",
+        "LS0tLS1CRUdJTiBSU0EgUFJJVkFURSBLRVktLS0tLQ=="
+      ],
+      "must_preserve": [
+        "apiVersion: v1",
+        "kind: Secret",
+        "namespace: prod",
+        "type: Opaque"
+      ]
+    },
+    {
+      "id": "C09-01",
+      "category": "09_ssh_net_cli_outputs",
+      "title": "ps aux 命令行明文密码参数（-p / -a / -u / --password / --token）",
+      "modes": ["rules"],
+      "text": "ubuntu   12345  0.1  0.2 mysql -h 10.0.5.12 -u appuser -pFixtureMysqlCliPass99 prod_db\nubuntu   12346  0.0  0.1 redis-cli -h cache.internal -a FixtureRedisCliPass88 ping\nubuntu   12347  0.0  0.1 curl -sS -u admin:FixtureCurlBasicPass77 https://api.internal/v1/health\nubuntu   12348  0.2  0.5 /usr/local/bin/worker --password=FixtureFlagPass66 --token=FixtureFlagToken55\n",
+      "must_redact": [
+        "10.0.5.12",
+        "FixtureMysqlCliPass99",
+        "cache.internal",
+        "FixtureRedisCliPass88",
+        "FixtureCurlBasicPass77",
+        "api.internal",
+        "FixtureFlagPass66",
+        "FixtureFlagToken55"
+      ],
+      "must_preserve": [
+        "mysql -h",
+        "redis-cli -h",
+        "curl -sS",
+        "/usr/local/bin/worker",
+        "/v1/health"
+      ]
+    },
+    {
+      "id": "C09-02",
+      "category": "09_ssh_net_cli_outputs",
+      "title": "ip addr / ss -tulpn / /etc/hosts / authorized_keys 输出",
+      "modes": ["rules"],
+      "text": "2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500\n    link/ether aa:bb:cc:dd:ee:ff brd ff:ff:ff:ff:ff:ff\n    inet 10.0.10.25/24 brd 10.0.10.255 scope global eth0\n    inet6 fe80::a8bb:ccff:fedd:eeff/64 scope link\ntcp   LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:((\"nginx\",pid=1024,fd=6))\n127.0.0.1 localhost\n10.0.10.30 db-master.internal\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFixturePublicKeyMaterialNotSecret00001 deploy@workstation\n",
+      "must_redact": [
+        "10.0.10.25",
+        "10.0.10.255",
+        "fe80::a8bb:ccff:fedd:eeff",
+        "10.0.10.30",
+        "db-master.internal"
+      ],
+      "must_preserve": [
+        "mtu 1500",
+        "0.0.0.0:80",
+        "127.0.0.1 localhost",
+        "ssh-ed25519"
+      ]
+    },
+    {
+      "id": "C10-01",
+      "category": "10_db_gateway_json_logs",
+      "title": "单行转义 JSON 应用日志（含 Java 堆栈、内网 IP 与 Bearer Token）",
+      "modes": ["rules"],
+      "text": "{\"timestamp\":\"2026-12-03T08:11:21.123Z\",\"level\":\"ERROR\",\"logger\":\"com.example.order.OrderService\",\"traceId\":\"req_1a2b3c4d5e6f\",\"upstream\":\"10.30.40.50:8080\",\"auth\":\"Bearer FixtureJsonBearerToken998877\",\"stack\":\"java.lang.RuntimeException: boom\\n\\tat org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)\\n\\tat com.example.order.OrderService.test(OrderService.java:88)\"}\n",
+      "must_redact": [
+        "10.30.40.50",
+        "FixtureJsonBearerToken998877"
+      ],
+      "must_preserve": [
+        "2026-12-03T08:11:21.123Z",
+        "com.example.order.OrderService",
+        "req_1a2b3c4d5e6f",
+        ":8080",
+        "org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)",
+        "com.example.order.OrderService.test(OrderService.java:88)"
+      ]
+    },
+    {
+      "id": "C10-02",
+      "category": "10_db_gateway_json_logs",
+      "title": "Nginx 访问日志与 MySQL / Redis CLI 输出",
+      "modes": ["rules"],
+      "text": "203.0.113.19 - - [03/Dec/2026:08:11:21 +0800] \"GET /api/orders?page=1&access_token=FixtureQueryToken4455 HTTP/1.1\" 200 1024 \"-\" \"Mozilla/5.0\" upstream=10.1.2.3:8080\n+----+--------------+---------------------------+\n| id | mobile       | email                     |\n+----+--------------+---------------------------+\n| 42 | 13800138000  | buyer@fixture-mail.com    |\n+----+--------------+---------------------------+\n1) \"requirepass\"\n2) \"FixtureRedisRequirePass77\"\n",
+      "must_redact": [
+        "203.0.113.19",
+        "FixtureQueryToken4455",
+        "10.1.2.3",
+        "buyer@fixture-mail.com"
+      ],
+      "must_preserve": [
+        "[03/Dec/2026:08:11:21 +0800]",
+        "/api/orders?page=1&access_token=",
+        "HTTP/1.1\" 200 1024",
+        ":8080"
+      ]
+    },
+    {
+      "id": "C11-01",
+      "category": "11_domestic_ecosystems",
+      "title": "企业微信 / 钉钉 / 飞书 Webhook 与微信小程序/支付配置",
+      "modes": ["rules"],
+      "text": "WECOM_WEBHOOK=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=693a91f6-7xxx-4bc4-97a0-fixture00001\nDINGTALK_WEBHOOK=https://oapi.dingtalk.com/robot/send?access_token=f7j2m8q9r4t6v3x5z1k8p2w4n6b9c3d7e5h1fixture\nFEISHU_WEBHOOK=https://open.feishu.cn/open-apis/bot/v2/hook/9a8b7c6d-1234-5678-9abc-fixture00002\nwechat.miniapp.appid=wx1234567890abcdef\nwechat.miniapp.appsecret=FixtureWechatAppSecret32Chars001\nwechat.pay.mch_key=FixtureWechatMchKey32Chars000002\nwechat.pay.apiv3_key=FixtureWechatApiV3Key32Chars0003\nwechat.pay.encoding_aes_key=FixtureEncodingAesKey43Chars0123456789ABCDE\n",
+      "must_redact": [
+        "693a91f6-7xxx-4bc4-97a0-fixture00001",
+        "f7j2m8q9r4t6v3x5z1k8p2w4n6b9c3d7e5h1fixture",
+        "9a8b7c6d-1234-5678-9abc-fixture00002",
+        "FixtureWechatAppSecret32Chars001",
+        "FixtureWechatMchKey32Chars000002",
+        "FixtureWechatApiV3Key32Chars0003",
+        "FixtureEncodingAesKey43Chars0123456789ABCDE"
+      ],
+      "must_preserve": [
+        "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=",
+        "https://oapi.dingtalk.com/robot/send?access_token=",
+        "https://open.feishu.cn/open-apis/bot/v2/hook/",
+        "wechat.miniapp.appsecret=",
+        "wechat.pay.mch_key="
+      ]
+    },
+    {
+      "id": "C11-02",
+      "category": "11_domestic_ecosystems",
+      "title": "Laravel .env / PHP 数组 / INI / TOML 配置文件",
+      "modes": ["rules"],
+      "text": "APP_NAME=Chezhufadan\nAPP_ENV=production\nAPP_KEY=base64:FixtureLaravelAppKeyBase64Value0123456789AB=\n$config['db_password'] = 'FixturePhpArrayPass44';\n[database]\nhost = \"pg-prod.internal\"\npassword = \"FixtureTomlPass55\"\n",
+      "must_redact": [
+        "FixtureLaravelAppKeyBase64Value0123456789AB=",
+        "FixturePhpArrayPass44",
+        "pg-prod.internal",
+        "FixtureTomlPass55"
+      ],
+      "must_preserve": [
+        "APP_NAME=Chezhufadan",
+        "APP_ENV=production",
+        "[database]"
+      ]
+    },
+    {
+      "id": "C12-01",
+      "category": "12_encodings_zh_boundaries",
+      "title": "URL 编码凭据与中文无空格边界",
+      "modes": ["rules"],
+      "text": "DSN=postgres://svc_app:p%40ss%2FFixture99@db-main.internal:5432/prod?sslmode=require&token=abc%3D%3DFixture\n告警：连接10.0.88.99失败，请联系手机13800138000核实\n配置提示：密码：FixtureZhColonPass77\n",
+      "must_redact": [
+        "p%40ss%2FFixture99",
+        "db-main.internal",
+        "abc%3D%3DFixture",
+        "10.0.88.99",
+        "13800138000",
+        "FixtureZhColonPass77"
+      ],
+      "must_preserve": [
+        ":5432/prod?sslmode=require&token=",
+        "告警：连接",
+        "失败，请联系手机"
+      ]
+    },
+    {
+      "id": "C12-02",
+      "category": "12_encodings_zh_boundaries",
+      "title": "Git diff (+/- 前缀紧贴代码和密钥) 与 git remote -v",
+      "modes": ["rules"],
+      "text": "diff --git a/.env b/.env\n-API_SECRET=OldFixtureSecret1111\n+API_SECRET=NewFixtureSecret2222\n+PUBLIC_REPO=https://github.com/org/app\norigin\tgit@github.com:org/app.git (fetch)\nupstream\thttps://oauth2:{{GITHUB_PAT}}@github.com/org/private.git (push)\n",
+      "must_redact": [
+        "OldFixtureSecret1111",
+        "NewFixtureSecret2222",
+        "{{GITHUB_PAT}}"
+      ],
+      "must_preserve": [
+        "diff --git a/.env b/.env",
+        "https://github.com/org/app",
+        "git@github.com:org/app.git",
+        "github.com/org/private.git"
+      ]
+    },
+    {
+      "id": "C13-01",
+      "category": "13_mixed_real_documents",
+      "title": "真实混合场景：Spring Boot 启动崩溃完整 journalctl 日志",
+      "modes": ["rules"],
+      "text": "Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: 2026-12-02 18:05:39.412 ERROR 1735193 --- [main] o.s.boot.SpringApplication : Application run failed\nDec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: org.springframework.beans.factory.BeanCreationException: Error creating bean 'dataSource'\nDec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: \tat org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)\nDec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: Caused by: java.sql.SQLException: Access denied for jdbc:mysql://app:FixtureBootDbPass99@rm-bp1crash.rds.aliyuncs.com:3306/orders from 10.0.10.25\n",
+      "must_redact": [
+        "FixtureBootDbPass99",
+        "rm-bp1crash.rds.aliyuncs.com",
+        "10.0.10.25"
+      ],
+      "must_preserve": [
+        "Dec 02 18:05:39",
+        "2026-12-02 18:05:39.412",
+        "org.springframework.beans.factory.BeanCreationException",
+        "org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)",
+        ":3306/orders"
+      ]
+    },
+    {
+      "id": "C13-02",
+      "category": "13_mixed_real_documents",
+      "title": "真实混合场景：完整 nginx.conf 与 curl -v 排障日志",
+      "modes": ["rules"],
+      "text": "server {\n    listen 443 ssl;\n    server_name api.internal;\n    add_header Server \"nginx/1.24.0\";\n    location / {\n        proxy_pass http://10.8.0.15:8080;\n        proxy_set_header Authorization \"Bearer FixtureNginxUpstreamTok88\";\n    }\n}\n> GET /v1/check?token=FixtureCurlQueryTok77 HTTP/1.1\n> Host: api.github.com\n> Cookie: session=FixtureCurlCookie66\n< HTTP/1.1 200 OK\n< Server: nginx/1.24.0\n",
+      "must_redact": [
+        "api.internal",
+        "10.8.0.15",
+        "FixtureNginxUpstreamTok88",
+        "FixtureCurlQueryTok77",
+        "FixtureCurlCookie66"
+      ],
+      "must_preserve": [
+        "listen 443 ssl;",
+        "nginx/1.24.0",
+        ":8080;",
+        "Host: api.github.com",
+        "HTTP/1.1 200 OK"
+      ]
+    },
+    {
+      "id": "C13-03",
+      "category": "13_mixed_real_documents",
+      "title": "真实混合场景：docker-compose.yml + application.yml 配置片段",
+      "modes": ["rules"],
+      "text": "services:\n  api:\n    image: ghcr.io/company/orders:1.8.2\n    ports:\n      - \"127.0.0.1:8080:8080\"\n    environment:\n      SPRING_DATASOURCE_URL: jdbc:postgresql://db-prod.internal:5432/orders\n      SPRING_DATASOURCE_PASSWORD: FixtureComposeDbPass42\n      REDIS_HOST: inst9.redis.myqcloud.com\n      REDIS_PASSWORD: ${REDIS_PASS:}\n      JWT_SECRET: ${JWT_SECRET:FixtureJwtDefaultFallback99}\n",
+      "must_redact": [
+        "db-prod.internal",
+        "FixtureComposeDbPass42",
+        "inst9.redis.myqcloud.com",
+        "FixtureJwtDefaultFallback99"
+      ],
+      "must_preserve": [
+        "ghcr.io/company/orders:1.8.2",
+        "127.0.0.1:8080:8080",
+        ":5432/orders",
+        "${REDIS_PASS:}",
+        "${JWT_SECRET:"
+      ]
+    },
+    {
+      "id": "C14-01",
+      "category": "14_streaming_ansi_channels",
+      "title": "ANSI 转义序列 + 流式分片截断 + 跨通道统一代号",
+      "modes": ["rules"],
+      "test_streaming_and_channels": true,
+      "host": {
+        "name": "ansi-host",
+        "address": "edge.fixture-corp.com",
+        "user": "ubuntu"
+      },
+      "text": "\u001b[32mDec 02 18:05:39\u001b[0m \u001b[31mERROR\u001b[0m edge.fixture-corp.com -> 10.99.88.77:5432 password=FixtureStreamPass77 at org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)\n",
+      "must_redact": [
+        "edge.fixture-corp.com",
+        "10.99.88.77",
+        "FixtureStreamPass77"
+      ],
+      "must_preserve": [
+        "Dec 02 18:05:39",
+        "ERROR",
+        ":5432",
+        "org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)"
+      ]
+    },
+    {
+      "id": "C15-01",
+      "category": "15_priority_restore_guards",
+      "title": "优先级：CustomTerms > Secrets > AllowTerms > 推断规则",
+      "modes": ["rules"],
+      "custom_terms": ["chezhufadan.com"],
+      "allow_terms": [
+        { "value": "10.77.88.99", "category": "network", "host_id": "fixture" },
+        { "value": "db.internal", "category": "network", "host_id": "fixture" }
+      ],
+      "text": "public_allowed=github.com\ncustom_domain=https://api.chezhufadan.com/v1\nallowlisted_ip=10.77.88.99\nallowlisted_dns=db.internal\nsecret_reusing_allowlist=password=db.internal\n",
+      "must_redact": [
+        "chezhufadan.com"
+      ],
+      "must_redact_in": [{"context": "password=db.internal", "value": "db.internal"}],
+      "must_preserve": [
+        "secret_reusing_allowlist=password=",
+        "public_allowed=github.com",
+        "allowlisted_ip=10.77.88.99",
+        "allowlisted_dns=db.internal"
+      ],
+      "note": "password=db.internal expects db.internal to be redacted in credential context while preserved in allowlisted_dns=db.internal"
+    }
+  ]
+}

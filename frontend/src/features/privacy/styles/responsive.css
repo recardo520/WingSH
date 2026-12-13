@@ -1,0 +1,20 @@
+/* ==================== RESPONSIVE ==================== */
+@media (max-width: 960px) {
+  .pv-header {
+    padding: 10px 14px;
+  }
+  .pv-body {
+    padding: 14px;
+  }
+  .pv-hero-grid,
+  .pv-lower-grid {
+    grid-template-columns: 1fr;
+  }
+  .pv-cat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.privacy-exception-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr) minmax(100px, 1fr) auto; gap: var(--space-2, 8px); margin-block: var(--space-2, 8px); }
+.privacy-exception-row .native-input { min-width: 0; width: 100%; }
+@media (max-width: 900px) { .privacy-exception-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

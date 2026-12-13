@@ -1,0 +1,136 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"wingsh/internal/protocol"
+)
+
+func (c *cli) ensureConnection(host, method, key string) (protocol.Connection, error) {
+	return c.ensureConnectionFor(host, method, key, 120*time.Second)
+}
+
+func (c *cli) ensureConnectionFor(host, method, key string, timeout time.Duration) (protocol.Connection, error) {
+	p := protocol.ConnectParams{Host: host, Method: method, IdempotencyKey: key, WorkspaceID: c.workspaceID(), TimeoutMS: timeout.Milliseconds()}
+	ctx := c.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	started := false
+	for {
+		if ctx.Err() != nil {
+			if method == "connections.open" && !c.json {
+				fmt.Fprintln(c.errOut, "连接等待已结束；请在桌面处理信任或认证后重新连接")
+				return protocol.Connection{}, exit(124)
+			}
+			return protocol.Connection{}, protocol.Fail("CONNECT_REQUEST_EXPIRED", "连接等待结束；原操作未提交，请检查桌面后使用原幂等键继续")
+		}
+		var result protocol.ConnectRequestResult
+		if err := c.call("connections.ensure", p, &result, 10*time.Second); err != nil {
+			return protocol.Connection{}, err
+		}
+		if !started {
+			p.RequestID = result.Request.RequestID
+			p.ResumeToken = result.ResumeToken
+			started = true
+			c.connectRequest = &p
+			fmt.Fprintln(c.errOut, "connect_request_id="+p.RequestID+"；连接、指纹或认证需要人工处理时，请在 WingSH 桌面继续")
+		}
+		if result.Error != nil {
+			return protocol.Connection{}, result.Error
+		}
+		if result.Connection != nil {
+			conn := *result.Connection
+			if conn.HostID != host || conn.ID == "" {
+				return protocol.Connection{}, protocol.Fail("PROTOCOL_MISMATCH", "连接准备回执与目标主机不一致")
+			}
+			if conn.State == "ready" {
+				if method == "connections.open" {
+					c.connectRequest = nil
+				}
+				return conn, nil
+			}
+			if conn.State == "failed" || conn.State == "closed" {
+				if conn.Error != nil {
+					return conn, conn.Error
+				}
+				if method == "connections.open" && !c.json {
+					fmt.Fprintln(c.errOut, "连接失败；请在桌面检查原因")
+					return conn, exit(4)
+				}
+				return conn, protocol.Fail("CONNECTION_UNAVAILABLE", "连接失败，请在桌面检查后使用原幂等键继续")
+			}
+		}
+		timer := time.NewTimer(250 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+		case <-timer.C:
+		}
+	}
+}
+func (c *cli) cancelPreparedConnection() {
+	if c.connectRequest == nil {
+		return
+	}
+	cleanup := *c
+	cleanup.ctx = context.Background()
+	if err := cleanup.call("connections.cancel_request", *c.connectRequest, nil, 2*time.Second); err != nil {
+		fmt.Fprintln(c.errOut, "连接等待清理失败（核心将在超时后作废请求）："+err.Error())
+	}
+	c.connectRequest = nil
+}
+
+// Resume by immutable key before preparing another connection. The core still
+// compares the submitted execution digest; this only avoids unnecessary dialing.
+func (c *cli) priorConnection(key, target, selected string) (protocol.Connection, bool, error) {
+	if key == "" {
+		return protocol.Connection{}, false, nil
+	}
+	if err := c.ensureWorkspace(); err != nil {
+		return protocol.Connection{}, false, err
+	}
+	host := ""
+	target = contextValue(target, target != "", "WINGSH_HOST", "")
+	if target != "" {
+		h, err := c.resolveHost(target)
+		if err != nil {
+			return protocol.Connection{}, false, err
+		}
+		host = h.ID
+	}
+	var page protocol.Page[protocol.Job]
+	if err := c.call("jobs.list", protocol.ListParams{IdempotencyKey: key, HostID: host, WorkspaceID: c.workspaceID(), Limit: 1}, &page, 10*time.Second); err != nil {
+		return protocol.Connection{}, false, err
+	}
+	if len(page.Items) == 0 {
+		return protocol.Connection{}, false, nil
+	}
+	j := page.Items[0]
+	if err := c.checkHostScope(j.HostID); err != nil {
+		return protocol.Connection{}, false, err
+	}
+	if host != "" && j.HostID != host {
+		return protocol.Connection{}, false, invalid("所选主机与原幂等任务不一致")
+	}
+	if selected != "" && selected != j.ConnectionID {
+		var v protocol.Connection
+		if err := c.call("connections.status", protocol.ListParams{ID: selected}, &v, 10*time.Second); err != nil {
+			return protocol.Connection{}, false, err
+		}
+		if err := c.checkHostScope(v.HostID); err != nil {
+			return protocol.Connection{}, false, err
+		}
+		if v.ID != selected {
+			return protocol.Connection{}, false, protocol.Fail("PROTOCOL_MISMATCH", "连接回执与指定 ID 不一致")
+		}
+		if v.HostID != j.HostID {
+			return protocol.Connection{}, false, invalid("显式连接与原幂等任务不属于同一主机")
+		}
+	}
+	return protocol.Connection{ID: j.ConnectionID, HostID: j.HostID}, true, nil
+}

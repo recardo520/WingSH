@@ -1,0 +1,188 @@
+import { useEffect, useState } from "react";
+import {
+  desktopCall,
+  connectRequestMethodLabel,
+  errorText,
+  formatAICaller,
+  type ConnectRequestItem,
+  type Host,
+} from "../api";
+import { Icon } from "../shared/ui/Icon";
+import { tr, useI18n, message } from "../shared/i18n";
+import {
+  useCoreActions,
+  useCoreDataStore,
+  useFeedbackStore,
+} from "../app/state/coreStore";
+
+function formatLeft(expiresAt: string, nowMs: number) {
+  const target = Date.parse(expiresAt);
+  if (Number.isNaN(target) || target <= 0) return "";
+  const sec = Math.max(0, Math.ceil((target - nowMs) / 1000));
+  if (sec <= 0) return tr("即将超时", "Expiring");
+  return `${sec}s`;
+}
+
+export function ConnectRequestBanner() {
+  const { t, isEn } = useI18n();
+  const pendingConnectRequests = useCoreDataStore(
+    (s) => s.snapshot?.pending_connect_requests,
+  );
+  const hostMap = useCoreDataStore((s) => s.hostMap);
+  const { refresh } = useCoreActions();
+  const pushToast = useFeedbackStore((s) => s.pushToast);
+  const [busyId, setBusyId] = useState("");
+  const [errById, setErrById] = useState<Record<string, string>>({});
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const requests = (pendingConnectRequests ?? []).filter(
+    (r) => r.state === "pending" || r.state === "connecting",
+  );
+
+  useEffect(() => {
+    if (!requests.length) return;
+    setNowMs(Date.now());
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [requests.length]);
+
+  if (!requests.length) return null;
+
+  const respond = async (
+    req: ConnectRequestItem,
+    decision: "connect_once" | "connect_and_enable" | "reject",
+  ) => {
+    if (busyId) return;
+    setBusyId(req.request_id);
+    setErrById((prev) => {
+      if (!(req.request_id in prev)) return prev;
+      const next = { ...prev };
+      delete next[req.request_id];
+      return next;
+    });
+    try {
+      const result = await desktopCall(
+        "RespondConnectRequest",
+        req.request_id,
+        decision,
+      );
+      const latest = await refresh();
+      const targetHost: Host | undefined =
+        latest?.hosts.find((h) => h.id === req.host_id) ?? hostMap.get(req.host_id);
+      if (result.request.state === "cancelled" || result.request.state === "expired") {
+        pushToast(
+          decision === "connect_and_enable"
+            ? message(
+                "已为「{host}」开启按需连接；原请求已结束，不会继续执行",
+                "Enabled on-demand connect for \"{host}\"; the original request already ended and will not run.",
+                { host: targetHost?.name ?? req.host_id },
+              )
+            : message("原连接请求已结束，不会继续执行", "The original connection request has ended and will not run."),
+          "warn",
+        );
+      } else if (decision === "reject") {
+        pushToast(
+          message("已拒绝「{host}」的本次连接请求", "Rejected connection request for \"{host}\"", {
+            host: targetHost?.name ?? req.host_id,
+          }),
+          "warn",
+        );
+      } else {
+        pushToast(
+          decision === "connect_and_enable"
+            ? message(
+                "已允许连接并为「{host}」开启按需自动连接，原 AI 请求将继续",
+                "Allowed connection and enabled on-demand auto-connect for \"{host}\". The AI request will continue.",
+                { host: targetHost?.name ?? req.host_id },
+              )
+            : message(
+                "已允许本次连接「{host}」，原 AI 请求将继续",
+                "Allowed one-time connection to \"{host}\". The AI request will continue.",
+                { host: targetHost?.name ?? req.host_id },
+              ),
+        );
+      }
+    } catch (err) {
+      setErrById((prev) => ({ ...prev, [req.request_id]: errorText(err) }));
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  return (
+    <div className="global-alerts" aria-label={t("AI 按需连接请求", "AI on-demand connection requests")}>
+      {requests.map((req) => {
+        const host = hostMap.get(req.host_id);
+        const jump = host?.jump_host_id ? hostMap.get(host.jump_host_id) : undefined;
+        const left = formatLeft(req.expires_at, nowMs);
+        const busy = busyId === req.request_id;
+        const itemErr = errById[req.request_id];
+        return (
+          <div
+            key={req.request_id}
+            className="global-alert warn"
+            role="alert"
+            style={{ flexWrap: "wrap", rowGap: "6px" }}
+          >
+            <Icon name="connect" className="sm" />
+            <span className="global-alert-text" style={{ minWidth: "220px" }}>
+              <strong>{formatAICaller(req.caller)}</strong>{" "}
+              {t("请求连接 ", "requested to connect to ")}
+              <strong>
+                {jump ? `${jump.name} → ` : ""}
+                {host?.name ?? req.host_id}
+              </strong>
+              {isEn
+                ? ` (${connectRequestMethodLabel(req.method)})`
+                : `（${connectRequestMethodLabel(req.method)}）`}
+              {left ? t(" · 剩余 {left}", " · {left} left", { left }) : ""}
+              <span className="muted" style={{ marginLeft: "6px", fontSize: "11.5px" }}>
+                {t(
+                  "本次授权仅建立 SSH 连接，后续命令仍按主机审批策略执行",
+                  "Grants SSH connection only; subsequent commands still follow the host approval policy.",
+                )}
+              </span>
+            </span>
+            {req.state === "pending" ? (
+              <div className="inline-actions" style={{ marginLeft: "auto" }}>
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  disabled={busy}
+                  onClick={() => void respond(req, "connect_once")}
+                >
+                  {busy ? t("处理中…", "Working…") : t("仅本次连接", "Connect once")}
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={busy}
+                  onClick={() => void respond(req, "connect_and_enable")}
+                >
+                  {t("连接并开启按需连接", "Connect & enable auto-connect")}
+                </button>
+                <button
+                  type="button"
+                  className="btn sm danger"
+                  disabled={busy}
+                  onClick={() => void respond(req, "reject")}
+                >
+                  {t("拒绝", "Reject")}
+                </button>
+              </div>
+            ) : (
+              <span className="muted" style={{ marginLeft: "auto", fontSize: "12px" }}>
+                {t("正在建立连接并接续原请求…", "Connecting and resuming the original request…")}
+              </span>
+            )}
+            {itemErr && (
+              <div className="msg-error" style={{ width: "100%", margin: "2px 0 0" }}>
+                {itemErr}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

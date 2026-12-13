@@ -1,0 +1,376 @@
+.pv-stage {
+  --pv-blue: #72a7ff;
+  container-type: inline-size;
+  background: var(--pv-stage-bg);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--specular);
+  border-radius: var(--r-lg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+:root[data-theme="light"] .pv-stage {
+  --pv-blue: #235fdb;
+}
+.pv-stage-head, .pv-stage-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.pv-live, .pv-event {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+.pv-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-inset);
+  border: 1px solid var(--line-strong);
+}
+.pv-airlock-track {
+  --anchor: clamp(55px, 10cqw, 95px);
+  --device: 39px;
+  --bird: clamp(32px, 7.5cqw, 56px);
+  --prism: clamp(50px, 10cqw, 78px);
+  --reach: clamp(40px, 14cqw, 120px);
+  --lead: calc(var(--bird) / 2 + 4px);
+  --port: calc(var(--anchor) + var(--device) / 2 + var(--lead) + 6px);
+  --level: 68px;
+  --offset: clamp(7px, 1.4cqw, 11px);
+  --bend: 14px;
+  position: relative;
+  height: 150px;
+  pointer-events: none;
+  user-select: none;
+}
+/* Rotate the entire return lane so both the curve and arrows reverse. */
+.pv-lane, .pv-route {
+  position: absolute;
+  inset: calc(var(--level) - var(--offset)) var(--port) auto;
+  color: var(--pv-blue);
+  --rise: calc(-1 * var(--bend));
+}
+.pv-lane-out, .pv-from-right {
+  top: calc(var(--level) + var(--offset));
+  color: var(--pv-emerald);
+  --rise: var(--bend);
+}
+.pv-lane-out { transform: rotate(180deg); }
+.pv-from-right { transform: scaleX(-1); }
+.pv-arc {
+  position: absolute;
+  width: calc(50% - var(--reach));
+  height: var(--bend);
+  bottom: 0;
+  opacity: .42;
+}
+.pv-arc svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; }
+.pv-arc::before, .pv-arc::after {
+  content: "";
+  position: absolute;
+  bottom: -.5px;
+  height: 1px;
+  background: currentColor;
+}
+.pv-arc::before { right: 100%; width: var(--lead); }
+.pv-arc::after { left: 100%; width: calc(var(--reach) - var(--prism) * .1); }
+.pv-lane-out .pv-arc::after { width: calc(var(--reach) - var(--prism) * .22); }
+.pv-arc i {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-top: 1.5px solid;
+  border-right: 1.5px solid;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.pv-arc.pv-exit { right: 0; transform: scaleX(-1); }
+.pv-exit i { transform: translate(-50%, -50%) rotate(225deg); }
+.pv-stage.is-paused .pv-lane { color: var(--ink-3); }
+/* Mask a brighter copy of the rails, including the straight runs beside the prism.
+   The return lane already rotates the whole layer, so its light travels right to left. */
+.pv-stream {
+  display: none;
+  position: absolute;
+  inset: auto calc(-1 * var(--lead)) -9px;
+  height: calc(var(--bend) + 18px);
+  filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px currentColor);
+  mask-image: linear-gradient(90deg, transparent 12%, #0004 28%, #000b 39%, #000 43% 45%, transparent 47%);
+  mask-size: 50% 100%;
+}
+.pv-stream .pv-arc {
+  width: calc(50% - var(--lead) - var(--reach));
+  bottom: 9px;
+  opacity: 1;
+  color: color-mix(in srgb, currentColor 50%, white);
+}
+:root[data-theme="light"] .pv-stream .pv-arc { color: inherit; }
+.pv-stream .pv-entry { left: var(--lead); }
+.pv-stream .pv-exit { right: var(--lead); }
+.pv-stream svg { stroke-width: 2; }
+.pv-stream .pv-arc::before, .pv-stream .pv-arc::after { bottom: -1px; height: 2px; }
+.pv-stream i { display: none; }
+.pv-stage.is-armed .pv-rest .pv-stream {
+  display: block;
+  animation: pvFlow 2s linear infinite;
+}
+.pv-stage.is-armed .pv-rest .pv-lane-out .pv-stream { animation-delay: -1.1s; }
+@keyframes pvFlow { from { mask-position: 0 0; } to { mask-position: 100% 0; } }
+[data-flight="in"] .pv-lane-in > .pv-arc,
+[data-flight="out"] .pv-lane-out > .pv-arc,
+[data-flight="reject"] .pv-lane-in > .pv-entry {
+  animation: pvIlluminate calc(var(--duration) * .55) ease-in-out both;
+}
+.pv-packet[data-flight] .pv-lane > .pv-exit { animation-delay: calc(var(--duration) * .45); }
+[data-flight="in"] .pv-lane-in .pv-stream,
+[data-flight="out"] .pv-lane-out .pv-stream,
+[data-flight="reject"] .pv-lane-in .pv-stream {
+  display: block;
+  mask-image: linear-gradient(90deg, transparent 40%, #000 49% 50%, transparent 51%);
+  mask-size: 200% 100%;
+  animation: pvTrace var(--duration) linear both;
+}
+[data-flight="reject"] .pv-stream .pv-exit { display: none; }
+@keyframes pvTrace {
+  0%, 10% { mask-position: 100% 0; opacity: 0; }
+  15%, 88% { opacity: 1; }
+  90%, 100% { mask-position: 0 0; opacity: 0; }
+}
+@keyframes pvIlluminate {
+  0%, 100% { opacity: .42; }
+  25%, 78% { opacity: 1; }
+}
+.pv-node {
+  position: absolute;
+  top: var(--level);
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.pv-node.pv-left { left: var(--anchor); }
+.pv-node.pv-right { left: calc(100% - var(--anchor)); }
+.pv-node strong, .pv-node span { display: block; }
+.pv-node strong { margin-top: 38px; font-size: 13px; line-height: 19px; font-weight: 600; }
+.pv-node span { font-size: 11.5px; line-height: 18px; color: var(--ink-2); }
+.pv-device, .pv-prism {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.pv-device { width: var(--device); height: var(--device); stroke: var(--ink); stroke-width: 2.15; }
+.pv-engine { left: 50%; }
+.pv-engine strong { font-size: 15px; letter-spacing: -.55px; }
+.pv-engine b { color: var(--pv-blue); font-weight: inherit; }
+/* A stationary glass prism. Only its front facet lights up during inspection. */
+.pv-prism {
+  top: var(--level);
+  width: var(--prism);
+  filter: drop-shadow(0 4px 7px #515de52e);
+}
+.pv-monogram { stroke: #eefaff; }
+:root[data-theme="light"] .pv-monogram { stroke: #263ca1; }
+.pv-facet { fill: var(--pv-cyan); opacity: .06; }
+.pv-stage.is-paused .pv-prism, .pv-stage.is-paused .pv-lark { filter: grayscale(1); opacity: .58; }
+.pv-stage.is-armed .pv-cursor { animation: pvBlink .85s ease-in-out infinite alternate; }
+.pv-stage.is-armed .pv-led { animation: pvBlink 1.7s ease-in-out infinite alternate; }
+@keyframes pvBlink { from { opacity: .24; } to { opacity: 1; } }
+.pv-heading {
+  position: absolute;
+  width: var(--bird);
+  left: calc(var(--bird) / -2);
+  top: calc(var(--bird) * -.375);
+}
+.pv-lark { width: 100%; display: block; overflow: visible; }
+.pv-rest .pv-heading { transform: translateY(-39%) scale(.92); }
+.pv-rest .pv-heading::after {
+  content: "";
+  position: absolute;
+  inset: 89% 26% auto 32%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--pv-blue);
+}
+/* The feet stay on the rail. Pivot the folded wing at the shoulder, not its centre. */
+.pv-roost { transform-origin: 131px 144px; }
+.pv-folded-wing { transform-origin: 137px 93px; }
+.pv-tail { transform-origin: 92px 122px; }
+.pv-eye { transform-origin: 170px 49px; }
+.pv-stage.is-armed .pv-rest .pv-heading { animation: pvSettle .32s ease-out; }
+.pv-stage.is-armed .pv-roost { animation: pvLook 8s ease-in-out infinite; }
+.pv-stage.is-armed .pv-folded-wing { animation: pvStretch 8s ease-in-out infinite; }
+.pv-stage.is-armed .pv-tail { animation: pvTailFlick 8s ease-in-out infinite; }
+.pv-stage.is-armed .pv-eye { animation: pvWink 8s ease-in-out infinite; }
+.pv-stage.is-armed .pv-rest .pv-sheen { animation: pvGlint 8s ease-in-out infinite; }
+@keyframes pvSettle { from { opacity: 0; } }
+@keyframes pvLook {
+  0%, 30%, 59%, 82%, 100% { transform: none; }
+  9%, 16% { transform: rotate(-9deg) scaleY(1.08); }
+  42% { transform: rotate(3deg) scaleY(.96); }
+  52% { transform: rotate(-3deg) scaleY(1.04); }
+  66%, 70% { transform: rotate(10deg) scaleY(.91); }
+  75% { transform: rotate(-5deg) scaleY(1.07); }
+  91% { transform: scaleY(1.04); }
+}
+@keyframes pvStretch {
+  0%, 10%, 27%, 65%, 81%, 100% { transform: none; }
+  18% { transform: rotate(48deg) scaleX(1.13); }
+  23% { transform: rotate(12deg); }
+  73% { transform: rotate(19deg); }
+}
+@keyframes pvTailFlick {
+  0%, 5%, 16%, 38%, 50%, 66%, 79%, 100% { transform: none; }
+  10%, 42%, 71% { transform: rotate(23deg); }
+  46%, 75% { transform: rotate(-6deg); }
+}
+@keyframes pvWink {
+  0%, 7%, 10%, 43%, 46%, 68%, 71%, 100% { transform: none; }
+  8.5%, 44.5%, 69.5% { transform: scaleY(.16); }
+}
+@keyframes pvGlint {
+  0%, 27% { transform: translateX(0); opacity: 0; }
+  37% { opacity: .36; }
+  49%, 100% { transform: translateX(104px); opacity: 0; }
+}
+
+/* All layers share a clock: characters → bird → light → bird → characters. */
+.pv-packet { --duration: 2.4s; --verdict: var(--pv-emerald); }
+.pv-packet .pv-flight { animation: pvPass var(--duration) linear both; }
+/* With linear travel, each half of the SVG arc is a smoothstep in Y. */
+.pv-packet .pv-heading {
+  animation: var(--shape, pvResolve) var(--duration) both,
+    pvArc var(--duration) cubic-bezier(.333333, 0, .666667, 1) both;
+}
+@keyframes pvArc {
+  0%, 12%, 40%, 60%, 88%, 100% { translate: 0 0; }
+  26%, 74% { translate: 0 var(--rise); }
+}
+.pv-packet .pv-facet { fill: var(--verdict); animation: pvInspect var(--duration) both; }
+.pv-code {
+  position: absolute;
+  top: -9px;
+  font: 600 15px/18px monospace;
+  translate: -50% 0;
+  animation: pvGather var(--duration) both;
+}
+.pv-from-right .pv-code { scale: -1 1; }
+.pv-result { left: 100%; color: var(--pv-emerald); animation-direction: reverse; }
+@keyframes pvGather {
+  0% { opacity: 0; transform: translateX(-10px); letter-spacing: 6px; }
+  4%, 8% { opacity: 1; transform: none; letter-spacing: 2px; }
+  14%, 100% { opacity: 0; transform: scale(.4); letter-spacing: -2px; }
+}
+@keyframes pvPass {
+  0%, 12% { transform: translateX(0); }
+  40%, 42% { transform: translateX(calc(50% - var(--reach))); }
+  58%, 60% { transform: translateX(calc(50% + var(--reach))); }
+  88%, 100% { transform: translateX(100%); }
+}
+@keyframes pvResolve {
+  0%, 7%, 93%, 100% { opacity: 0; transform: scale(.35); }
+  14%, 34%, 66%, 86% { opacity: 1; transform: scale(1); }
+  42%, 58% { opacity: 0; transform: scale(.5, .1); }
+}
+.pv-refraction {
+  position: absolute;
+  left: calc(50% - var(--reach));
+  top: calc(var(--offset) * -2);
+  width: calc(2 * var(--reach));
+  height: calc(var(--offset) * 4);
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px #599aff91);
+}
+.pv-refraction path { vector-effect: non-scaling-stroke; stroke-width: 2; }
+.pv-incident, .pv-rays path {
+  stroke-dasharray: 1;
+  animation: pvBeam var(--duration) linear both;
+}
+.pv-incident { stroke: currentColor; }
+.pv-rays path { animation-delay: calc(var(--duration) * .085); }
+@keyframes pvBeam {
+  0%, 35% { stroke-dashoffset: 1; opacity: 0; }
+  40% { opacity: 1; }
+  43%, 52% { stroke-dashoffset: 0; }
+  53% { opacity: 1; }
+  56%, 100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@keyframes pvInspect {
+  0%, 38%, 82%, 100% { opacity: .06; }
+  46%, 63% { opacity: .72; filter: drop-shadow(0 0 7px var(--verdict)); }
+}
+.pv-packet[data-flight="reject"] { --verdict: var(--danger); }
+.pv-packet[data-flight="reject"] .pv-flight { animation-name: pvStop; }
+.pv-packet[data-flight="reject"] .pv-heading { --shape: pvDissolve; }
+.pv-block { stroke: var(--danger); animation: pvBlock var(--duration) both; }
+@keyframes pvStop {
+  0%, 12% { transform: translateX(0); }
+  40%, 100% { transform: translateX(calc(50% - var(--reach))); }
+}
+@keyframes pvDissolve {
+  0%, 7% { opacity: 0; transform: scale(.35); }
+  14%, 34% { opacity: 1; transform: scale(1); }
+  42%, 100% { opacity: 0; transform: scale(.5, .1); }
+}
+@keyframes pvBlock {
+  0%, 45%, 88%, 100% { opacity: 0; }
+  52%, 75% { opacity: 1; }
+}
+.pv-leg {
+  position: absolute;
+  top: 1px;
+  width: calc(50% - var(--port) - var(--reach));
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pv-blue);
+  animation: pvLabel calc(var(--duration) / 2) ease-in-out both;
+}
+.pv-leg.pv-left { left: var(--port); }
+.pv-leg.pv-right { right: var(--port); }
+[data-flight="out"] .pv-leg { top: calc(var(--level) + 49px); color: var(--pv-emerald); }
+.pv-release { animation-delay: calc(var(--duration) / 2); }
+.pv-packet[data-flight="reject"] .pv-approach { color: var(--danger); }
+@keyframes pvLabel {
+  0%, 100% { opacity: 0; }
+  20%, 80% { opacity: 1; }
+}
+.pv-stage-foot {
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.pv-event { font-weight: 500; }
+.pv-stage-caption {
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+  border-left: 1px solid var(--line-strong);
+  padding-left: 10px;
+}
+@container (max-width: 560px) {
+  .pv-airlock-track { --anchor: 46px; --device: 34px; }
+  .pv-leg { display: none; }
+}
+@container (max-width: 410px) {
+  .pv-airlock-track { --anchor: 42px; --device: 30px; --bird: 28px; --prism: 44px; }
+  .pv-node strong { font-size: 12px; }
+  .pv-node span { font-size: 11px; }
+  .pv-engine strong { font-size: 14px; }
+  .pv-stage-caption { flex-basis: 100%; border: none; padding: 0; }
+}

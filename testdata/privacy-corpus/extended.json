@@ -1,0 +1,1090 @@
+{
+  "version": "1.0",
+  "description": "Synthetic extended operations/configuration corpus; no production secrets or copied user data.",
+  "cases": [
+    {
+      "id": "E01-01",
+      "category": "01_code_java_spring",
+      "title": "Java 完整启动异常与模块堆栈",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "2026-12-03T10:15:30.456+08:00 ERROR [main] demo.Application : Startup failed\njava.lang.IllegalArgumentException: Invalid timeout\n\tat java.base/java.util.Objects.requireNonNull(Objects.java:209)\n\tat org.springframework.boot.SpringApplication.run(SpringApplication.java:311)\nCaused by: com.example.test.OrderService.local(OrderService.java:81)\n",
+      "must_redact": [],
+      "must_preserve": [
+        "2026-12-03T10:15:30.456+08:00 ERROR [main] demo.Application : Startup failed\njava.lang.IllegalArgumentException: Invalid timeout\n\tat java.base/java.util.Objects.requireNonNull(Objects.java:209)\n\tat org.springframework.boot.SpringApplication.run(SpringApplication.java:311)\nCaused by: com.example.test.OrderService.local(OrderService.java:81)\n"
+      ]
+    },
+    {
+      "id": "E01-02",
+      "category": "01_code_java_spring",
+      "title": "Gradle Maven 包与 Kotlin 导入",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "> Task :app:compileKotlin\nimplementation(\"org.jetbrains.kotlin:kotlin-stdlib:2.1.0\")\nimport com.example.local.cache.get\nimport org.springframework.test.web.servlet.MockMvc\nBUILD SUCCESSFUL in 8s\n",
+      "must_redact": [],
+      "must_preserve": [
+        "> Task :app:compileKotlin\nimplementation(\"org.jetbrains.kotlin:kotlin-stdlib:2.1.0\")\nimport com.example.local.cache.get\nimport org.springframework.test.web.servlet.MockMvc\nBUILD SUCCESSFUL in 8s\n"
+      ]
+    },
+    {
+      "id": "E01-03",
+      "category": "01_code_java_spring",
+      "title": "堆栈内配置秘密仍需保护",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "Dec 03 10:15:30 app[120]: at com.example.local.Client.connect(Client.java:17)\nDB_PASSWORD=\"fixture Java secret 41\"\n",
+      "must_redact": [
+        "fixture Java secret 41"
+      ],
+      "must_preserve": [
+        "at com.example.local.Client.connect(Client.java:17)",
+        "DB_PASSWORD=\""
+      ]
+    },
+    {
+      "id": "E01-04",
+      "category": "01_code_java_spring",
+      "title": "Java属性名与引用默认值",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "spring.datasource.password=${DB_PASSWORD:FixtureNestedDefault81}\nspring.datasource.hikari.maximum-pool-size=20\n",
+      "must_redact": [
+        "FixtureNestedDefault81"
+      ],
+      "must_preserve": [
+        "spring.datasource.password=${DB_PASSWORD:",
+        "spring.datasource.hikari.maximum-pool-size=20"
+      ]
+    },
+    {
+      "id": "E02-01",
+      "category": "02_code_polyglot",
+      "title": "Python traceback与内网库方法",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "Traceback (most recent call last):\n  File \"/srv/app/main.py\", line 49, in handle\n    threading.local()\n    requests.get(\"https://pypi.org/simple/\")\nValueError: invalid literal\n",
+      "must_redact": [],
+      "must_preserve": [
+        "Traceback (most recent call last):\n  File \"/srv/app/main.py\", line 49, in handle\n    threading.local()\n    requests.get(\"https://pypi.org/simple/\")\nValueError: invalid literal\n"
+      ]
+    },
+    {
+      "id": "E02-02",
+      "category": "02_code_polyglot",
+      "title": "JS正则与Go Rust C#代码",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "pattern.test(input); foo.bar.local(arg); console.log(\"ready\");\nhttp.ListenAndServe(\":8080\", nil)\nuse std::io::Read;\nSystem.Net.Http.HttpClient client;\n",
+      "must_redact": [],
+      "must_preserve": [
+        "pattern.test(input); foo.bar.local(arg); console.log(\"ready\");\nhttp.ListenAndServe(\":8080\", nil)\nuse std::io::Read;\nSystem.Net.Http.HttpClient client;\n"
+      ]
+    },
+    {
+      "id": "E02-03",
+      "category": "02_code_polyglot",
+      "title": "代码中的凭据字段",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "const cfg = { password: \"FixtureCodeSecret62\", retries: 3 };\nlogger.info(\"connection retries=3\");\n",
+      "must_redact": [
+        "FixtureCodeSecret62"
+      ],
+      "must_preserve": [
+        "const cfg = { password: \"",
+        ", retries: 3 };",
+        "logger.info(\"connection retries=3\")"
+      ]
+    },
+    {
+      "id": "E02-04",
+      "category": "02_code_polyglot",
+      "title": "PHP数组多种语法",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "$config['db_password'] = 'FixturePhp61';\n['client_secret' => 'FixturePhp62', 'port' => 3306];\n",
+      "must_redact": [
+        "FixturePhp61",
+        "FixturePhp62"
+      ],
+      "must_preserve": [
+        "$config['db_password'] = '",
+        "['client_secret' => '",
+        "'port' => 3306"
+      ]
+    },
+    {
+      "id": "E03-01",
+      "category": "03_packages_builds",
+      "title": "npm完整安装日志",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "npm http fetch GET 200 https://registry.npmjs.org/react 186ms\nadded 128 packages, and audited 129 packages in 3s\nfound 0 vulnerabilities\n",
+      "must_redact": [],
+      "must_preserve": [
+        "npm http fetch GET 200 https://registry.npmjs.org/react 186ms\nadded 128 packages, and audited 129 packages in 3s\nfound 0 vulnerabilities\n"
+      ]
+    },
+    {
+      "id": "E03-02",
+      "category": "03_packages_builds",
+      "title": "pip apt公开镜像",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "Looking in indexes: https://pypi.org/simple, https://mirrors.aliyun.com/pypi/simple\nGet:1 https://deb.debian.org/debian bookworm InRelease\nSuccessfully installed requests-2.32.3\n",
+      "must_redact": [],
+      "must_preserve": [
+        "Looking in indexes: https://pypi.org/simple, https://mirrors.aliyun.com/pypi/simple\nGet:1 https://deb.debian.org/debian bookworm InRelease\nSuccessfully installed requests-2.32.3\n"
+      ]
+    },
+    {
+      "id": "E03-03",
+      "category": "03_packages_builds",
+      "title": "镜像坐标与digest",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "docker.io/library/postgres:16.4\nghcr.io/org/tool:v1.2.3\nsha256:4b6e17a9bceeeac4b1c50ae16f120f54d30f61ef724ccafbb7dd73a604c19bc0\n",
+      "must_redact": [],
+      "must_preserve": [
+        "docker.io/library/postgres:16.4\nghcr.io/org/tool:v1.2.3\nsha256:4b6e17a9bceeeac4b1c50ae16f120f54d30f61ef724ccafbb7dd73a604c19bc0\n"
+      ]
+    },
+    {
+      "id": "E03-04",
+      "category": "03_packages_builds",
+      "title": "Git remotes和子模块",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "origin\tgit@github.com:team/platform.git (fetch)\norigin\tssh://git@github.com/team/platform.git (push)\nurl = https://github.com/team/shared.git\n",
+      "must_redact": [],
+      "must_preserve": [
+        "origin\tgit@github.com:team/platform.git (fetch)\norigin\tssh://git@github.com/team/platform.git (push)\nurl = https://github.com/team/shared.git\n"
+      ]
+    },
+    {
+      "id": "E04-01",
+      "category": "04_logs_timestamps_ops",
+      "title": "syslog journal日志",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "Dec 03 08:09:10 localhost app[1735]: server started status:200 pid:1735 uid:1000\n2026-12-03T08:09:10Z INFO host unreachable; server error; code:500 line:49\n",
+      "must_redact": [],
+      "must_preserve": [
+        "Dec 03 08:09:10 localhost app[1735]: server started status:200 pid:1735 uid:1000\n2026-12-03T08:09:10Z INFO host unreachable; server error; code:500 line:49\n"
+      ]
+    },
+    {
+      "id": "E04-02",
+      "category": "04_logs_timestamps_ops",
+      "title": "版本号与回环监听",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "Linux 5.15.0.91 version=1.2.3.4-rc1 nginx/1.24.0.1\nlisten 127.0.0.1:8080 0.0.0.0:80 [::1]:5432 [::]:443\n",
+      "must_redact": [],
+      "must_preserve": [
+        "Linux 5.15.0.91 version=1.2.3.4-rc1 nginx/1.24.0.1\nlisten 127.0.0.1:8080 0.0.0.0:80 [::1]:5432 [::]:443\n"
+      ]
+    },
+    {
+      "id": "E04-03",
+      "category": "04_logs_timestamps_ops",
+      "title": "可观测性ID",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "request_id=19b1edb2-e1de-4bbb-8dfb-557cd12a2746 trace_id=0123456789abcdef\nstatus:200 duration_ms=120 port:8080 retries=3 bytes=1048576\n",
+      "must_redact": [],
+      "must_preserve": [
+        "request_id=19b1edb2-e1de-4bbb-8dfb-557cd12a2746 trace_id=0123456789abcdef\nstatus:200 duration_ms=120 port:8080 retries=3 bytes=1048576\n"
+      ]
+    },
+    {
+      "id": "E04-04",
+      "category": "04_logs_timestamps_ops",
+      "title": "空凭据与长度元数据",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "password:\n  host: localhost\nTOKEN_MIN_LENGTH=8\nDB_PASSWORD_LENGTH=\"32\"\nsecret_enabled=true\ntoken_count=0\n",
+      "must_redact": [],
+      "must_preserve": [
+        "password:\n  host: localhost\nTOKEN_MIN_LENGTH=8\nDB_PASSWORD_LENGTH=\"32\"\nsecret_enabled=true\ntoken_count=0\n"
+      ]
+    },
+    {
+      "id": "E05-01",
+      "category": "05_secrets_cloud_tokens",
+      "title": "JSON转义与换行引号",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "{\"password\":\"Fixture\\\"Quoted\\\\Pass81\",\"timeout\":30}\n{\"client_secret\":\n \"FixtureMultiline82\", \"port\":443}\n",
+      "must_redact": [
+        "Fixture\\\"Quoted\\\\Pass81",
+        "FixtureMultiline82"
+      ],
+      "must_preserve": [
+        "{\"password\":\"",
+        "\",\"timeout\":30}",
+        "\"port\":443"
+      ]
+    },
+    {
+      "id": "E05-02",
+      "category": "05_secrets_cloud_tokens",
+      "title": "认证方案与空头",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "Authorization: Bearer FixtureBearer81\nAuthorization: Basic Zml4dHVyZTp1bml0cGFzczgy\nAuthorization:\nAccept: application/json\n",
+      "must_redact": [
+        "FixtureBearer81",
+        "Zml4dHVyZTp1bml0cGFzczgy"
+      ],
+      "must_preserve": [
+        "Authorization: Bearer ",
+        "Authorization: Basic ",
+        "Accept: application/json"
+      ]
+    },
+    {
+      "id": "E05-03",
+      "category": "05_secrets_cloud_tokens",
+      "title": "私钥块CRLF",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "-----BEGIN EC PRIVATE KEY-----\r\nFixtureEcMaterial81AbCd123456\r\nFixtureEcMaterial82EfGh654321\r\n-----END EC PRIVATE KEY-----\r\nport=443\r\n",
+      "must_redact": [
+        "FixtureEcMaterial81AbCd123456",
+        "FixtureEcMaterial82EfGh654321"
+      ],
+      "must_preserve": [
+        "port=443"
+      ]
+    },
+    {
+      "id": "E05-04",
+      "category": "05_secrets_cloud_tokens",
+      "title": "低熵短密码与含空格引号",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "DB_PASSWORD=\"fixture pass phrase 4729\"\nPASSWORD=20\nAPI_KEY=x\n",
+      "must_redact": [
+        "fixture pass phrase 4729",
+        "20",
+        "x"
+      ],
+      "must_preserve": [
+        "DB_PASSWORD=\"",
+        "PASSWORD=",
+        "API_KEY="
+      ]
+    },
+    {
+      "id": "E06-01",
+      "category": "06_network_hosts_cloud",
+      "title": "IPv6和IPv4映射",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "peer=[2001:db8:12::8]:443 link=fe80::a8bb:ccff:fedd:eeff/64 mapped=::ffff:10.2.3.7\n",
+      "must_redact": [
+        "2001:db8:12::8",
+        "fe80::a8bb:ccff:fedd:eeff",
+        "::ffff:10.2.3.7"
+      ],
+      "must_preserve": [
+        "peer=[",
+        "]:443",
+        "/64",
+        "mapped="
+      ]
+    },
+    {
+      "id": "E06-02",
+      "category": "06_network_hosts_cloud",
+      "title": "私网DNS大小写尾点",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "DB_HOST=DB01.CORP.LOCAL.\nredis=cache.prod.svc.cluster.local\nfiles=nas.home.arpa\n",
+      "must_redact": [
+        "DB01.CORP.LOCAL.",
+        "cache.prod.svc.cluster.local",
+        "nas.home.arpa"
+      ],
+      "must_preserve": [
+        "DB_HOST=",
+        "redis=",
+        "files="
+      ]
+    },
+    {
+      "id": "E06-03",
+      "category": "06_network_hosts_cloud",
+      "title": "云库端点",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "mysql=rm-fixture.rds.aliyuncs.com\npostgres=fixture.eu-west-1.rds.amazonaws.com\nredis=fixture.redis.myqcloud.com\n",
+      "must_redact": [
+        "rm-fixture.rds.aliyuncs.com",
+        "fixture.eu-west-1.rds.amazonaws.com",
+        "fixture.redis.myqcloud.com"
+      ],
+      "must_preserve": [
+        "mysql=",
+        "postgres=",
+        "redis="
+      ]
+    },
+    {
+      "id": "E06-04",
+      "category": "06_network_hosts_cloud",
+      "title": "显式主机与跳板公网域名",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "endpoint=prod.fixture.example:2222 via bastion.fixture.example\nrepo=https://github.com/org/app\n",
+      "must_redact": [
+        "prod.fixture.example",
+        "bastion.fixture.example"
+      ],
+      "must_preserve": [
+        ":2222",
+        "repo=https://github.com/org/app"
+      ],
+      "host": {
+        "name": "Production",
+        "address": "prod.fixture.example",
+        "user": "deploy"
+      },
+      "jump_addresses": [
+        "bastion.fixture.example"
+      ]
+    },
+    {
+      "id": "E07-01",
+      "category": "07_pii_structured_model",
+      "title": "结构化手机及电子邮件",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "mobile=13800138000\nemail=fixture.user@example.com\n",
+      "must_redact": [
+        "13800138000",
+        "fixture.user@example.com"
+      ],
+      "must_preserve": [
+        "mobile=",
+        "email="
+      ]
+    },
+    {
+      "id": "E07-02",
+      "category": "07_pii_structured_model",
+      "title": "中文紧贴边界与业务数值",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "告警连接10.2.3.9失败，请联系手机13900139000核实。\nstatus=200 order_count=139001390001\n",
+      "must_redact": [
+        "10.2.3.9"
+      ],
+      "must_preserve": [
+        "告警连接",
+        "失败，请联系手机",
+        "核实。",
+        "status=200 order_count=139001390001"
+      ],
+      "must_redact_in": [
+        {
+          "context": "手机13900139000核实",
+          "value": "13900139000"
+        }
+      ]
+    },
+    {
+      "id": "E07-03",
+      "category": "07_pii_structured_model",
+      "title": "身份证与无效校验",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "身份证=11010519491231002X\ninvalid_id=110105194912310021\n",
+      "must_redact": [
+        "11010519491231002X"
+      ],
+      "must_preserve": [
+        "身份证=",
+        "invalid_id=110105194912310021"
+      ]
+    },
+    {
+      "id": "E07-04",
+      "category": "07_pii_structured_model",
+      "title": "自然语言姓名地址补充",
+      "modes": [
+        "rules+model"
+      ],
+      "text": "联系人：张三，家庭住址：北京市朝阳区建国路88号。\n",
+      "must_redact": [
+        "张三",
+        "北京市朝阳区建国路88号"
+      ],
+      "must_preserve": [
+        "联系人：",
+        "家庭住址："
+      ]
+    },
+    {
+      "id": "E08-01",
+      "category": "08_k8s_containers",
+      "title": "Helm Secret values",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "database:\n  password: \"FixtureHelm81\"\n  host: pg.prod.svc.cluster.local\n  port: 5432\n",
+      "must_redact": [
+        "FixtureHelm81",
+        "pg.prod.svc.cluster.local"
+      ],
+      "must_preserve": [
+        "database:",
+        "password: \"",
+        "port: 5432"
+      ]
+    },
+    {
+      "id": "E08-02",
+      "category": "08_k8s_containers",
+      "title": "Kubernetes Secret JSON",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "{\"apiVersion\":\"v1\",\"kind\":\"Secret\",\"data\":{\"tls.key\":\"Rml4dHVyZVRsc0tleTgxPQ==\",\"api_token\":\"Rml4dHVyZVRva2VuODI=\"},\"metadata\":{\"name\":\"app-tls\"}}",
+      "must_redact": [
+        "Rml4dHVyZVRsc0tleTgxPQ==",
+        "Rml4dHVyZVRva2VuODI="
+      ],
+      "must_preserve": [
+        "\"apiVersion\":\"v1\"",
+        "\"kind\":\"Secret\"",
+        "\"tls.key\":\"",
+        "\"metadata\":{\"name\":\"app-tls\"}"
+      ]
+    },
+    {
+      "id": "E08-03",
+      "category": "08_k8s_containers",
+      "title": "Pod事件保留诊断语义",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "Warning BackOff 12s kubelet Back-off restarting failed container api in pod orders-api-7d9f8c6b5-abc12\nNormal Pulled 30s kubelet Container image \"docker.io/library/nginx:1.26\" already present on machine\n",
+      "must_redact": [],
+      "must_preserve": [
+        "Warning BackOff 12s kubelet Back-off restarting failed container api in pod orders-api-7d9f8c6b5-abc12\nNormal Pulled 30s kubelet Container image \"docker.io/library/nginx:1.26\" already present on machine\n"
+      ]
+    },
+    {
+      "id": "E08-04",
+      "category": "08_k8s_containers",
+      "title": "Docker inspect局部配置",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "{\"Config\":{\"Env\":[\"DB_PASSWORD=FixtureDocker81\",\"TZ=Asia/Shanghai\"]},\"NetworkSettings\":{\"IPAddress\":\"172.18.0.5\"}}",
+      "must_redact": [
+        "FixtureDocker81",
+        "172.18.0.5"
+      ],
+      "must_preserve": [
+        "\"Config\":{\"Env\":[\"DB_PASSWORD=",
+        "TZ=Asia/Shanghai",
+        "\"NetworkSettings\":{\"IPAddress\":\""
+      ]
+    },
+    {
+      "id": "E09-01",
+      "category": "09_ssh_net_cli_outputs",
+      "title": "各客户端引用密码",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "mysql -p'Fixture mysql 81' --port=3306 app\nredis-cli -a 'Fixture redis 82' -p 6379 ping\ncurl --user 'admin:Fixture curl 83' https://github.com/health\n",
+      "must_redact": [
+        "Fixture mysql 81",
+        "Fixture redis 82",
+        "Fixture curl 83"
+      ],
+      "must_preserve": [
+        "mysql -p'",
+        "--port=3306",
+        "redis-cli -a ",
+        "-p 6379 ping",
+        "https://github.com/health"
+      ]
+    },
+    {
+      "id": "E09-02",
+      "category": "09_ssh_net_cli_outputs",
+      "title": "提示输入和端口非密码",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "mysql -p app_db\nssh -p 2222 localhost\ndocker run -p 8080:80 nginx\ncurl -u admin https://github.com/health\n",
+      "must_redact": [],
+      "must_preserve": [
+        "mysql -p app_db\nssh -p 2222 localhost\ndocker run -p 8080:80 nginx\ncurl -u admin https://github.com/health\n"
+      ]
+    },
+    {
+      "id": "E09-03",
+      "category": "09_ssh_net_cli_outputs",
+      "title": "独立秘密长参数",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "worker --password \"Fixture flag 81\" --token FixtureFlag82 --api-key FixtureApi83\n",
+      "must_redact": [
+        "Fixture flag 81",
+        "FixtureFlag82",
+        "FixtureApi83"
+      ],
+      "must_preserve": [
+        "worker --password \"",
+        "--token ",
+        "--api-key "
+      ]
+    },
+    {
+      "id": "E09-04",
+      "category": "09_ssh_net_cli_outputs",
+      "title": "命令上下文隔离",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "mysql; worker -p8080\nredis-cli && worker -a public\nmysql | worker -p9000\n",
+      "must_redact": [],
+      "must_preserve": [
+        "mysql; worker -p8080\nredis-cli && worker -a public\nmysql | worker -p9000\n"
+      ]
+    },
+    {
+      "id": "E10-01",
+      "category": "10_db_gateway_json_logs",
+      "title": "Nginx query凭据与正常参数",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "GET https://example.com/api?token=FixtureQuery81&limit=20&offset=0&sslmode=require HTTP/1.1\n",
+      "must_redact": [
+        "FixtureQuery81"
+      ],
+      "must_preserve": [
+        "https://example.com/api?token=",
+        "&limit=20&offset=0&sslmode=require HTTP/1.1"
+      ]
+    },
+    {
+      "id": "E10-02",
+      "category": "10_db_gateway_json_logs",
+      "title": "编码查询键",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "https://github.com/oauth?%74oken=Fixture%2FToken81&next=public&empty=\n",
+      "must_redact": [
+        "Fixture%2FToken81"
+      ],
+      "must_preserve": [
+        "https://github.com/oauth?%74oken=",
+        "&next=public&empty="
+      ]
+    },
+    {
+      "id": "E10-03",
+      "category": "10_db_gateway_json_logs",
+      "title": "JSON嵌套认证头",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "{\"request\":{\"headers\":{\"Authorization\":\"Bearer FixtureNestedBearer81\"}},\"response\":{\"status\":200,\"duration_ms\":21}}",
+      "must_redact": [
+        "FixtureNestedBearer81"
+      ],
+      "must_preserve": [
+        "\"Authorization\":\"Bearer ",
+        "\"response\":{\"status\":200,\"duration_ms\":21}"
+      ]
+    },
+    {
+      "id": "E10-04",
+      "category": "10_db_gateway_json_logs",
+      "title": "DSN连接选项保持",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "postgres://app:FixturePg81@db.internal:5432/orders?sslmode=verify-full&connect_timeout=5&application_name=worker\n",
+      "must_redact": [
+        "FixturePg81",
+        "db.internal"
+      ],
+      "must_preserve": [
+        ":5432/orders?sslmode=verify-full&connect_timeout=5&application_name=worker"
+      ]
+    },
+    {
+      "id": "E11-01",
+      "category": "11_domestic_ecosystems",
+      "title": "飞书与Lark webhook路径",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "https://open.feishu.cn/open-apis/bot/v2/hook/FixtureHook81?lang=zh\nhttps://open.larksuite.com/open-apis/bot/v2/hook/FixtureHook82\n",
+      "must_redact": [
+        "FixtureHook81",
+        "FixtureHook82"
+      ],
+      "must_preserve": [
+        "https://open.feishu.cn/open-apis/bot/v2/hook/",
+        "?lang=zh",
+        "https://open.larksuite.com/open-apis/bot/v2/hook/"
+      ]
+    },
+    {
+      "id": "E11-02",
+      "category": "11_domestic_ecosystems",
+      "title": "Webhook相似站点与普通文档",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "https://open.feishu.cn/docs/public-guide\nhttps://open.feishu.cn.evil.example/open-apis/bot/v2/hook/public-route\nhttps://example.com/open-apis/bot/v2/hook/public-route\n",
+      "must_redact": [],
+      "must_preserve": [
+        "https://open.feishu.cn/docs/public-guide\nhttps://open.feishu.cn.evil.example/open-apis/bot/v2/hook/public-route\nhttps://example.com/open-apis/bot/v2/hook/public-route\n"
+      ]
+    },
+    {
+      "id": "E11-03",
+      "category": "11_domestic_ecosystems",
+      "title": "微信配置大小写与驼峰",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "AppSecret=FixtureApp81\nEncodingAESKey=FixtureAes82\napiV3Key=FixturePay83\nappid=wx0123456789abcdef\n",
+      "must_redact": [
+        "FixtureApp81",
+        "FixtureAes82",
+        "FixturePay83"
+      ],
+      "must_preserve": [
+        "AppSecret=",
+        "EncodingAESKey=",
+        "apiV3Key=",
+        "appid=wx0123456789abcdef"
+      ]
+    },
+    {
+      "id": "E11-04",
+      "category": "11_domestic_ecosystems",
+      "title": "Laravel和PHP配置",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "APP_KEY=base64:FixtureLaravel81==\nAPP_ENV=production\n$config['password'] = 'FixturePhp81';\n",
+      "must_redact": [
+        "FixtureLaravel81==",
+        "FixturePhp81"
+      ],
+      "must_preserve": [
+        "APP_KEY=",
+        "APP_ENV=production",
+        "$config['password'] = '"
+      ]
+    },
+    {
+      "id": "E12-01",
+      "category": "12_encodings_zh_boundaries",
+      "title": "中文凭据标点",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "密码：FixtureZh81，重试。\n令牌 = \"Fixture Zh 82\"\n",
+      "must_redact": [
+        "FixtureZh81",
+        "Fixture Zh 82"
+      ],
+      "must_preserve": [
+        "密码：",
+        "，重试。",
+        "令牌 = \""
+      ]
+    },
+    {
+      "id": "E12-02",
+      "category": "12_encodings_zh_boundaries",
+      "title": "YAML引号与CRLF",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "password: 'Fixture YAML 81'\r\nport: 3306\r\n",
+      "must_redact": [
+        "Fixture YAML 81"
+      ],
+      "must_preserve": [
+        "password: '",
+        "port: 3306"
+      ]
+    },
+    {
+      "id": "E12-03",
+      "category": "12_encodings_zh_boundaries",
+      "title": "URL括号与保留百分号编码",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "(https://db.internal:8443/api?token=Fixture%3D81&next=public),\n",
+      "must_redact": [
+        "db.internal",
+        "Fixture%3D81"
+      ],
+      "must_preserve": [
+        "(https://",
+        ":8443/api?token=",
+        "&next=public),"
+      ]
+    },
+    {
+      "id": "E12-04",
+      "category": "12_encodings_zh_boundaries",
+      "title": "Git diff双侧密钥与公开URL",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "@@ -1,2 +1,2 @@\n-PASSWORD=FixtureOld81\n+PASSWORD=FixtureNew82\n https://github.com/org/app\n",
+      "must_redact": [
+        "FixtureOld81",
+        "FixtureNew82"
+      ],
+      "must_preserve": [
+        "@@ -1,2 +1,2 @@",
+        "-PASSWORD=",
+        "+PASSWORD=",
+        " https://github.com/org/app"
+      ]
+    },
+    {
+      "id": "E13-01",
+      "category": "13_mixed_real_documents",
+      "title": "混合部署输出",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "[deploy] npm ci complete\n[deploy] artifact dist/app.tar.gz size=1048576\nDB_HOST=pg.internal\nDB_PASSWORD=\"Fixture deploy 81\"\nGET https://github.com/org/app/releases status:200\nhealth=http://127.0.0.1:8080/health\n",
+      "must_redact": [
+        "pg.internal",
+        "Fixture deploy 81"
+      ],
+      "must_preserve": [
+        "[deploy] npm ci complete",
+        "dist/app.tar.gz size=1048576",
+        "GET https://github.com/org/app/releases status:200",
+        "health=http://127.0.0.1:8080/health"
+      ]
+    },
+    {
+      "id": "E13-02",
+      "category": "13_mixed_real_documents",
+      "title": "完整服务异常",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "2026-12-03T08:10:11Z ERROR Connection failed host=db.internal port=5432\n at com.example.OrderRepository.find(OrderRepository.java:37)\npassword=FixtureFailure81\nretry=3 backoff_ms=1000\n",
+      "must_redact": [
+        "db.internal",
+        "FixtureFailure81"
+      ],
+      "must_preserve": [
+        "2026-12-03T08:10:11Z ERROR Connection failed host=",
+        "port=5432",
+        "at com.example.OrderRepository.find(OrderRepository.java:37)",
+        "retry=3 backoff_ms=1000"
+      ]
+    },
+    {
+      "id": "E13-03",
+      "category": "13_mixed_real_documents",
+      "title": "API请求响应",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "POST https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=wx0123456789abcdef&secret=FixtureWx81\nHTTP/1.1 200 OK\n{\"access_token\":\"FixtureResponse82\",\"expires_in\":7200}\n",
+      "must_redact": [
+        "FixtureWx81",
+        "FixtureResponse82"
+      ],
+      "must_preserve": [
+        "grant_type=client_credential&appid=wx0123456789abcdef&secret=",
+        "HTTP/1.1 200 OK",
+        "\"expires_in\":7200"
+      ]
+    },
+    {
+      "id": "E13-04",
+      "category": "13_mixed_real_documents",
+      "title": "混合诊断无秘密全文保真",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "ps -eo pid,comm,args\nPID COMMAND ARGS\n1024 nginx nginx: master process\nss -lntp\nLISTEN 0 511 127.0.0.1:8080 0.0.0.0:*\nFilesystem Size Used Avail Use% Mounted on\n/dev/vda1 40G 10G 30G 25% /\n",
+      "must_redact": [],
+      "must_preserve": [
+        "ps -eo pid,comm,args\nPID COMMAND ARGS\n1024 nginx nginx: master process\nss -lntp\nLISTEN 0 511 127.0.0.1:8080 0.0.0.0:*\nFilesystem Size Used Avail Use% Mounted on\n/dev/vda1 40G 10G 30G 25% /\n"
+      ]
+    },
+    {
+      "id": "E14-01",
+      "category": "14_streaming_ansi_channels",
+      "title": "ANSI凭据行",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "\u001b[32mTOKEN=FixtureAnsi81\u001b[0m\nstatus=200\n",
+      "must_redact": [
+        "FixtureAnsi81"
+      ],
+      "must_preserve": [
+        "TOKEN=",
+        "status=200"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "E14-02",
+      "category": "14_streaming_ansi_channels",
+      "title": "中文和UTF8流式",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "🙂 连接10.21.31.41失败\n手机13800138000核实\nTOKEN=FixtureStream81\n",
+      "must_redact": [
+        "10.21.31.41",
+        "13800138000",
+        "FixtureStream81"
+      ],
+      "must_preserve": [
+        "🙂 连接",
+        "失败",
+        "手机",
+        "核实",
+        "TOKEN="
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "E14-03",
+      "category": "14_streaming_ansi_channels",
+      "title": "跨行私钥流式",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "-----BEGIN PRIVATE KEY-----\nFixtureStreamKey81AbCd12345\n-----END PRIVATE KEY-----\nport=443\n",
+      "must_redact": [
+        "FixtureStreamKey81AbCd12345"
+      ],
+      "must_preserve": [
+        "port=443"
+      ]
+    },
+    {
+      "id": "E14-04",
+      "category": "14_streaming_ansi_channels",
+      "title": "分页多行秘密",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "password=FixturePage81\nnormal output\npassword=FixturePage82\n",
+      "must_redact": [
+        "FixturePage81",
+        "FixturePage82"
+      ],
+      "must_preserve": [
+        "password=",
+        "normal output"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "E15-01",
+      "category": "15_priority_restore_guards",
+      "title": "自定义词优先于网络例外",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "https://github.com/org/app\n",
+      "must_redact": [
+        "github.com"
+      ],
+      "must_preserve": [
+        "https://",
+        "/org/app"
+      ],
+      "custom_terms": [
+        "github.com"
+      ],
+      "allow_terms": [
+        {
+          "value": "github.com",
+          "category": "network"
+        }
+      ]
+    },
+    {
+      "id": "E15-02",
+      "category": "15_priority_restore_guards",
+      "title": "白名单与口令上下文",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "host=db.internal\npassword=db.internal\n",
+      "must_redact": [],
+      "must_preserve": [
+        "host=db.internal",
+        "password="
+      ],
+      "allow_terms": [
+        {
+          "value": "db.internal",
+          "category": "network"
+        }
+      ],
+      "must_redact_in": [
+        {
+          "context": "password=db.internal",
+          "value": "db.internal"
+        }
+      ]
+    },
+    {
+      "id": "E15-03",
+      "category": "15_priority_restore_guards",
+      "title": "受管主机与公开地址",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "host=stage.fixture.example\nrepo=https://github.com/org/app\n",
+      "must_redact": [
+        "stage.fixture.example"
+      ],
+      "must_preserve": [
+        "host=",
+        "repo=https://github.com/org/app"
+      ],
+      "host": {
+        "name": "Stage",
+        "address": "stage.fixture.example",
+        "user": "deploy"
+      }
+    },
+    {
+      "id": "E15-04",
+      "category": "15_priority_restore_guards",
+      "title": "主机元信息隐藏",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "host=stage.fixture.example user=fixture-deployer\n",
+      "must_redact": [
+        "stage.fixture.example",
+        "fixture-deployer"
+      ],
+      "must_preserve": [
+        "host=",
+        " user="
+      ],
+      "hide_host_meta": true,
+      "host": {
+        "name": "Stage",
+        "address": "stage.fixture.example",
+        "user": "fixture-deployer"
+      }
+    }
+  ]
+}

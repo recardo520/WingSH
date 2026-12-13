@@ -1,0 +1,134 @@
+/* ==================== APPROVAL DOCK & CODE VIEW ==================== */
+.appr-queue {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 0 8px;
+  gap: 2px;
+  overflow-x: auto;
+  flex: none;
+  scrollbar-width: none;
+}
+.appr-queue::-webkit-scrollbar {
+  display: none;
+}
+.appr-qtab {
+  height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 170px;
+}
+.appr-qtab:hover {
+  color: var(--ink-2);
+}
+.appr-qtab.active {
+  color: var(--ink);
+  border-bottom-color: var(--warn);
+  font-weight: 500;
+}
+.appr-qtab > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appr-meta {
+  padding: 13px 15px 11px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.appr-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.appr-sub {
+  font-size: 12px;
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.code-view {
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-x: auto;
+  user-select: text;
+}
+.code-view.boxed {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.code-line {
+  display: flex;
+  padding: 0 14px;
+}
+.code-line:hover {
+  background: var(--bg-hover);
+}
+.code-line.code-comment > span:last-child {
+  color: var(--code-comment);
+}
+.code-line.code-risk-high {
+  background: var(--danger-soft);
+}
+.code-line.code-risk-high .code-text,
+.code-line.code-risk-high .line-number {
+  color: var(--danger);
+}
+.code-line.code-risk-warn {
+  background: var(--warn-soft);
+}
+.code-tok-comment {
+  color: var(--code-comment);
+}
+.code-tok-kw {
+  color: var(--accent);
+  font-weight: 500;
+}
+.code-tok-string {
+  color: var(--live);
+}
+.code-tok-var {
+  color: var(--warn);
+}
+.code-tok-alias {
+  color: var(--pv-cyan, var(--accent));
+  background: var(--accent-soft);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+.code-tok-op {
+  color: var(--ink-3);
+}
+.line-number {
+  width: 30px;
+  flex: none;
+  color: var(--ink-4);
+  text-align: right;
+  padding-right: 12px;
+  user-select: none;
+}
+.code-text {
+  white-space: pre;
+  color: var(--code-text);
+}

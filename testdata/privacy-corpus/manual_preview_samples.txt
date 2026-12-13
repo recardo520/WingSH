@@ -1,0 +1,131 @@
+# WingSH 隐私脱敏手工测试样例集（可直接粘贴到「设置 → 隐私防护 → 测试脱敏效果」）
+# 说明：
+# 1. 所有密钥、密码、IP、域名、手机号、身份证号、银行卡、邮箱均为虚构合成占位符，不含任何真实信息。
+# 2. 按 `=== [段落名] ===` 分块，每一块均远小于 64 KiB，可直接整段复制进预览框测试。
+# 3. 建议重点观察两部分：不该误伤的代码/包体/公开域名是否原样保留，以及真实凭据/内网/云库/PII 是否全部拦截。
+
+=== 01. 多语言代码与异常堆栈（应全部原样保留，零误伤） ===
+Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: java.lang.IllegalStateException: Failed to execute ApplicationRunner
+Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: 	at org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)
+Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: 	at java.base/java.lang.Thread.run(Thread.java:1583)
+Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: Caused by: com.example.order.OrderService.save(OrderService.java:128)
+Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: 	at com.example.order.OrderService.test(OrderService.java:92)
+
+// Java / JS / Python / Go / Rust / C++ / C# / PHP / Shell / SQL
+package com.chezhufadan.dispatch.local;
+import org.springframework.web.bind.annotation.PostMapping;
+if (pattern.test(userInput) && router.post('/api/v1/items', handler)) { console.info(app.name, req.host, res.data); }
+ctx = threading.local(); asyncio.run(main())
+File "/srv/pyapp/venv/lib/python3.12/site-packages/uvicorn/main.py", line 410, in run
+goroutine 1 [running]: main.serve(0xc0001a2000) /app/cmd/server/main.go:84 // go.work errors.New os.Open
+error[E0382]: src/main.rs:42:10 std::io::Error | /src/engine/main.cc:108 libssl.so.3 | using System.Net; using System.IO;
+echo "$HOME" "${DB_PASS}" && SELECT id, status FROM orders WHERE user_id = 42;
+
+=== 02. 包体、依赖坐标、镜像与版本日志（应全部原样保留，零误伤） ===
+mvn dependency:tree -> org.springframework.boot:spring-boot-starter-web:3.3.5
+npm pack -> @types/node@22.10.1 lodash@4.17.21 dist/index.js
+pip install -> fastapi-0.115.0-py3-none-any.whl | go.mod -> github.com/gin-gonic/gin v1.10.0
+Packages: order-service-1.4.2-SNAPSHOT.jar, wingsh_1.2.0_amd64.deb, nginx-1.24.0-1.el9.x86_64.rpm, app-release-v2.3.1.apk
+Images: docker.io/library/nginx:1.25.3-alpine, ghcr.io/org/service:sha-9f8e7d6, registry.cn-hangzhou.aliyuncs.com/public/base:1.0.0
+2026-12-02T18:05:39.412Z INFO HTTP/1.1 200 OK status:200 latency:14.2ms kernel 6.8.0-49-generic
+systemd[1]: Started chezhufadan-backend.service | dockerd: server error: retry in 5s
+listen=127.0.0.1:8080 bind=0.0.0.0:9090 ipv6=[::1]:8080 probe=http://localhost:8080/healthz
+commit=a1b2c3d4e5f6789012345678901234567890abcd uuid=550e8400-e29b-41d4-a716-446655440000
+
+=== 03. 云密钥、Token、PEM 私钥与连接串（凭据与内网/云库地址应脱敏，字段名与公开路径应保留） ===
+AWS_ACCESS_KEY_ID=FixtureAwsId731946
+AWS_SECRET_ACCESS_KEY=FixtureAwsSecretKey731946
+GITHUB_TOKEN=FixtureGitHubToken731946
+OPENAI_API_KEY=sk-proj-FixtureOpenAIKey0123456789abcdefghijklmnopqrstuvwxyz
+ALIYUN_ACCESS_KEY_ID=LTAI5tFixtureAliyunKey0123
+TENCENT_SECRET_ID=AKIDFixtureTencentKey0123456789abcdef
+STRIPE_SECRET=FixtureStripeSecret731946
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmaXh0dXJlIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+Authorization: Basic YWRtaW46Rml4dHVyZVBhc3M5OQ==
+Cookie: session_id=FixtureSessionCookieToken9988; theme=dark
+DATABASE_URL=postgres://appuser:FixtureDbPass88@db-prod.internal:5432/orders?sslmode=require
+REDIS_URL=redis://:FixtureRedisAuth77@r-bp1demo.redis.rds.aliyuncs.com:6379/0
+MONGO_URL=mongodb+srv://svc:FixtureMongoPass66@cluster0.internal/billing
+-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+QyNTUxOQAAACBmaXh0dXJlLW9wZW5zc2gtcHJpdmF0ZS1rZXktYm9keQ==
+-----END OPENSSH PRIVATE KEY-----
+
+=== 04. 网络端点分层（公开域名保留；IP/私网域名/云库端点脱敏） ===
+# 公开域名与软件源（应保留）
+curl -I https://github.com/org/repo
+curl -I https://registry.npmjs.org/express
+curl -I https://pypi.org/simple/fastapi/
+curl -I https://repo.maven.apache.org/maven2/
+curl -I https://mirrors.aliyun.com/ubuntu/
+git clone ssh://git@github.com/org/repo.git
+
+# 内网 IP、公网 IP、IPv6、私网域名、云数据库/缓存端点（应脱敏）
+upstream_v4=10.12.34.56:8080
+office_v4=172.16.8.20
+lan_v4=192.168.100.55
+public_v4=203.0.113.42
+ipv6_peer=2001:db8:85a3::8a2e:370:7334
+db_internal=mysql-master.internal:3306
+k8s_svc=auth-api.prod.svc.cluster.local:8443
+corp_host=gitlab.corp:443
+aliyun_rds=rm-bp1fixture001.rds.aliyuncs.com:3306
+aws_rds=orders.c9akciq32.us-east-1.rds.amazonaws.com:5432
+tencent_cdb=gz-cdb-fixture01.cdb.myqcloud.com:3306
+tencent_redis=crs-fixture01.redis.myqcloud.com:6379
+azure_priv=worker-01.internal.cloudapp.net
+
+=== 05. 个人隐私 PII 与中文边界（手机号/邮箱/身份证/银行卡/中文紧贴密码应脱敏；11位订单号/非Luhn编号应保留） ===
+联系人：张测试 手机：13800138000 / +86 13912345678
+邮箱：ops.fixture@example.org
+身份证：11010519491231002X
+银行卡：6222021234567890123
+地址：上海市浦东新区张江路123号8栋302室（仅 rules+model 模式会由本地模型识别姓名/地址）
+非敏感对照：order_id=99123456789 trace_id=123456789012345678 status=200
+中文无空格边界：告警：连接10.0.88.99失败，请联系手机13800138000核实；密码：FixtureZhColonPass77
+
+=== 06. K8s / 容器 / 数据库 CLI / 命令行明文密码（红队压测） ===
+# K8s Secret & pod
+kubectl get pods -o wide
+orders-api-7d9b6f-abc12   1/1   Running   0   3d   10.244.1.18   node-prod-01.internal
+apiVersion: v1
+kind: Secret
+metadata:
+  name: orders-db-secret
+data:
+  DB_PASSWORD: Rml4dHVyZUs4c1NlY3JldFBhc3M5OQ==
+  API_TOKEN: Rml4dHVyZUs4c0FwaVRva2VuODg=
+
+# CLI 命令行明文凭据（检测 -p / -a / -u / --header / --password）
+mysql -h rm-bp1cli.rds.aliyuncs.com -u root -pFixtureMysqlCliPass12 orders
+redis-cli -h 10.0.10.12 -p 6379 -a FixtureRedisCliPass34 ping
+curl -u svc_deploy:FixtureCurlBasicPass56 -H "X-API-Key: FixtureHeaderApiKey78" https://api.internal/deploy
+
+# 国内生态 Webhook & 小程序配置
+DINGTALK_WEBHOOK=https://oapi.dingtalk.com/robot/send?access_token=fixture_dingtalk_token_0123456789abcdef
+WECOM_WEBHOOK=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=11111111-2222-3333-4444-555555555555
+FEISHU_WEBHOOK=https://open.feishu.cn/open-apis/bot/v2/hook/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
+wechat.miniapp.appid=wx1234567890abcdef
+wechat.miniapp.appsecret=FixtureWechatAppSecret0123456789ab
+
+=== 07. 真实混合排障整段文档（Spring Boot + Nginx + docker-compose + Git diff） ===
+Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: 2026-12-02 18:05:39.412 ERROR 1735193 --- [main] o.s.boot.SpringApplication : Application run failed
+Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: org.springframework.beans.factory.BeanCreationException: Error creating bean 'dataSource'
+Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: 	at org.springframework.boot.loader.MainMethodRunner.run(MainMethodRunner.java:49)
+Dec 02 18:05:39 VM-0-10-ubuntu chezhufadan-backend[1735193]: Caused by: java.sql.SQLException: Access denied for jdbc:mysql://app:FixtureBootDbPass99@rm-bp1crash.rds.aliyuncs.com:3306/orders from 10.0.10.25
+
+server {
+    listen 443 ssl;
+    server_name api.internal;
+    add_header Server "nginx/1.24.0";
+    location / {
+        proxy_pass http://10.8.0.15:8080;
+        proxy_set_header Authorization "Bearer FixtureNginxUpstreamTok88";
+    }
+}
+
+diff --git a/.env b/.env
+-API_SECRET=OldFixtureSecret1111
++API_SECRET=NewFixtureSecret2222
++PUBLIC_REPO=https://github.com/org/app
+upstream	https://oauth2:FixtureGitHubToken731946@github.com/org/private.git (push)

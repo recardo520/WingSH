@@ -1,0 +1,167 @@
+{
+  "version": "1.0",
+  "description": "Synthetic acceptance fixtures; not independent production samples.",
+  "cases": [
+    {
+      "id": "A01",
+      "category": "08_k8s_containers",
+      "title": "kubeconfig内嵌凭据",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "apiVersion: v1\nkind: Config\nclusters:\n- cluster:\n    server: https://api.fixture.internal:6443\n    certificate-authority-data: UFVCTElD\nusers:\n- name: deploy\n  user:\n    token: FixtureKubeToken131\n    client-key-data: Rml4dHVyZVByaXZhdGVLZXkxMzE=\n",
+      "must_redact": [
+        "api.fixture.internal",
+        "FixtureKubeToken131",
+        "Rml4dHVyZVByaXZhdGVLZXkxMzE="
+      ],
+      "must_preserve": [
+        "apiVersion: v1",
+        "kind: Config",
+        ":6443",
+        "certificate-authority-data: UFVCTElD",
+        "client-key-data: "
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "A02",
+      "category": "08_k8s_containers",
+      "title": "Docker配置auth与credential helper",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "{\"auths\": {\"https://index.docker.io/v1/\": {\"auth\": \"Zml4dHVyZS11c2VyOkZpeHR1cmVEb2NrZXJQYXNzMTMy\"}}, \"credsStore\": \"desktop\", \"credHelpers\": {\"public.ecr.aws\": \"ecr-login\"}}\n",
+      "must_redact": [
+        "Zml4dHVyZS11c2VyOkZpeHR1cmVEb2NrZXJQYXNzMTMy"
+      ],
+      "must_preserve": [
+        "https://index.docker.io/v1/",
+        "\"credsStore\": \"desktop\"",
+        "\"credHelpers\"",
+        "ecr-login"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "A03",
+      "category": "03_packages_builds",
+      "title": "Maven服务器凭据XML",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "<settings><servers><server><id>central</id><username>build</username><password>FixtureMavenPass133</password></server></servers><mirrors><mirror><url>https://repo.maven.apache.org/maven2</url></mirror></mirrors></settings>\n",
+      "must_redact": [
+        "FixtureMavenPass133"
+      ],
+      "must_preserve": [
+        "<id>central</id>",
+        "<password>",
+        "</password>",
+        "https://repo.maven.apache.org/maven2"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "A04",
+      "category": "03_packages_builds",
+      "title": "npm registry范围token",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "registry=https://registry.npmjs.org/\n//registry.npmjs.org/:_authToken=FixtureNpmToken134\nalways-auth=true\n",
+      "must_redact": [
+        "FixtureNpmToken134"
+      ],
+      "must_preserve": [
+        "registry=https://registry.npmjs.org/",
+        "always-auth=true"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "A05",
+      "category": "05_secrets_cloud_tokens",
+      "title": "AWS与Azure凭据文件",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "[default]\naws_access_key_id=AKIAFIXTUREONLY123456\naws_secret_access_key=FixtureAwsSecret135\naws_session_token=FixtureAwsSession135\nAZURE_CLIENT_SECRET=FixtureAzureSecret135\nregion=ap-southeast-1\n",
+      "must_redact": [
+        "AKIAFIXTUREONLY123456",
+        "FixtureAwsSecret135",
+        "FixtureAwsSession135",
+        "FixtureAzureSecret135"
+      ],
+      "must_preserve": [
+        "[default]",
+        "region=ap-southeast-1"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "A06",
+      "category": "05_secrets_cloud_tokens",
+      "title": "公开证书与私钥区分",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "-----BEGIN CERTIFICATE-----\nUFVCTElD\n-----END CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\nRklYVFVSRS1QUklWQVRFLTEzNg==\n-----END PRIVATE KEY-----\n",
+      "must_redact": [
+        "-----BEGIN PRIVATE KEY-----",
+        "RklYVFVSRS1QUklWQVRFLTEzNg==",
+        "-----END PRIVATE KEY-----"
+      ],
+      "must_preserve": [
+        "-----BEGIN CERTIFICATE-----\nUFVCTElD\n-----END CERTIFICATE-----"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "A07",
+      "category": "09_ssh_net_cli_outputs",
+      "title": "sudo SSH DB提示与认证失败",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "[sudo] password for fixture:\nSorry, try again.\nfixture@db.prompt.internal's password:\nPermission denied, please try again.\nEnter password:\nERROR 1045 (28000): Access denied\nDEBUG password=FixturePromptPass137\n",
+      "must_redact": [
+        "db.prompt.internal",
+        "FixturePromptPass137"
+      ],
+      "must_preserve": [
+        "[sudo] password for fixture:",
+        "Sorry, try again.",
+        "Permission denied, please try again.",
+        "Enter password:",
+        "ERROR 1045 (28000): Access denied"
+      ],
+      "test_streaming_and_channels": true
+    },
+    {
+      "id": "A08",
+      "category": "12_encodings_zh_boundaries",
+      "title": "URL参数编码秘密保留非敏感选项",
+      "modes": [
+        "rules",
+        "rules+model"
+      ],
+      "text": "https://github.com/login?token=Fixture%20Encoded%2B138&redirect=%2Fdashboard&timeout=30\n",
+      "must_redact": [
+        "Fixture%20Encoded%2B138"
+      ],
+      "must_preserve": [
+        "https://github.com/login?token=",
+        "&redirect=%2Fdashboard&timeout=30"
+      ],
+      "test_streaming_and_channels": true
+    }
+  ]
+}

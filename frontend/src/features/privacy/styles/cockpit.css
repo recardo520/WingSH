@@ -1,0 +1,196 @@
+/* ==================== PRIVACY COCKPIT ==================== */
+:root,
+:root[data-theme="dark"] {
+  --pv-cyan: #38bdf8;
+  --pv-indigo: #818cf8;
+  --pv-violet: #a78bfa;
+  --pv-emerald: #34d399;
+  --pv-amber: #fbbf24;
+  --pv-aurora: radial-gradient(
+    720px 230px at 42% 0%,
+    rgba(56, 189, 248, 0.095),
+    rgba(129, 140, 248, 0.055) 45%,
+    transparent 76%
+  );
+  --pv-stage-bg: radial-gradient(
+    520px 210px at 50% 50%,
+    rgba(99, 102, 241, 0.10),
+    rgba(56, 189, 248, 0.035) 48%,
+    rgba(13, 14, 18, 0.72) 100%
+  );
+  --pv-card-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.03) 0%,
+    rgba(255, 255, 255, 0.012) 100%
+  );
+}
+
+:root[data-theme="light"] {
+  --pv-cyan: #0284c7;
+  --pv-indigo: #4f46e5;
+  --pv-violet: #7c3aed;
+  --pv-emerald: #059669;
+  --pv-amber: #d97706;
+  --pv-aurora: radial-gradient(
+    720px 230px at 42% 0%,
+    rgba(56, 189, 248, 0.08),
+    rgba(129, 140, 248, 0.045) 45%,
+    transparent 76%
+  );
+  --pv-stage-bg: radial-gradient(
+    520px 210px at 50% 50%,
+    rgba(99, 102, 241, 0.07),
+    rgba(56, 189, 248, 0.03) 48%,
+    rgba(244, 246, 250, 0.92) 100%
+  );
+  --pv-card-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(248, 250, 252, 0.85) 100%
+  );
+}
+
+
+.pv-cockpit {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-canvas);
+  background-image: var(--pv-aurora);
+  overflow: hidden;
+}
+.pv-cockpit[hidden] {
+  display: none;
+}
+
+.pv-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.pv-header-left,
+.pv-header-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.pv-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.pv-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  border: 1px solid var(--line);
+  background: var(--bg-inset);
+  color: var(--ink-2);
+}
+.pv-status-pill.on {
+  border-color: var(--live-bd);
+  background: var(--live-soft);
+  color: var(--live);
+}
+.pv-status-pill.warn {
+  border-color: var(--warn-bd);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.pv-seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--r-md);
+  background: var(--bg-seg);
+  border: 1px solid var(--line);
+}
+.pv-seg button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background 120ms var(--ease), color 120ms var(--ease);
+}
+.pv-seg button:hover {
+  color: var(--ink);
+}
+.pv-seg button.active {
+  background: var(--bg-active-seg);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: var(--shadow-seg);
+}
+.pv-tab-count {
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bg-sel);
+  color: var(--ink-2);
+}
+
+.pv-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px 28px;
+}
+.pv-stats-stack {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pv-surface {
+  background: var(--pv-card-bg);
+  border: 1px solid var(--line);
+  box-shadow: var(--specular);
+  border-radius: var(--r-lg);
+}
+.pv-loading-box {
+  padding: 24px;
+  text-align: center;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.pv-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.pv-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.pv-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: none;
+}

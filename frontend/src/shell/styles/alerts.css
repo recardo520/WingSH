@@ -1,0 +1,32 @@
+/* Global Alert Strip — rendered on active core or storage faults */
+.global-alerts {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+.global-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 29px;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  background: var(--bg-sidebar);
+  color: var(--ink-2);
+}
+.global-alert.error {
+  background: rgba(229, 91, 91, 0.10);
+  border-bottom-color: var(--danger-bd);
+  color: var(--danger);
+}
+.global-alert.warn {
+  background: rgba(229, 169, 60, 0.09);
+  border-bottom-color: var(--warn-bd);
+  color: var(--warn);
+}
+.global-alert-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

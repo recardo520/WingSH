@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <filter id="macShadow" x="-15%" y="-12%" width="130%" height="132%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.32"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#000000" flood-opacity="0.18"/>
+    </filter>
+    <mask id="wmask">
+      <rect x="0" y="0" width="256" height="256" fill="black"/>
+      <g transform="translate(128 128) skewX(-5) translate(-128 -128)">
+        <path d="M54 78 L80 172 C83 182 95 182 99 172 L123 110 C125 104 131 104 133 110 L157 172 C161 182 173 182 176 172 L202 78"
+              fill="none" stroke="white" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </mask>
+    <linearGradient id="bg" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#141720"/>
+      <stop offset="52%" stop-color="#0B0D13"/>
+      <stop offset="100%" stop-color="#050609"/>
+    </linearGradient>
+    <radialGradient id="amb" cx="50%" cy="32%" r="60%">
+      <stop offset="0%" stop-color="rgba(79,70,229,0.20)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.26)"/>
+      <stop offset="100%" stop-color="rgba(0,0,0,0.65)"/>
+    </linearGradient>
+    <linearGradient id="base" x1="0" y1="0.2" x2="1" y2="0.8">
+      <stop offset="0%" stop-color="#3730A3"/>
+      <stop offset="48%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <radialGradient id="b1" cx="24%" cy="32%" r="44%">
+      <stop offset="0%" stop-color="#4F46E5" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="b2" cx="56%" cy="56%" r="42%">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#818CF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="b3" cx="78%" cy="32%" r="40%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="b4" cx="84%" cy="68%" r="36%">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#BAE6FD" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="sh" x="-25%" y="-25%" width="150%" height="165%">
+      <feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#000000" flood-opacity="0.65"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.40"/>
+    </filter>
+    <filter id="blur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+  </defs>
+
+  <!-- Apple macOS HIG grid: 824x824 squircle inset by 100px on 1024x1024 canvas -->
+  <g filter="url(#macShadow)">
+    <g transform="translate(100 100) scale(3.21875)">
+      <rect x="0" y="0" width="256" height="256" rx="58" fill="url(#bg)"/>
+      <rect x="0" y="0" width="256" height="256" rx="58" fill="url(#amb)"/>
+      <rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+
+      <g filter="url(#sh)">
+        <g mask="url(#wmask)">
+          <rect x="0" y="0" width="256" height="256" fill="url(#base)"/>
+          <rect x="0" y="0" width="256" height="256" fill="url(#b1)"/>
+          <rect x="0" y="0" width="256" height="256" fill="url(#b2)"/>
+          <rect x="0" y="0" width="256" height="256" fill="url(#b3)"/>
+          <rect x="0" y="0" width="256" height="256" fill="url(#b4)"/>
+          <path d="M20 156 C78 106, 152 162, 236 82 L256 150 C172 214, 96 156, 20 212 Z"
+                fill="rgba(255,255,255,0.26)" filter="url(#blur)"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

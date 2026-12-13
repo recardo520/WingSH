@@ -1,0 +1,12 @@
+/* Full-Window Native Split Shell */
+.app-window {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  user-select: none;
+}
+.app-window.is-resizing {
+  cursor: col-resize;
+}

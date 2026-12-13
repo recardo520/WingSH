@@ -1,0 +1,76 @@
+.privacy-terms {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.privacy-terms-head,
+.privacy-terms-actions,
+.privacy-terms-entry,
+.privacy-terms-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.privacy-terms-actions {
+  width: auto;
+  margin-left: auto;
+  gap: 14px;
+}
+.privacy-terms-entry .native-input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.privacy-terms-entry textarea.native-input {
+  flex-basis: 100%;
+  resize: vertical;
+}
+.privacy-terms-entry textarea.is-masked { -webkit-text-security: disc; }
+.privacy-terms-entry textarea::placeholder { -webkit-text-security: none; }
+.privacy-terms-entry .btn { min-height: 32px; }
+.privacy-terms .msg-error { margin: 0; }
+.privacy-terms-list {
+  gap: 6px;
+  max-height: 164px;
+  overflow: auto;
+}
+.privacy-term {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg-field);
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+}
+.privacy-term.is-editing {
+  background: var(--accent-soft);
+  border-color: var(--accent-bd);
+}
+.privacy-term button {
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  padding: 3px 4px 3px 8px;
+  color: inherit;
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  cursor: pointer;
+}
+.privacy-term button + button {
+  flex: none;
+  width: 24px;
+  padding: 0;
+  color: var(--ink-3);
+}
+.privacy-term button:disabled { cursor: default; }
+.privacy-term button:hover:not(:disabled) { background: var(--bg-hover); color: var(--accent); }
+.privacy-term button + button:hover:not(:disabled) { color: var(--danger); }

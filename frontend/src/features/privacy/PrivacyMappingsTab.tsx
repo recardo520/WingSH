@@ -1,0 +1,676 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  desktopCall,
+  errorText,
+  type Host,
+  type PrivacyMappingPage,
+  type PrivacyMappingReveal,
+} from "../../api";
+import { useCoreActions, useFeedbackStore } from "../../app/state/coreStore";
+import { useNavigationStore } from "../../app/state/tabsStore";
+import { translateBackendText, useI18n, message, renderMessage, type DisplayMessage } from "../../shared/i18n";
+import {
+  PRIVACY_CATEGORIES,
+  categoryMeta,
+  channelLabel,
+  engineLabel,
+  formatCount,
+  formatShortTime,
+} from "./privacyLabels";
+
+const PAGE_SIZE = 25;
+const REVEAL_TTL_MS = 15_000;
+
+export function PrivacyMappingsTab({
+  visible,
+  hosts,
+  modelBackend,
+  processId,
+  statsGeneration,
+  mappingEpoch,
+  onOpenRules,
+  activeEntities,
+  eventSeq,
+  modelUnavailable,
+}: {
+  visible: boolean;
+  hosts: Host[];
+  modelBackend?: string;
+  processId: string;
+  statsGeneration: number;
+  mappingEpoch: number;
+  onOpenRules?: () => void;
+  activeEntities: number;
+  eventSeq: number;
+  modelUnavailable: boolean;
+}) {
+  const { t, locale, isEn } = useI18n();
+  const { refresh } = useCoreActions();
+  const openHostTasks = useNavigationStore((s) => s.openHostTasks);
+  const pushToast = useFeedbackStore((s) => s.pushToast);
+  const copyText = useFeedbackStore((s) => s.copyText);
+  const copiedKey = useFeedbackStore((s) => s.copiedKey);
+  const mappingTarget = useNavigationStore((s) => s.mappingTarget);
+  const [aliasFilter, setAliasFilter] = useState("");
+  const [hostFilter, setHostFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState<PrivacyMappingPage | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Revealed original values live strictly in ephemeral component state,
+  // auto-cleared after 15s, on filter/page change, on unmount, or on window blur.
+  const [revealed, setRevealed] = useState<Record<string, PrivacyMappingReveal>>({});
+  const [revealBusy, setRevealBusy] = useState<string>("");
+  const [revealErrors, setRevealErrors] = useState<Record<string, DisplayMessage>>({});
+  const [allowConfirmAlias, setAllowConfirmAlias] = useState("");
+  const [allowScopeHostId, setAllowScopeHostId] = useState("");
+  const [allowBusy, setAllowBusy] = useState(false);
+
+  const reqSeqRef = useRef(0);
+  const revealEpochRef = useRef(0);
+  const acceptedRef = useRef({ processId: "", generation: 0, mappingEpoch: 0 });
+  const revealTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const clearAllReveals = useCallback(() => {
+    revealEpochRef.current++;
+    for (const t of revealTimersRef.current.values()) clearTimeout(t);
+    revealTimersRef.current.clear();
+    setRevealed({});
+    setRevealErrors({});
+    setRevealBusy("");
+  }, []);
+
+  useEffect(() => {
+    reqSeqRef.current++;
+    clearAllReveals();
+    setPage(null);
+    setOffset(0);
+  }, [visible, processId, statsGeneration, mappingEpoch, clearAllReveals]);
+
+  useEffect(() => {
+    const onBlur = () => clearAllReveals();
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      clearAllReveals();
+    };
+  }, [clearAllReveals]);
+
+  // Reset offset & revealed values when filters change
+  const onChangeHost = (next: string) => {
+    setHostFilter(next);
+    setOffset(0);
+    clearAllReveals();
+  };
+  const onChangeCategory = (next: string) => {
+    setCategoryFilter(next);
+    setOffset(0);
+    clearAllReveals();
+  };
+
+  useEffect(() => {
+    if (!mappingTarget) return;
+    setHostFilter(mappingTarget.hostId);
+    setAliasFilter(mappingTarget.alias);
+    setCategoryFilter("");
+    setOffset(0);
+    clearAllReveals();
+  }, [mappingTarget, clearAllReveals]);
+
+  const load = useCallback(async () => {
+    if (!visible) return;
+    const seq = ++reqSeqRef.current;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await desktopCall("PrivacyMappings", {
+        alias: aliasFilter || undefined,
+        host_id: hostFilter || undefined,
+        category: categoryFilter || undefined,
+        offset,
+        limit: PAGE_SIZE,
+      });
+      if (seq !== reqSeqRef.current) return;
+      if (res.process_id === processId && (res.mapping_epoch < mappingEpoch || res.stats_generation < statsGeneration)) return;
+      const cur = acceptedRef.current;
+      if (
+        cur.processId === res.process_id &&
+        (res.stats_generation < cur.generation || res.mapping_epoch < cur.mappingEpoch)
+      ) {
+        return;
+      }
+      if (cur.processId && (cur.processId !== res.process_id || cur.generation !== res.stats_generation || cur.mappingEpoch !== res.mapping_epoch)) {
+        clearAllReveals();
+      }
+      acceptedRef.current = {
+        processId: res.process_id,
+        generation: res.stats_generation,
+        mappingEpoch: res.mapping_epoch,
+      };
+      setPage({ ...res, items: (res.items ?? []).map((item) => ({ ...item, hosts: item.hosts ?? [], host_ids: item.host_ids ?? undefined })) });
+    } catch (e) {
+      if (seq === reqSeqRef.current) setError(errorText(e));
+    } finally {
+      if (seq === reqSeqRef.current) setLoading(false);
+    }
+  }, [visible, aliasFilter, hostFilter, categoryFilter, offset, processId, statsGeneration, mappingEpoch, clearAllReveals]);
+
+  useEffect(() => {
+    void load();
+    return () => { reqSeqRef.current++; };
+  }, [load, activeEntities, eventSeq]);
+
+  const hideAlias = (alias: string) => {
+    const existing = revealTimersRef.current.get(alias);
+    if (existing) {
+      clearTimeout(existing);
+      revealTimersRef.current.delete(alias);
+    }
+    setRevealed((prev) => {
+      if (!(alias in prev)) return prev;
+      const next = { ...prev };
+      delete next[alias];
+      return next;
+    });
+  };
+
+  const revealAlias = async (alias: string) => {
+    if (revealBusy) return;
+    const epoch = ++revealEpochRef.current;
+    setRevealBusy(alias);
+    setRevealErrors((prev) => {
+      if (!(alias in prev)) return prev;
+      const next = { ...prev };
+      delete next[alias];
+      return next;
+    });
+    try {
+      const res = await desktopCall("RevealPrivacyMapping", alias);
+      if (epoch !== revealEpochRef.current) return;
+      const cur = acceptedRef.current;
+      if (
+        cur.processId &&
+        res.process_id &&
+        (cur.processId !== res.process_id || cur.generation !== res.stats_generation || cur.mappingEpoch !== res.mapping_epoch)
+      ) {
+        setRevealErrors((prev) => ({
+          ...prev,
+          [alias]: message(
+            "应用会话已更新，请刷新列表后重试",
+            "App session updated. Refresh the list and try again.",
+          ),
+        }));
+        return;
+      }
+      setRevealed((prev) => ({ ...prev, [alias]: res }));
+      const prevTimer = revealTimersRef.current.get(alias);
+      if (prevTimer) clearTimeout(prevTimer);
+      const tid = setTimeout(() => {
+        revealTimersRef.current.delete(alias);
+        setRevealed((prev) => {
+          if (!(alias in prev)) return prev;
+          const next = { ...prev };
+          delete next[alias];
+          return next;
+        });
+      }, REVEAL_TTL_MS);
+      revealTimersRef.current.set(alias, tid);
+    } catch (e) {
+      if (epoch === revealEpochRef.current) {
+        setRevealErrors((prev) => ({ ...prev, [alias]: errorText(e) }));
+      }
+    } finally {
+      if (epoch === revealEpochRef.current) setRevealBusy("");
+    }
+  };
+
+  const addAllowFromAlias = async (alias: string, scopeHostId: string) => {
+    if (allowBusy || !scopeHostId) return;
+    setAllowBusy(true);
+    setRevealErrors((prev) => {
+      if (!(alias in prev)) return prev;
+      const next = { ...prev };
+      delete next[alias];
+      return next;
+    });
+    try {
+      await desktopCall("AddPrivacyAllowFromAlias", alias, scopeHostId);
+      setAllowConfirmAlias("");
+      await refresh();
+      pushToast(
+        message(
+          "已将该误报加入指定主机的隐私例外",
+          "Added this false positive to the host's allowlist",
+        ),
+      );
+      await load();
+    } catch (e) {
+      setRevealErrors((prev) => ({ ...prev, [alias]: errorText(e) }));
+    } finally {
+      setAllowBusy(false);
+    }
+  };
+
+  const items = page?.items ?? [];
+  const total = page?.total ?? 0;
+
+  return (
+    <div className="pv-mappings-wrap">
+      <div className="pv-mappings-toolbar">
+        <div className="pv-mappings-filters">
+          <input className="native-input" aria-label={t("按完整代号查找", "Find exact alias")} placeholder={t("粘贴完整代号", "Paste full alias")} value={aliasFilter} onChange={(e) => {
+            setAliasFilter(e.target.value.trim()); setOffset(0); clearAllReveals();
+          }} />
+
+          <select
+            className="native-input history-select"
+            aria-label={t("按主机筛选替换明细", "Filter alias mappings by host")}
+            value={hostFilter}
+            onChange={(e) => onChangeHost(e.target.value)}
+          >
+            <option value="">{t("全部主机", "All hosts")}</option>
+            {hosts.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className="native-input history-select"
+            aria-label={t(
+              "按类别筛选替换明细",
+              "Filter alias mappings by category",
+            )}
+            value={categoryFilter}
+            onChange={(e) => onChangeCategory(e.target.value)}
+          >
+            <option value="">{t("全部类别", "All categories")}</option>
+            {PRIVACY_CATEGORIES.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={loading}
+            onClick={() => void load()}
+          >
+            {loading ? t("读取中…", "Loading…") : t("刷新", "Refresh")}
+          </button>
+        </div>
+
+        <span className="footnote">
+          {t(
+            "共 {total} 条替换明细 · 原值展开 15 秒后收起",
+            "{total} alias mappings · Revealed values hide after 15s",
+            {
+              total: formatCount(total),
+            },
+          )}
+          {onOpenRules && (
+            <>
+              {" · "}
+              <button
+                type="button"
+                className="link-btn subtle"
+                onClick={onOpenRules}
+              >
+                {t("调整过期时长", "Adjust TTL")}
+              </button>
+            </>
+          )}
+        </span>
+      </div>
+
+      {error && (
+        <div className="msg-error" role="alert">
+          {translateBackendText(error, locale)}
+        </div>
+      )}
+
+      {!loading && !error && items.length === 0 ? (
+        <div className="pv-surface pv-mappings-empty">
+          <p>
+            {aliasFilter
+              ? t("此代号在当前主机范围内不存在或已过期", "This alias is unavailable for the selected host or has expired")
+              : hostFilter || categoryFilter
+              ? t(
+                  "当前筛选下暂无替换明细",
+                  "No alias mappings match the current filters",
+                )
+              : modelUnavailable
+                ? t(
+                    "本地模型暂不可用，AI 输出读取受阻",
+                    "Local model unavailable; AI output reading is blocked",
+                  )
+                : t(
+                    "本次启动后暂无已交付给 AI 的替换明细",
+                    "No alias mappings sent to AI in this session yet",
+                  )}
+          </p>
+          <p className="footnote">
+            {aliasFilter
+              ? t("返回来源重新读取受保护内容，获取当前有效代号。", "Return to the source and reread protected content to obtain a current alias.")
+              : hostFilter || categoryFilter
+              ? t(
+                  "可切换为全部主机、全部类别查看。",
+                  "Switch to All hosts and All categories to view all mappings.",
+                )
+              : modelUnavailable
+                ? t(
+                    "请先在“规则与模型”检查模型状态，恢复后继续读取原任务输出。",
+                    "Check the model status in Rules & model, then retry reading task output.",
+                  )
+                : t(
+                    "AI 读取受保护内容后，这里会显示替换明细。",
+                    "Alias mappings appear here after AI reads protected content.",
+                  )}
+          </p>
+        </div>
+      ) : (
+        <div
+          className="pv-surface pv-map-list"
+          role="list"
+          aria-label={t("本次会话替换明细", "Session alias mappings")}
+        >
+          {items.map((item) => {
+            const observedHosts = hosts.filter((host) => item.host_ids?.includes(host.id));
+            const canAllow = !item.restricted && observedHosts.length > 0 &&
+              (item.category === "pii" || item.category === "network");
+            const cat = categoryMeta(item.category);
+            const shown = revealed[item.alias];
+            const revErr = revealErrors[item.alias] ? renderMessage(revealErrors[item.alias], locale) : "";
+            const isRevealing = revealBusy === item.alias;
+            const isCopied = copiedKey === `privacy-alias:${item.alias}`;
+            const sourceHost = item.context
+              ? hosts.find((host) => host.id === item.context?.host_id)?.name ||
+                item.context.host_id
+              : "";
+            const showSourceHost =
+              Boolean(sourceHost) &&
+              !(item.hosts.length === 1 && item.hosts[0] === sourceHost);
+            const hostSummary =
+              item.hosts.length > 0
+                ? `${item.hosts.join(isEn ? ", " : "、")}${item.hosts_truncated ? t(" 等", " …") : ""}`
+                : "—";
+
+            return (
+              <article
+                key={item.alias}
+                role="listitem"
+                className="pv-map-item"
+              >
+                <div className="pv-map-head">
+                  <div className="pv-map-head-left">
+                    <span className="pv-cat-pill">
+                      <i className="pv-dot" style={{ background: cat.color }} />
+                      {cat.label}
+                    </span>
+                    <button
+                      type="button"
+                      className="pv-alias-chip mono"
+                      title={t(
+                        "点击复制安全代号：{alias}",
+                        "Click to copy alias: {alias}",
+                        { alias: item.alias },
+                      )}
+                      onClick={() => void copyText(item.alias, message("已复制安全代号", "Copied alias"), `privacy-alias:${item.alias}`)}
+                    >
+                      <span className="pv-alias-text">{item.alias}</span>
+                      <span className="pv-alias-copy">
+                        {isCopied ? t("已复制", "Copied") : t("复制", "Copy")}
+                      </span>
+                    </button>
+                    <span
+                      className={`pv-scope-tag ${item.restricted ? "restricted" : ""}`}
+                    >
+                      {item.restricted
+                        ? t("仅来源主机", "Source host only")
+                        : t("受保护主机共享", "Shared across protected hosts")}
+                    </span>
+                    <span className="pv-hosts-inline" title={hostSummary}>
+                      {hostSummary}
+                    </span>
+                    <span className="pv-meta-sep" aria-hidden="true">·</span>
+                    <span
+                      className={`pv-engine-tag ${["model", "model_only", "rule+model"].includes(item.origin_engine) ? "model" : ""}`}
+                    >
+                      {engineLabel(item.origin_engine, modelBackend)}
+                    </span>
+                  </div>
+
+                  <div className="pv-map-head-right">
+                    <span className="pv-map-counts mono num">
+                      <span>
+                        {t("拦 {n}", "Redacted {n}", {
+                          n: formatCount(item.hit_count),
+                        })}
+                      </span>
+                      <span className="pv-restore-inline">
+                        {t("还 {n}", "Restored {n}", {
+                          n: formatCount(item.restore_count),
+                        })}
+                      </span>
+                    </span>
+                    {canAllow && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        disabled={allowBusy}
+                        title={t(
+                          "仅支持对个人隐私（PII）与网络/主机类别的误报加入例外，不豁免凭据与自定义敏感词",
+                          "Only false positives in PII and Network/Host categories can be allowlisted; secrets and custom terms cannot be exempted.",
+                        )}
+                        onClick={() => {
+                          if (allowConfirmAlias === item.alias) {
+                            setAllowConfirmAlias("");
+                          } else {
+                            setAllowConfirmAlias(item.alias);
+                            setAllowScopeHostId(observedHosts.find((host) => host.id === item.context?.host_id)?.id ?? observedHosts[0].id);
+                          }
+                        }}
+                      >
+                        {t("加入例外…", "Allowlist…")}
+                      </button>
+                    )}
+                    {shown ? (
+                      <button
+                        type="button"
+                        className="btn sm pv-reveal-toggle active"
+                        onClick={() => hideAlias(item.alias)}
+                      >
+                        {t("隐藏原值", "Hide original")}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn sm pv-reveal-toggle"
+                        disabled={Boolean(revealBusy)}
+                        onClick={() => void revealAlias(item.alias)}
+                      >
+                        {isRevealing
+                          ? t("读取中…", "Loading…")
+                          : t("查看原值", "Reveal")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {item.context ? (
+                  <div className="pv-ctx-box">
+                    <div className="pv-ctx-meta">
+                      <div className="pv-ctx-meta-left">
+                        {showSourceHost && (
+                          <>
+                            <span>{sourceHost}</span>
+                            <span className="pv-meta-sep" aria-hidden="true">·</span>
+                          </>
+                        )}
+                        <span>{channelLabel(item.context.channel)}</span>
+                        {item.context.channel === "job_output" && item.context.source_id && hosts.some((host) => host.id === item.context?.host_id) && <button type="button" className="link-btn" onClick={() => openHostTasks(item.context!.host_id, item.context!.source_id)}>{t("查看来源任务", "View source job")}</button>}
+                      </div>
+                      <span className="num pv-ctx-time">
+                        {formatShortTime(item.last_seen_at)}
+                      </span>
+                    </div>
+                    <code
+                      className="mono pv-ctx-code"
+                      aria-label={t("已脱敏的命中上下文", "Redacted match context")}
+                    >
+                      {item.context.before}
+                      <mark className={shown ? "is-revealed" : ""}>
+                        {t("[此敏感值]", "[REDACTED]")}
+                      </mark>
+                      {item.context.after}
+                    </code>
+                  </div>
+                ) : (
+                  <div className="pv-no-ctx">
+                    <span>{t("暂无已保留的上下文", "No retained context")}</span>
+                    <span className="num">
+                      {t("最近命中 {time}", "Last seen {time}", {
+                        time: formatShortTime(item.last_seen_at),
+                      })}
+                    </span>
+                  </div>
+                )}
+
+                {shown && (
+                  <div className="pv-reveal-strip">
+                    <div className="pv-reveal-strip-left">
+                      <span className="pv-reveal-label">
+                        {t("敏感原值", "Original value")}
+                      </span>
+                      <code className="mono pv-reveal-val">{shown.value}</code>
+                    </div>
+                    <div className="pv-reveal-strip-right">
+                      <span className="footnote num">
+                        {t("{n} 字节", "{n} B", { n: shown.length })}
+                        {shown.truncated ? t("（已截断）", " (truncated)") : ""}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => hideAlias(item.alias)}
+                      >
+                        {t("隐藏", "Hide")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {allowConfirmAlias === item.alias &&
+                  canAllow && (
+                    <div className="msg-notice" role="status" style={{ marginTop: "8px", marginBottom: 0 }}>
+                      <div style={{ marginBottom: "6px" }}>
+                        {isEn ? (
+                          <>
+                            Add the original value for{" "}
+                            <code className="mono">{item.alias}</code> to this
+                            category&apos;s exact allowlist (applies to PII and
+                            Network detection only):
+                          </>
+                        ) : (
+                          <>
+                            将代号 <code className="mono">{item.alias}</code>{" "}
+                            对应的原值加入当前类别的精确白名单（仅对 PII
+                            与网络识别生效）：
+                          </>
+                        )}
+                      </div>
+                      <div className="inline-actions" style={{ flexWrap: "wrap" }}>
+                        <select
+                          className="native-input history-select"
+                          aria-label={t("例外生效范围", "Allowlist scope")}
+                          value={allowScopeHostId}
+                          disabled={allowBusy}
+                          onChange={(e) => setAllowScopeHostId(e.target.value)}
+                        >
+                          {observedHosts.map((h) => (
+                            <option key={h.id} value={h.id}>
+                              {t("仅主机：{name}", "Host only: {name}", {
+                                name: h.name,
+                              })}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="btn sm primary"
+                          disabled={allowBusy || !observedHosts.some((host) => host.id === allowScopeHostId)}
+                          onClick={() =>
+                            void addAllowFromAlias(item.alias, allowScopeHostId)
+                          }
+                        >
+                          {allowBusy
+                            ? t("保存中…", "Saving…")
+                            : t("确认加入例外", "Add to allowlist")}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          disabled={allowBusy}
+                          onClick={() => setAllowConfirmAlias("")}
+                        >
+                          {t("取消", "Cancel")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                {revErr && (
+                  <div className="msg-error" role="alert">
+                    {translateBackendText(revErr, locale)}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {(offset > 0 || page?.has_more) && (
+        <div className="pv-pagination">
+          <span className="footnote num">
+            {t(
+              "第 {start}–{end} 条 / 共 {total} 条",
+              "{start}–{end} of {total}",
+              {
+                start: offset + 1,
+                end: Math.min(offset + items.length, total),
+                total: formatCount(total),
+              },
+            )}
+          </span>
+          <div className="inline-actions">
+            <button
+              type="button"
+              className="btn sm"
+              disabled={loading || offset === 0}
+              onClick={() => {
+                clearAllReveals();
+                setOffset((o) => Math.max(0, o - PAGE_SIZE));
+              }}
+            >
+              {t("上一页", "Previous")}
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={loading || !page?.has_more}
+              onClick={() => {
+                clearAllReveals();
+                setOffset((o) => o + PAGE_SIZE);
+              }}
+            >
+              {t("下一页", "Next")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

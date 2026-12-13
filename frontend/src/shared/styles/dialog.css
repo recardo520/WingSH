@@ -1,0 +1,153 @@
+/* ==================== NATIVE MACOS SHEETS (Radix Dialog) ==================== */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--backdrop);
+  backdrop-filter: blur(4px);
+}
+.dialog-surface {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  background: var(--bg-sheet);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  width: 540px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 48px);
+  box-shadow: var(--specular), var(--shadow-sheet);
+  outline: none;
+}
+.dialog-surface:focus,
+.dialog-surface:focus-visible {
+  outline: none;
+}
+.dialog-surface.sheet-sm {
+  width: 424px;
+}
+.dialog-surface.sheet-md {
+  width: 548px;
+}
+.dialog-surface.sheet-lg {
+  width: min(760px, calc(100vw - 32px));
+  height: min(600px, calc(100dvh - 48px));
+}
+.dialog-surface.command-palette {
+  width: min(540px, calc(100vw - 32px));
+  max-height: min(440px, calc(100dvh - 96px));
+  top: 10vh;
+  transform: translateX(-50%);
+}
+
+.dialog-head {
+  height: 44px;
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+}
+.dialog-head-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.dialog-head h2 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dialog-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.dialog-surface form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.dialog-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px;
+}
+.dialog-foot {
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-footer-bar);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+}
+.dialog-foot-left {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.modal-deferred-auth {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--warn-bd);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  flex: none;
+}
+.modal-deferred-auth > span {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.dialog-pinned-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 16px;
+  border-top: 1px solid var(--warn-bd);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  flex: none;
+}
+.dialog-pinned-notice > span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}

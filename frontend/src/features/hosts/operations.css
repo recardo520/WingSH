@@ -1,0 +1,13 @@
+/* Operational forms reuse native control tokens and keep labels above fields. */
+.ops-form label:has(> .native-input) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ops-form textarea { resize: vertical; min-height: 160px; }
+.ops-form summary { cursor: pointer; font-weight: 500; }
+.ops-form h4 { margin: 18px 0 8px; }
+.ops-form pre { max-height: 240px; overflow: auto; overflow-wrap: anywhere; }
