@@ -10,7 +10,7 @@ Contributions that fix bugs, improve documentation, or add features are welcome.
 
 ## Local development
 
-Create a branch from `main` and run the following commands from the repository root. Use the Go version specified in [go.mod](go.mod). The frontend uses Node.js 22 and npm. See [Build from source](README.md#build-from-source) for platform dependencies.
+Create a branch from `main` and run the following commands from the repository root. Use the Go version specified in [go.mod](go.mod). The frontend uses Node.js 22 and npm. See [Build from source](docs/build.md#build-from-source) for platform dependencies.
 
 ```sh
 npm --prefix frontend ci
