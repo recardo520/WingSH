@@ -15,6 +15,8 @@ With one Skill, your agent can deploy apps, run health checks, diagnose issues, 
 
 [Download WingSH](https://github.com/recardo520/WingSH/releases/latest) · [Quick start](#quick-start) · [AI tools](#supported-ai-tools) · [Screenshots](#screenshots) · [Build from source](#build-from-source)
 
+[![Release](https://img.shields.io/github/v/release/recardo520/WingSH?display_name=tag&label=release&style=flat-square)](https://github.com/recardo520/WingSH/releases/latest) [![Total downloads](https://img.shields.io/github/downloads/recardo520/WingSH/total?label=downloads&style=flat-square)](https://github.com/recardo520/WingSH/releases) [![Supported AI tools](https://img.shields.io/badge/AI%20tools-26-blue?style=flat-square)](#supported-ai-tools) [![License](https://img.shields.io/github/license/recardo520/WingSH?style=flat-square)](LICENSE) [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-blue?style=flat-square)](#screenshots)
+
 </div>
 
 https://github.com/user-attachments/assets/93c3f6e7-d0aa-4735-a9e4-b471070ba5d7
