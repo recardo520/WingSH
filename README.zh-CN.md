@@ -140,10 +140,6 @@ https://github.com/user-attachments/assets/39945825-8281-4bdf-8e03-59362df7135d
 
 [![WingSH 贡献者](https://contrib.rocks/image?repo=recardo520/WingSH)](https://github.com/recardo520/WingSH/graphs/contributors)
 
-## 友情链接
-
-- [LINUX DO](https://linux.do/)
-
 ### 许可证
 
 Copyright (c) 2026 WingSH contributors
@@ -162,3 +158,7 @@ WingSH 采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`）�
 - [Charmbracelet](https://github.com/charmbracelet/x)
 
 感谢 [Steve Krug](https://sensible.com/) 与 [ChrisDjYogi](https://pixabay.com/users/chrisdjyogi-52620970/)。
+
+## 友情链接
+
+- [LINUX DO](https://linux.do/)
