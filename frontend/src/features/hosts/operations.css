@@ -11,3 +11,8 @@
 .ops-form summary { cursor: pointer; font-weight: 500; }
 .ops-form h4 { margin: 18px 0 8px; }
 .ops-form pre { max-height: 240px; overflow: auto; overflow-wrap: anywhere; }
+.ssh-import .input-with-btn { flex-wrap: wrap; }
+.ssh-import .input-with-btn > input { flex: 1 1 180px; }
+.ssh-import .input-with-btn > button.btn { align-self: center; }
+.ssh-import .footnote { overflow-wrap: anywhere; }
+.ssh-import-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }

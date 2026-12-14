@@ -109,7 +109,18 @@ export const Call={ByName:async(full,...args)=>{
  if(method==='RemoveSkill'){f.skills[args[0]]={current:false,status:'missing',modified:false};return;}
  f.skills[args[0]]={current:true,status:'installed',modified:false};return {path:'/isolated/'+args[0]+'/skills/wingsh/SKILL.md',notice:'Skill updated'};
  }
- if(method==='SSHImportPreview')return {path:'/isolated/config',digest:'d',warnings:['/isolated/config:1：已跳过越界 Include ~/.orbstack/ssh/config；请核对其余主机的目标与认证设置'],candidates:[{alias:'import-test',address:'192.0.2.8',port:22,user:'tester',supported:true,warnings:[]}]};
+ if(method==='PickSSHFile')return f.chosenConfig||'';
+ if(method==='SSHImportPreview'){
+   const policy=' 未导入，使用 WingSH 自身的凭据管理、固定身份与禁用转发策略';
+   const git={alias:'work-git',address:'SSH.GitHub.com.',port:443,user:'git',supported:true,warnings:['addkeystoagent'+policy,'usekeychain'+policy,'addkeystoagent'+policy]};
+   const hosts=[
+    {alias:'import-test',address:'192.0.2.8',port:22,user:'tester',supported:true,warnings:[]},
+    {alias:'github.com',address:'github.com.example.test',port:22,user:'git',supported:true,warnings:null},
+    {alias:'blocked',address:'192.0.2.9',port:22,user:'tester',supported:false,warnings:['proxycommand 不执行或导入']},
+    git,{...git,alias:'lab',address:'gitlab.com'},{...git,alias:'bb',address:'bitbucket.org'}
+   ];
+   return {path:args[0]||'/isolated/config',digest:'d',warnings:['/isolated/config:1：已跳过越界 Include ~/.orbstack/ssh/config；请核对其余主机的目标与认证设置'],candidates:args[0]?hosts:[git]};
+ }
  if(method==='RequestUninstall'){if(f.uninstallFail)throw Error('卸载程序未找到');return;}
  if(method==='SSHImportApply'){if(f.importHold)await new Promise(resolve=>{f.importRelease=resolve});return [{alias:'import-test',host_id:'imported'}];}
  throw Error('Unexpected fixture RPC: '+method);
@@ -954,19 +965,53 @@ const settleLayout=async page=>{
  assert.equal(await page.evaluate(()=>operationsFixture.progress),null);
  await updateButton('跳过此版本').click();
  await dialog.getByRole('button',{name:'SSH 配置导入',exact:true}).click();
+ const previewCalls=()=>page.evaluate(()=>operationsFixture.calls.filter(c=>c.method==='SSHImportPreview').map(c=>c.args[0]));
+ const configPath=dialog.locator('#ssh-import-path');
+ const chooseConfig=dialog.getByRole('button',{name:'选择文件…',exact:true});
+ const gitHost=dialog.getByLabel('work-git · 待导入');
+ const importHost=dialog.getByLabel('import-test · 待导入');
+ assert.deepEqual(await previewCalls(),[],'opening settings must not read SSH config');
  await dialog.getByRole('button',{name:'读取并预览',exact:true}).click();
  await dialog.getByText('/isolated/config:1：已跳过越界 Include ~/.orbstack/ssh/config；请核对其余主机的目标与认证设置', {exact:true}).waitFor();
- await dialog.getByLabel('import-test · 新建主机').check();
+ assert.deepEqual(await previewCalls(),['']);
+ assert.equal(await gitHost.count(),0);
+ await dialog.getByRole('button',{name:'显示 Git 服务 (1)'}).click();
+ await dialog.getByText('addkeystoagent、usekeychain 未导入，使用 WingSH 自身的凭据管理、固定身份与禁用转发策略',{exact:true}).waitFor();
+ await gitHost.check();
+ await chooseConfig.click();
+ assert.equal(await gitHost.isChecked(),true,'picker cancellation discarded preview');
+ assert.deepEqual(await previewCalls(),['']);
+ await configPath.fill('/isolated/manual');
+ assert.equal(await gitHost.count(),0);
+ assert.deepEqual(await previewCalls(),[''],'typing must not read a config');
+ await page.evaluate(()=>operationsFixture.chosenConfig='/isolated/my config');
+ await chooseConfig.click();
+ await importHost.waitFor();
+ assert.deepEqual(await page.evaluate(()=>operationsFixture.calls.filter(c=>c.method==='PickSSHFile').at(-1).args),['config','/isolated/manual']);
+ assert.equal(await configPath.inputValue(),'/isolated/my config');
+ assert.deepEqual(await previewCalls(),['','/isolated/my config']);
+ assert.equal(await gitHost.count(),0);
+ assert.equal(await dialog.getByLabel('blocked · 不可导入').isDisabled(),true);
+ await dialog.getByText('proxycommand 不执行或导入',{exact:true}).waitFor();
+ await dialog.getByRole('button',{name:'全选可用 (2)'}).click();
+ await dialog.getByRole('button',{name:'显示 Git 服务 (3)'}).click();
+ assert.equal(await gitHost.isChecked(),false,'select all included hidden Git services');
+ await gitHost.check();
+ await dialog.getByRole('button',{name:'收起 Git 服务 (3)'}).click();
+ await dialog.getByLabel('github.com · 待导入').uncheck();
+ assert.equal(await importHost.isChecked(),true);
+ await page.screenshot({path:path.join(output,'ssh-import-preview.png')});
  await page.keyboard.press('Escape');await page.keyboard.press('Escape');
  assert.equal(await dialog.count(),1,'repeated Escape discarded import selection');
  await dialog.getByRole('button',{name:'继续编辑',exact:true}).click();
  await dialog.getByRole('button',{name:'通用与快捷键',exact:true}).click();
  await dialog.getByText('尚有未提交的配置选择，是否放弃？',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'继续编辑',exact:true}).click();
- assert.equal(await dialog.getByLabel('import-test · 新建主机').isChecked(),true,'settings tab switch discarded SSH import draft');
+ assert.equal(await importHost.isChecked(),true,'settings tab switch discarded SSH import draft');
  await page.evaluate(()=>window.operationsFixture.importHold=true);
  await dialog.getByRole('button',{name:'导入 / 同步所选 1 台主机',exact:true}).click();
  await page.waitForFunction(()=>Boolean(window.operationsFixture.importRelease));
+ assert.deepEqual(await page.evaluate(()=>operationsFixture.calls.find(c=>c.method==='SSHImportApply').args),['/isolated/my config','d',['import-test']]);
  await page.keyboard.press('Escape');assert.equal(await dialog.count(),1);
  await page.evaluate(()=>window.operationsFixture.importRelease());
  await dialog.getByText('import-test：已保存；首次连接仍需核验指纹',{exact:true}).waitFor();

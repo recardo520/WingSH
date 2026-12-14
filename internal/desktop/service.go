@@ -310,6 +310,8 @@ func (s *Service) ExpandTerminalConnection(host string) (protocol.Connection, er
 func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 	var title string
 	switch purpose {
+	case "config":
+		title = s.tr("选择 SSH 配置文件", "Select SSH Config File")
 	case "private_key":
 		title = s.tr("选择 SSH 私钥文件", "Select SSH Private Key")
 	case "known_hosts":
