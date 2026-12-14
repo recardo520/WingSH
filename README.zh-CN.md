@@ -140,6 +140,10 @@ https://github.com/user-attachments/assets/39945825-8281-4bdf-8e03-59362df7135d
 
 [![WingSH 贡献者](https://contrib.rocks/image?repo=recardo520/WingSH)](https://github.com/recardo520/WingSH/graphs/contributors)
 
+## 友情链接
+
+- [LINUX DO](https://linux.do/)
+
 ### 许可证
 
 Copyright (c) 2026 WingSH contributors

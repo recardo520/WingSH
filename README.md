@@ -140,6 +140,10 @@ Thanks to everyone who contributes code, documentation, bug reports, and ideas t
 
 [![WingSH contributors](https://contrib.rocks/image?repo=recardo520/WingSH)](https://github.com/recardo520/WingSH/graphs/contributors)
 
+## Friend links
+
+- [LINUX DO](https://linux.do/)
+
 ### License
 
 Copyright (c) 2026 WingSH contributors
