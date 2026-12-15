@@ -425,6 +425,40 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await filesView.getByRole('button', { name: '隐藏文件', exact: true }).click();
     await filesView.getByText('.env', { exact: true }).waitFor();
 
+    // Removing the selected row from view must also remove the operation target.
+    for (const language of ['zh-CN', 'en']) {
+      await page.evaluate(async (mode) => {
+        const {useI18nStore} = await import('/src/shared/i18n/store.ts');
+        useI18nStore.getState().setLanguageMode(mode);
+      }, language);
+      const en = language === 'en';
+      const selectionView = page.locator('.sftp-shell:visible');
+      const actions = selectionView.locator('.sftp-actionbar');
+      const filter = selectionView.getByRole('searchbox', {name: en ? 'Filter current directory' : '过滤当前目录'});
+      const hidden = selectionView.getByRole('button', {name: en ? 'Hidden files' : '隐藏文件', exact: true});
+      const assertNoTarget = async () => {
+        for (const name of en ? ['Download', 'Safe edit', 'Delete'] : ['下载', '安全编辑', '删除']) {
+          assert.equal(await actions.getByRole('button', {name, exact: true}).isDisabled(), true, name + ' retained a hidden target');
+        }
+        assert.equal(await selectionView.locator('.sftp-row.selected').count(), 0);
+      };
+      await selectionView.getByRole('row').filter({has: page.getByText('.env', {exact: true})}).click();
+      assert.equal(await actions.getByRole('button', {name: en ? 'Delete' : '删除', exact: true}).isEnabled(), true);
+      await hidden.click();
+      await assertNoTarget();
+      await hidden.click();
+      await assertNoTarget();
+      await selectionView.getByRole('row').filter({has: page.getByText('nginx.conf', {exact: true})}).click();
+      await filter.fill('archive');
+      await assertNoTarget();
+      await filter.fill('');
+      await assertNoTarget();
+    }
+    await page.evaluate(async () => {
+      const {useI18nStore} = await import('/src/shared/i18n/store.ts');
+      useI18nStore.getState().setLanguageMode('zh-CN');
+    });
+
     // >256 KiB archive.tar.gz must have safe edit button disabled.
     const bigEditBtn = filesView.getByRole('button', { name: '安全编辑 archive.tar.gz', exact: true });
     assert.equal(await bigEditBtn.isDisabled(), true, '>256 KiB file must not allow safe edit');

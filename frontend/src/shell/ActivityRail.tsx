@@ -72,6 +72,7 @@ export function ActivityRail({
         <button
           type="button"
           className={`rail-btn ${mainView === "library" ? "active" : ""}`}
+          data-tour="hosts-nav"
           aria-label={t("主机库", "Hosts")}
           aria-pressed={mainView === "library"}
           title={t("主机库", "Hosts")}
@@ -83,6 +84,7 @@ export function ActivityRail({
         <button
           type="button"
           className={`rail-btn ${mainView === "history" ? "active" : ""}`}
+          data-tour="history-nav"
           aria-label={t("任务与回放", "Jobs & Replay")}
           aria-pressed={mainView === "history"}
           title={t("任务与回放", "Jobs & Replay")}
@@ -94,6 +96,7 @@ export function ActivityRail({
         <button
           type="button"
           className={`rail-btn ${mainView === "privacy" ? "active" : ""}`}
+          data-tour="privacy-nav"
           aria-label={t("隐私防护", "Privacy Shield")}
           aria-pressed={mainView === "privacy"}
           title={privacyTitle}
@@ -107,6 +110,7 @@ export function ActivityRail({
         <button
           type="button"
           className={`rail-btn ${mainView === "ai-setup" ? "active" : ""}`}
+          data-tour="ai-nav"
           aria-label={t("AI 接入", "AI Setup")}
           aria-pressed={mainView === "ai-setup"}
           title={t("AI 接入", "AI Setup")}

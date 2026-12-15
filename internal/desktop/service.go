@@ -20,10 +20,11 @@ import (
 // Only these concrete management operations are bound to the local WebView.
 // The AI IPC dispatcher cannot select this service or escalate via a flag.
 type Service struct {
-	updates updater
-	core    *core.Core
-	notify  *notifications.NotificationService
-	mu      sync.Mutex
+	onboardingMu sync.Mutex
+	updates      updater
+	core         *core.Core
+	notify       *notifications.NotificationService
+	mu           sync.Mutex
 	// Serialize language changes and native callbacks independently of mu: callbacks
 	// may read Language(), which takes mu itself.
 	languageMu       sync.Mutex
@@ -312,6 +313,8 @@ func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 	switch purpose {
 	case "config":
 		title = s.tr("选择 SSH 配置文件", "Select SSH Config File")
+	case "host_bundle":
+		title = s.tr("选择 WingSH 主机文件", "Select WingSH Host Bundle")
 	case "private_key":
 		title = s.tr("选择 SSH 私钥文件", "Select SSH Private Key")
 	case "known_hosts":
@@ -333,7 +336,7 @@ func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 	if dir == "" {
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
 			sshDir := filepath.Join(home, ".ssh")
-			if info, statErr := os.Stat(sshDir); statErr == nil && info.IsDir() {
+			if info, statErr := os.Stat(sshDir); purpose != "host_bundle" && statErr == nil && info.IsDir() {
 				dir = sshDir
 			} else {
 				dir = home
@@ -345,6 +348,9 @@ func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 		CanChooseFiles(true).
 		CanChooseDirectories(false).
 		ShowHiddenFiles(true)
+	if purpose == "host_bundle" {
+		dialog.AddFilter("WingSH", "*.wingsh")
+	}
 	if dir != "" {
 		dialog.SetDirectory(dir)
 	}

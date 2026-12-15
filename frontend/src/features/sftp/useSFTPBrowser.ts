@@ -632,9 +632,13 @@ export function useSFTPBrowser({
   );
 
   const selectedEntry = useMemo(
-    () => entries.find((e) => e.path === selectedPath) ?? null,
-    [entries, selectedPath],
+    () => visibleEntries.find((e) => e.path === selectedPath) ?? null,
+    [visibleEntries, selectedPath],
   );
+
+  useEffect(() => {
+    if (selectedPath && !selectedEntry) setSelectedPath("");
+  }, [selectedPath, selectedEntry]);
 
   const renderMenuItems = (entry: SFTPEntry) => {
     const safeCheck = safeEditEligibility(entry);

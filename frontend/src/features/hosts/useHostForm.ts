@@ -109,13 +109,13 @@ export function useHostForm({
   const [authMethod, setAuthMethod] = useState<AuthMethod>(
     initial?.auth_method || "password",
   );
-  const [privateKeyPath, setPrivateKeyPath] = useState(
+  const [privateKeyPath, setPrivateKeyPathValue] = useState(
     initial?.private_key_path ?? "",
   );
-  const [privateKeySourceMode, setPrivateKeySourceMode] = useState<
+  const [privateKeySourceMode, setPrivateKeySourceModeValue] = useState<
     "file" | "paste"
   >(initial?.private_key_stored && !initial?.private_key_path ? "paste" : "file");
-  const [privateKeyContent, setPrivateKeyContent] = useState("");
+  const [privateKeyContent, setPrivateKeyContentValue] = useState("");
   const [replacePrivateKey, setReplacePrivateKey] = useState(false);
   const [privateKeySelection, setPrivateKeySelection] = useState(0);
   const [privateKeyInfo, setPrivateKeyInfo] =
@@ -123,6 +123,28 @@ export function useHostForm({
   const [privateKeyError, setPrivateKeyError] = useMessageState();
   const [privateKeyBusy, setPrivateKeyBusy] = useState(false);
   const [privateKeyNotice, setPrivateKeyNotice] = useMessageState();
+  const privateKeyInspectionVersion = useRef(0);
+
+  const invalidatePrivateKeyInspection = () => {
+    privateKeyInspectionVersion.current++;
+    setPrivateKeyInfo(null);
+    setPrivateKeyError("");
+    setPrivateKeyNotice("");
+  };
+  const setPrivateKeyPath = (value: string) => {
+    invalidatePrivateKeyInspection();
+    setPrivateKeyPathValue(value);
+  };
+  const setPrivateKeyContent = (value: string) => {
+    invalidatePrivateKeyInspection();
+    setPrivateKeyContentValue(value);
+  };
+  const setPrivateKeySourceMode = (value: "file" | "paste") => {
+    if (value === privateKeySourceMode) return;
+    invalidatePrivateKeyInspection();
+    setPrivateKeySourceModeValue(value);
+  };
+  useEffect(() => () => { privateKeyInspectionVersion.current++; }, []);
   const [agentSocket, setAgentSocket] = useState(initial?.agent_socket ?? "");
   const [agentFingerprint, setAgentFingerprint] = useState(
     initial?.agent_fingerprint ?? "",
@@ -154,11 +176,21 @@ export function useHostForm({
     initial?.credential_status !== "session",
   );
 
-  const [khPath, setKhPath] = useState("");
-  const [khFingerprint, setKhFingerprint] = useState("");
+  const [khPath, setKhPathValue] = useState("");
+  const [khFingerprint, setKhFingerprintValue] = useState("");
   const [khBusy, setKhBusy] = useState(false);
   const [khStatus, setKhStatus] = useMessageState();
   const [khError, setKhError] = useMessageState();
+  const setKhPath = (value: string) => {
+    setKhPathValue(value);
+    setKhStatus("");
+    setKhError("");
+  };
+  const setKhFingerprint = (value: string) => {
+    setKhFingerprintValue(value);
+    setKhStatus("");
+    setKhError("");
+  };
   const [picking, setPicking] = useState<"" | "private_key" | "known_hosts">("");
 
   const requestClose = () => {
@@ -181,7 +213,6 @@ export function useHostForm({
       await desktopCall("ForgetAuthenticationPrivateKey", initial.id);
       setPrivateKeyPath("");
       setPrivateKeyContent("");
-      setPrivateKeyInfo(null);
       setReplacePrivateKey(false);
       await onCredentialsChanged?.();
       setPrivateKeyNotice(
@@ -221,35 +252,33 @@ export function useHostForm({
 
   const pickFile = async (purpose: "private_key" | "known_hosts") => {
     setPicking(purpose);
-    if (purpose === "private_key") {
-      setError("");
-      setPrivateKeyError("");
-      setPrivateKeyNotice("");
-    } else {
-      setKhError("");
-    }
     try {
       const current =
         purpose === "private_key" ? privateKeyPath.trim() : khPath.trim();
       const chosen = await desktopCall("PickSSHFile", purpose, current);
       if (chosen) {
         if (purpose === "private_key") {
+          setError("");
           setPrivateKeySourceMode("file");
           setPrivateKeyPath(chosen);
           setReplacePrivateKey(true);
           setPrivateKeySelection((value) => value + 1);
           setPrivateKeyContent("");
-          setPrivateKeyInfo(null);
           setDirty(true);
           setConfirmDiscard(false);
+          const version = privateKeyInspectionVersion.current;
           try {
             const inspected = await desktopCall(
               "InspectPrivateKeyFile",
               chosen,
             );
-            setPrivateKeyInfo(inspected);
+            if (version === privateKeyInspectionVersion.current) {
+              setPrivateKeyInfo(inspected);
+            }
           } catch (inspectErr) {
-            setPrivateKeyError(errorText(inspectErr));
+            if (version === privateKeyInspectionVersion.current) {
+              setPrivateKeyError(errorText(inspectErr));
+            }
           }
         } else {
           setKhPath(chosen);
@@ -418,8 +447,6 @@ export function useHostForm({
       setReplacePrivateKey(true);
       setPrivateKeySelection((value) => value + 1);
       setPrivateKeyContent("");
-      setPrivateKeyInfo(null);
-      setPrivateKeyError("");
     }
     let note = message(
       "已自动填充连接信息，请核对后测试或保存。",
@@ -553,9 +580,7 @@ export function useHostForm({
     setPrivateKeyContent,
     setReplacePrivateKey,
     privateKeyInfo,
-    setPrivateKeyInfo,
     privateKeyError,
-    setPrivateKeyError,
     privateKeyBusy,
     privateKeyNotice,
     agentSocket,

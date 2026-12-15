@@ -27,6 +27,7 @@ export interface DesktopMethods {
   DownloadUpdate: { args: [arg0: string]; result: void };
   EnableNotifications: { args: []; result: boolean };
   ExpandTerminalConnection: { args: [arg0: string]; result: protocol_Connection };
+  ExportHostBundle: { args: [arg0: (Array<string> | null), arg1: string]; result: core_HostBundleResult };
   FileBackupIDs: { args: [arg0: Partial<store_FileBackupQuery>]; result: (Array<string> | null) };
   FileBackupUsage: { args: []; result: store_FileBackupUsage };
   FileBackups: { args: [arg0: Partial<store_FileBackupQuery>]; result: store_FileBackupPage };
@@ -35,6 +36,8 @@ export interface DesktopMethods {
   FileRollback: { args: [arg0: Input<protocol_FileParams, "connection_id" | "id" | "idempotency_key">]; result: protocol_Job };
   ForgetAuthenticationPrivateKey: { args: [arg0: string]; result: void };
   ForgetAuthenticationSecret: { args: [arg0: string]; result: void };
+  GetOnboardingStatus: { args: []; result: desktop_OnboardingStatus };
+  ImportHostBundle: { args: [arg0: string, arg1: string, arg2: string, arg3: (Array<string> | null), arg4: string]; result: core_HostBundleResult };
   ImportKnownHost: { args: [arg0: string, arg1: string, arg2: string]; result: protocol_Host };
   Inspect: { args: [arg0: Input<protocol_StartParams, "connection_id" | "inspection">]; result: protocol_Job };
   InspectPrivateKeyFile: { args: [arg0: string]; result: core_PrivateKeyInspection };
@@ -48,10 +51,12 @@ export interface DesktopMethods {
   Language: { args: []; result: string };
   ListAgentKeys: { args: [arg0: string]; result: (Array<sshconn_AgentKey> | null) };
   LoadAuthenticationSecret: { args: [arg0: string]; result: void };
+  MarkOnboardingSeen: { args: [arg0: string]; result: void };
   Output: { args: [arg0: string, arg1: number]; result: protocol_OutputPage };
   OutputLogPolicy: { args: []; result: protocol_OutputLogPolicy };
   PickDirectory: { args: [arg0: string]; result: string };
   PickSSHFile: { args: [arg0: string, arg1: string]; result: string };
+  PreviewHostBundle: { args: [arg0: string, arg1: string]; result: core_HostBundlePreview };
   PreviewPrivacy: { args: [arg0: privacyconfig_Config, arg1: string]; result: string };
   PreviewSkillChange: { args: [arg0: string]; result: desktop_SkillChange };
   PrivacyMappings: { args: [arg0: Partial<core_PrivacyMappingQuery>]; result: core_PrivacyMappingPage };
@@ -271,6 +276,12 @@ export type sshconn_AgentSocket = {
   "error"?: string;
 };
 
+export type core_HostBundleResult = {
+  "path": string;
+  "count": number;
+  "warnings": (Array<string> | null);
+};
+
 export type store_FileBackupQuery = {
   "host_id": string;
   "workspace_id": string;
@@ -319,6 +330,13 @@ export type protocol_FilePage = {
   "next_after": number;
   "has_more": boolean;
   "redacted"?: boolean;
+};
+
+export type desktop_OnboardingStatus = {
+  "version": string;
+  "seen": boolean;
+  "first_use": boolean;
+  "automatic": boolean;
 };
 
 export type protocol_Host = {
@@ -446,6 +464,12 @@ export type protocol_OutputLogPolicy = {
   "retention_days": number;
   "max_bytes": number;
   "max_record_bytes": number;
+};
+
+export type core_HostBundlePreview = {
+  "path": string;
+  "digest": string;
+  "hosts": (Array<core_HostBundleCandidate> | null);
 };
 
 export type privacyconfig_Config = {
@@ -1011,6 +1035,17 @@ export type protocol_OutputEvent = {
   "seq": number;
   "stream": string;
   "data"?: (string | null);
+};
+
+export type core_HostBundleCandidate = {
+  "id": string;
+  "name": string;
+  "address": string;
+  "port": number;
+  "user": string;
+  "auth_method": string;
+  "jump_host_id": string;
+  "warnings": (Array<string> | null);
 };
 
 export type core_PrivacyMappingEntry = {

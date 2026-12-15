@@ -30,6 +30,7 @@ import {
 import { HostLibraryTab } from "../features/hosts/HostLibraryTab";
 import { HostSessionView } from "./HostSessionView";
 import { SFTPDropConfirmModal } from "../features/sftp/SFTPDropConfirmModal";
+import { GuidedTour } from "../features/onboarding/GuidedTour";
 import { ActivityRail } from "./ActivityRail";
 import { AppGlobalAlerts } from "./AppGlobalAlerts";
 import {
@@ -336,6 +337,7 @@ export function AppShell() {
           onOpenApprovalJob={openApprovalJob}
         />
         <SFTPDropConfirmModal />
+        <GuidedTour sidebarOpen={sidebarOpen} setSidebar={setSidebarOpen} />
       </div>
     </DeferredAuthBannerProvider>
   );

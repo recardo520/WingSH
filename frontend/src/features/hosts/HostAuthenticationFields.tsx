@@ -31,9 +31,7 @@ type HostAuthenticationFieldsProps = {
     | "setPrivateKeyContent"
     | "setReplacePrivateKey"
     | "privateKeyInfo"
-    | "setPrivateKeyInfo"
     | "privateKeyError"
-    | "setPrivateKeyError"
     | "privateKeyBusy"
     | "privateKeyNotice"
     | "agentSocket"
@@ -85,9 +83,7 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
     setPrivateKeyContent,
     setReplacePrivateKey,
     privateKeyInfo,
-    setPrivateKeyInfo,
     privateKeyError,
-    setPrivateKeyError,
     privateKeyBusy,
     privateKeyNotice,
     agentSocket,
@@ -201,7 +197,6 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                 disabled={busy || privateKeyBusy}
                 onClick={() => {
                   setPrivateKeySourceMode("file");
-                  setPrivateKeyError("");
                 }}
               >
                 {t("从文件导入", "Import file")}
@@ -216,7 +211,6 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                 disabled={busy || privateKeyBusy}
                 onClick={() => {
                   setPrivateKeySourceMode("paste");
-                  setPrivateKeyError("");
                 }}
               >
                 {t("粘贴私钥内容", "Paste key")}
@@ -242,8 +236,6 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                       setReplacePrivateKey(
                         Boolean(e.target.value.trim()),
                       );
-                      setPrivateKeyInfo(null);
-                      setPrivateKeyError("");
                     }}
                     required={
                       !initial?.private_key_stored &&
@@ -288,7 +280,6 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                   value={privateKeyContent}
                   onChange={(e) => {
                     setPrivateKeyContent(e.target.value);
-                    setPrivateKeyError("");
                   }}
                   spellCheck={false}
                   autoComplete="off"

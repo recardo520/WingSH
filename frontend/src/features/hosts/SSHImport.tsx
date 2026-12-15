@@ -4,6 +4,7 @@ import type { core_SSHImportPreview, core_SSHImportResult } from "../../api/desk
 import { translateBackendText, useI18n, type Locale } from "../../shared/i18n";
 import { useCoreActions } from "../../app/state/coreStore";
 import { useDirtyGuard } from "../../app/state/stores/dirtyGuardStore";
+import { HostTransfer } from "./HostTransfer";
 
 // Match the effective HostName, not a user-defined alias or the SSH username.
 const gitEndpoints = new Set([
@@ -118,7 +119,7 @@ export function SSHImport({ guardScope = "settings" }: { guardScope?: string } =
     }
   };
 
-  return <div className="inset-group ops-form ssh-import"><div className="inset-block">
+  return <><HostTransfer guardScope={guardScope} /><div className="inset-group ops-form ssh-import"><div className="inset-block">
     <h3>{t("SSH 配置导入与手动同步", "SSH Config Import & Manual Sync")}</h3>
     <p className="footnote">{t("选择配置文件即可预览，或留空后点击「读取并预览」使用默认配置。只导入或同步勾选的主机。", "Choose a file to preview it, or leave the path blank and click Load & Preview to use the default config. Only checked hosts are imported or synced.")}</p>
     <div className="field">
@@ -160,5 +161,5 @@ export function SSHImport({ guardScope = "settings" }: { guardScope?: string } =
     </>}
     {result.map(item => <p key={item.alias} className={item.error ? "msg-error" : "msg-notice"}>{item.alias}{t("：", ": ")}{item.error ? translateBackendText(item.error, locale) : t("已保存；首次连接仍需核验指纹", "Saved; fingerprint verification is still required on first connection")}</p>)}
     {error && <p className="msg-error" role="alert">{translateBackendText(error, locale)}</p>}
-  </div></div>;
+  </div></div></>;
 }

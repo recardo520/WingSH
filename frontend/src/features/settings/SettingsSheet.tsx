@@ -14,11 +14,14 @@ import {
 import {
   clearScopeGuards,
   getScopeGuardStatus,
+  hasActiveDirtyGuards,
   useScopeBusy,
 } from "../../app/state/stores/dirtyGuardStore";
 import { SSHImport } from "../hosts/SSHImport";
 import { showUpdate, useUpdateStore } from "../../app/state/stores/updateStore";
 import { UpdatePanel } from "./UpdatePanel";
+import { useOnboardingStore } from "../onboarding/onboardingStore";
+import type { TourKind } from "../onboarding/content";
 import { OutputLogSettings } from "../output/OutputLogSettings";
 
 export type SettingsTab = "general" | "ssh-import" | "updates";
@@ -45,9 +48,11 @@ export function SettingsSheet({
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [uninstallBusy, setUninstallBusy] = useState(false);
   const [uninstallError, setUninstallError] = useState("");
+  const [tourError, setTourError] = useState("");
   const scopeBusy = useScopeBusy("settings");
+  const onboardingError = useOnboardingStore(s => s.error);
   const [pendingAction, setPendingAction] = useState<
-    null | { type: "close" } | { type: "tab"; next: SettingsTab }
+    null | { type: "close" } | { type: "tab"; next: SettingsTab } | { type: "tour"; kind: TourKind }
   >(null);
 
   const requestClose = () => {
@@ -72,12 +77,31 @@ export function SettingsSheet({
     setTab(next);
   };
 
+  const launchTour = (kind: TourKind) => {
+    if (hasActiveDirtyGuards()) {
+      setTourError(t("请先保存或放弃正在编辑的内容，再打开引导。", "Save or discard your current edits before starting the tour."));
+      return;
+    }
+    setTourError("");
+    close();
+    useOnboardingStore.getState().open(kind);
+  };
+
+  const requestTour = (kind: TourKind) => {
+    const guard = getScopeGuardStatus("settings");
+    if (guard.busy) return;
+    if (guard.dirty) { setPendingAction({ type: "tour", kind }); return; }
+    launchTour(kind);
+  };
+
   const confirmDiscard = () => {
     const action = pendingAction;
     setPendingAction(null);
     clearScopeGuards("settings");
     if (!action || action.type === "close") {
       close();
+    } else if (action.type === "tour") {
+      launchTour(action.kind);
     } else {
       setTab(action.next);
     }
@@ -111,7 +135,7 @@ export function SettingsSheet({
             <span className="srow-label">{t("通用与快捷键", "General & Shortcuts")}</span>
           </button>
           <button type="button" className={`srow ${tab === "ssh-import" ? "active" : ""}`} onClick={() => requestTab("ssh-import")}>
-            <Icon name="terminal" className="sm" /><span className="srow-label">{t("SSH 配置导入", "SSH Config Import")}</span>
+            <Icon name="terminal" className="sm" /><span className="srow-label">{t("主机导入与导出", "Host Import & Export")}</span>
           </button>
           <button type="button" className={`srow ${tab === "updates" ? "active" : ""}`} onClick={() => requestTab("updates")}>
             <Icon name="download" className="sm" /><span className="srow-label">{t("软件更新", "Software Update")}</span>
@@ -196,6 +220,19 @@ export function SettingsSheet({
                         {label}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div className="inset-row">
+                  <div className="inset-row-text">
+                    <div>{t("使用引导", "Getting started")}</div>
+                    <div className="inset-sub">{t("重新了解核心功能，或查看当前版本的新功能入口。", "Revisit the essentials or see what changed in this version.")}</div>
+                    {tourError && <div className="msg-warn" role="alert">{tourError}</div>}
+                    {onboardingError && <div className="msg-warn">{t("无法读取引导记录，自动引导已暂停：", "Tour preferences could not be read; automatic tours are paused: ")}{onboardingError}</div>}
+                  </div>
+                  <div className="inline-actions">
+                    <button type="button" className="btn sm" disabled={scopeBusy} onClick={() => requestTour("intro")}>{t("重新查看使用引导", "Replay quick tour")}</button>
+                    <button type="button" className="btn sm" disabled={scopeBusy} onClick={() => requestTour("release")}>{t("本版本更新", "What's new")}</button>
                   </div>
                 </div>
 

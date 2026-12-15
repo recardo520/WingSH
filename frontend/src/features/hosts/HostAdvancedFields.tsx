@@ -142,6 +142,7 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
               <div className="input-with-btn">
                 <input
                   value={khPath}
+                  disabled={busy || khBusy || picking !== ""}
                   onChange={(e) => setKhPath(e.target.value)}
                   placeholder="/Users/you/.ssh/known_hosts"
                 />
@@ -161,6 +162,7 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
               <label>{t("目标公钥 SHA256 指纹", "Target public key SHA256 fingerprint")}</label>
               <input
                 value={khFingerprint}
+                disabled={busy || khBusy || picking !== ""}
                 onChange={(e) => setKhFingerprint(e.target.value)}
                 placeholder="SHA256:..."
               />
@@ -169,7 +171,7 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
               <button
                 type="button"
                 className="btn sm"
-                disabled={busy || khBusy}
+                disabled={busy || khBusy || picking !== ""}
                 onClick={() => void importKnownHost()}
               >
                 {khBusy ? t("导入中…", "Importing…") : t("导入并锁定指纹", "Import & Pin Fingerprint")}

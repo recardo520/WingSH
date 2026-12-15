@@ -16,3 +16,18 @@
 .ssh-import .input-with-btn > button.btn { align-self: center; }
 .ssh-import .footnote { overflow-wrap: anywhere; }
 .ssh-import-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+
+.host-transfer .host-transfer-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.host-transfer .host-transfer-fields > section + section { border-top: 1px solid var(--line); margin-top: 20px; }
+.host-transfer .host-transfer-choices { max-height: 260px; overflow-y: auto; margin: 8px 0; }
+.host-transfer .host-transfer-choice { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.host-transfer .host-transfer-choice > label { display: flex; align-items: flex-start; gap: 8px; }
+.host-transfer .host-transfer-choice > label > input { flex: none; margin-top: 3px; }
+.host-transfer .host-transfer-choice > label > span { min-width: 0; }
+.host-transfer .host-transfer-choice .footnote { display: block; margin: 4px 0; }
+.host-transfer .host-transfer-passwords { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.host-transfer .input-with-btn { flex-wrap: wrap; }
+.host-transfer .input-with-btn > input { flex: 1 1 180px; }
+.host-transfer .input-with-btn > button.btn { align-self: center; }
+.host-transfer .footnote, .host-transfer .msg-warn, .host-transfer .msg-error { overflow-wrap: anywhere; }
+.host-transfer .host-transfer-preview { margin-top: 12px; }

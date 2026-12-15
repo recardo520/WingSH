@@ -110,7 +110,7 @@ export function SidebarTree(props: SidebarTreeProps) {
         </div>
       </div>
 
-      <div className="sb-project-scope">
+      <div className="sb-project-scope" data-tour="projects">
         <label className="sr-only" htmlFor="sb-scope-select">
           {t("视图", "View")}
         </label>

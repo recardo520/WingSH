@@ -109,7 +109,17 @@ export const Call={ByName:async(full,...args)=>{
  if(method==='RemoveSkill'){f.skills[args[0]]={current:false,status:'missing',modified:false};return;}
  f.skills[args[0]]={current:true,status:'installed',modified:false};return {path:'/isolated/'+args[0]+'/skills/wingsh/SKILL.md',notice:'Skill updated'};
  }
- if(method==='PickSSHFile')return f.chosenConfig||'';
+ if(method==='PickSSHFile')return (args[0]==='config'?f.chosenConfig:args[0]==='private_key'?f.chosenKey:f.chosenKnownHosts)||'';
+ if(method==='InspectPrivateKeyFile'){
+   if(f.keyInspectionHold)await new Promise(resolve=>{f.keyInspectionRelease=resolve});
+   if(f.keyInspectionFail)throw Error('fixture key inspection failed');
+   return {name:args[0].split('/').at(-1),key_type:'ed25519',encrypted:false};
+ }
+ if(method==='ImportKnownHost'){
+   if(f.knownImportHold)await new Promise(resolve=>{f.knownImportRelease=resolve});
+   if(f.knownImportFail)throw Error('fixture known_hosts import failed');
+   const host=hosts.find(h=>h.id===args[0]);host.fingerprint=args[2];return structuredClone(host);
+ }
  if(method==='SSHImportPreview'){
    const policy=' 未导入，使用 WingSH 自身的凭据管理、固定身份与禁用转发策略';
    const git={alias:'work-git',address:'SSH.GitHub.com.',port:443,user:'git',supported:true,warnings:['addkeystoagent'+policy,'usekeychain'+policy,'addkeystoagent'+policy]};
@@ -141,6 +151,119 @@ const settleLayout=async page=>{
 (async()=>{let browser,page;try{
  for(let n=0;!ready&&n<100;n++){if(failure)throw failure;await delay(100)}assert.ok(ready,log);
  browser=await chromium.launch({headless:true,args:["--disable-gpu"],...(process.env.WINGSH_CHROME?{executablePath:process.env.WINGSH_CHROME}:{})});
+ // Inputs and collapsed rows must never keep stale feedback or invisible mutation targets.
+ for(const locale of ['zh-CN','en']){
+   const probe=await browser.newPage({locale,viewport:{width:1280,height:900}});
+   probe.setDefaultTimeout(8000);
+   try{
+     const en=locale==='en';
+     await probe.addInitScript(locale=>localStorage.setItem('wingsh.language',locale),locale);
+     await probe.route('**/tests/fixtures/privacy-runtime.ts*',r=>r.fulfill({contentType:'application/javascript',body:runtime}));
+     await probe.goto('http://127.0.0.1:5199');
+     const library=probe.locator('.page-wrap[aria-label="'+(en?'Host Library':'主机库')+'"]');
+     await library.getByRole('button',{name:en?'Add Host':'添加主机',exact:true}).first().click();
+     let dialog=probe.getByRole('dialog');
+     await dialog.locator('select[name="auth_method"]').selectOption('private_key');
+     const choose=()=>dialog.getByRole('button',{name:en?'Choose file…':'选择文件…',exact:true});
+     const detected=()=>dialog.getByRole('status').filter({hasText:en?'Detected private key':'已识别私钥'});
+     await probe.evaluate(()=>window.operationsFixture.chosenKey='/fixture/first.key');
+     await choose().click();
+     await detected().filter({hasText:'first.key'}).waitFor();
+     await dialog.getByRole('radio',{name:en?'Paste key':'粘贴私钥内容',exact:true}).click();
+     assert.equal(await detected().count(),0,'paste mode retained file inspection');
+     await dialog.locator('textarea[name="private_key"]').fill('fixture-only-key-content');
+     await dialog.getByRole('radio',{name:en?'Import file':'从文件导入',exact:true}).click();
+     await probe.evaluate(()=>{const f=window.operationsFixture;f.chosenKey='/fixture/pending.key';f.keyInspectionHold=true;});
+     await choose().click();
+     await probe.waitForFunction(()=>Boolean(window.operationsFixture.keyInspectionRelease));
+     await dialog.locator('input[name="private_key_path"]').fill('/fixture/new.key');
+     await probe.evaluate(()=>{const f=window.operationsFixture;f.keyInspectionHold=false;f.keyInspectionRelease();f.keyInspectionRelease=null;});
+     await choose().waitFor();
+     assert.equal(await detected().count(),0,'late result overwrote the new path');
+     await probe.evaluate(()=>{const f=window.operationsFixture;f.keyInspectionHold=true;f.keyInspectionFail=true;});
+     await choose().click();
+     await probe.waitForFunction(()=>Boolean(window.operationsFixture.keyInspectionRelease));
+     await dialog.getByRole('radio',{name:en?'Paste key':'粘贴私钥内容',exact:true}).click();
+     await probe.evaluate(()=>{const f=window.operationsFixture;f.keyInspectionHold=false;f.keyInspectionRelease();f.keyInspectionRelease=null;});
+     await dialog.getByRole('button',{name:en?'Close dialog':'关闭窗口',exact:true}).waitFor({state:'visible'});
+     await probe.waitForFunction(()=>!document.querySelector('.dialog-head button[disabled]'));
+     assert.equal(await dialog.getByText('fixture key inspection failed',{exact:true}).count(),0,'late failure leaked into paste mode');
+     await probe.evaluate(()=>{const f=window.operationsFixture;f.keyInspectionFail=false;f.chosenKey='/fixture/current.key';});
+     await dialog.getByRole('radio',{name:en?'Import file':'从文件导入',exact:true}).click();
+     await choose().click();
+     await detected().filter({hasText:'current.key'}).waitFor();
+     await probe.evaluate(()=>window.operationsFixture.chosenKey='');
+     await choose().click();
+     await choose().waitFor();
+     await detected().filter({hasText:'current.key'}).waitFor();
+     await dialog.getByRole('button',{name:en?'Close dialog':'关闭窗口',exact:true}).click();
+     await dialog.getByRole('button',{name:en?'Discard changes':'放弃更改',exact:true}).click();
+     await dialog.waitFor({state:'hidden'});
+
+     await library.getByRole('button',{name:en?'More actions for 巡检主机 A':'巡检主机 A 更多操作',exact:true}).click();
+     await probe.locator('.popover-menu').getByRole('button',{name:en?'Edit Host':'配置主机',exact:true}).click();
+     dialog=probe.getByRole('dialog');
+     const known=dialog.locator('details').filter({hasText:en?'Import host fingerprint from known_hosts':'从 known_hosts 导入主机指纹'});
+     await known.locator('summary').click();
+     const knownPath=known.locator('input').nth(0), fingerprint=known.locator('input').nth(1);
+     const importKnown=known.getByRole('button',{name:en?'Import & Pin Fingerprint':'导入并锁定指纹',exact:true});
+     await knownPath.fill('/fixture/known_hosts');
+     await fingerprint.fill('SHA256:fixture-first');
+     await importKnown.click();
+     await known.getByRole('status').waitFor();
+     await knownPath.fill('/fixture/other_known_hosts');
+     assert.equal(await known.getByRole('status').count(),0,'new path retained successful import status');
+     await importKnown.click();
+     await known.getByRole('status').waitFor();
+     await fingerprint.fill('SHA256:fixture-second');
+     assert.equal(await known.getByRole('status').count(),0,'new fingerprint retained successful import status');
+     await importKnown.click();
+     await known.getByRole('status').waitFor();
+     await probe.evaluate(()=>window.operationsFixture.chosenKnownHosts='');
+     await known.getByRole('button',{name:en?'Choose file…':'选择文件…',exact:true}).click();
+     await known.getByRole('status').waitFor();
+     await probe.evaluate(()=>window.operationsFixture.chosenKnownHosts='/fixture/picked_known_hosts');
+     await known.getByRole('button',{name:en?'Choose file…':'选择文件…',exact:true}).click();
+     await probe.waitForFunction(()=>document.querySelector('input[placeholder="/Users/you/.ssh/known_hosts"]')?.value==='/fixture/picked_known_hosts');
+     assert.equal(await known.getByRole('status').count(),0,'picked file retained successful import status');
+     await probe.evaluate(()=>{const f=window.operationsFixture;f.knownImportHold=true;f.knownImportFail=true;});
+     await importKnown.click();
+     await probe.waitForFunction(()=>Boolean(window.operationsFixture.knownImportRelease));
+     assert.equal(await knownPath.isDisabled(),true);
+     assert.equal(await fingerprint.isDisabled(),true);
+     await probe.evaluate(()=>{const f=window.operationsFixture;f.knownImportHold=false;f.knownImportRelease();});
+     await known.getByRole('alert').getByText('fixture known_hosts import failed',{exact:true}).waitFor();
+     await probe.evaluate(()=>window.operationsFixture.chosenKnownHosts='');
+     await known.getByRole('button',{name:en?'Choose file…':'选择文件…',exact:true}).click();
+     await known.getByRole('button',{name:en?'Choose file…':'选择文件…',exact:true}).waitFor();
+     await known.getByRole('alert').getByText('fixture known_hosts import failed',{exact:true}).waitFor();
+     await fingerprint.fill('SHA256:fixture-third');
+     assert.equal(await known.getByRole('alert').count(),0,'new fingerprint retained an old import failure');
+     await dialog.getByRole('button',{name:en?'Close dialog':'关闭窗口',exact:true}).click();
+     await dialog.waitFor({state:'hidden'});
+
+     await probe.getByRole('button',{name:en?'AI Setup':'AI 接入',exact:true}).click();
+     const ai=probe.getByRole('region',{name:en?'AI Setup':'AI 接入',exact:true});
+     const toggle=ai.getByRole('button',{name:en?'Other supported tools (25)':'其他支持的工具（25）',exact:true});
+     await toggle.click();
+     const gemini=ai.locator('[data-tool="gemini"]').getByRole('checkbox');
+     await gemini.check();
+     await ai.getByRole('button',{name:en?'Install to selected (3)':'安装到所选工具（3）',exact:true}).waitFor();
+     await toggle.click();
+     const install=ai.getByRole('button',{name:en?'Install to selected (2)':'安装到所选工具（2）',exact:true});
+     await install.waitFor();
+     await toggle.click();
+     assert.equal(await gemini.isChecked(),false,'collapsed row remained selected');
+     await gemini.check();
+     // Restoring the page also starts collapsed, despite retained store selections.
+     await probe.getByRole('button',{name:en?'Hosts':'主机库',exact:true}).click();
+     await probe.getByRole('button',{name:en?'AI Setup':'AI 接入',exact:true}).click();
+     await install.click();
+     await ai.getByRole('button',{name:en?'Skills installed for all detected tools':'已检测工具均已安装',exact:true}).waitFor();
+     assert.deepEqual(await probe.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='InstallSkill').map(c=>c.args[0]).sort()),['claude','codex']);
+     console.log('PASS: stale key inspections, known_hosts feedback and hidden Skill selections in '+locale);
+   }finally{await probe.close();}
+ }
  // Unmatched directories and revoked sessions use the desktop authorization flow.
  for(const locale of ['zh-CN','en']){
    const access=await browser.newPage({locale,viewport:{width:1024,height:768}});
@@ -964,7 +1087,7 @@ const settleLayout=async page=>{
  await dialog.getByText(/请先关闭活动终端/).waitFor();
  assert.equal(await page.evaluate(()=>operationsFixture.progress),null);
  await updateButton('跳过此版本').click();
- await dialog.getByRole('button',{name:'SSH 配置导入',exact:true}).click();
+ await dialog.getByRole('button',{name:'主机导入与导出',exact:true}).click();
  const previewCalls=()=>page.evaluate(()=>operationsFixture.calls.filter(c=>c.method==='SSHImportPreview').map(c=>c.args[0]));
  const configPath=dialog.locator('#ssh-import-path');
  const chooseConfig=dialog.getByRole('button',{name:'选择文件…',exact:true});

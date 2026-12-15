@@ -169,7 +169,10 @@ export function HostLibraryTab({
               </button>
             </div>
           )}
-          <button type="button" className="btn sm primary" onClick={onAddHost}>
+          <button type="button" className="btn sm" data-tour="host-transfer" onClick={() => onOpenSettings("ssh-import")}>
+            {t("导入 / 导出", "Import / Export")}
+          </button>
+          <button type="button" className="btn sm primary" data-tour="add-host" onClick={onAddHost}>
             <Icon name="serverPlus" className="sm" />
             <span>{t("添加主机", "Add Host")}</span>
           </button>
@@ -230,7 +233,7 @@ export function HostLibraryTab({
                   className="btn"
                   onClick={() => onOpenSettings("ssh-import")}
                 >
-                  {t("从 ~/.ssh/config 导入", "Import from ~/.ssh/config")}
+                  {t("导入主机", "Import hosts")}
                 </button>
                 <button type="button" className="btn" onClick={openAISetup}>
                   {t("连接 AI 工具", "Connect AI tools")}
@@ -311,7 +314,7 @@ export function HostLibraryTab({
                   <div className="lib-col-jump" style={{ fontSize: "12px", color: "var(--ink-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {jump ? jump.name : t("直连", "Direct")}
                   </div>
-                  <div style={{ fontSize: "12px", color: "var(--ink-2)" }}>
+                  <div data-tour={isSel ? "host-policy" : undefined} style={{ fontSize: "12px", color: "var(--ink-2)" }}>
                     {labels[h.policy]}
                   </div>
                   <div

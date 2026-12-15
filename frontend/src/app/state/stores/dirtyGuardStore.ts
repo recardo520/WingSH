@@ -19,6 +19,11 @@ interface DirtyGuardEntry extends DirtyGuardState {
 
 const registry = new Map<string, DirtyGuardEntry>();
 
+// Guided navigation must never bypass a live editor or an in-flight form.
+export function hasActiveDirtyGuards(): boolean {
+  return [...registry.values()].some(entry => entry.dirty || entry.busy);
+}
+
 function registryKey(scope: string, id: string): string {
   return `${scope}\0${id}`;
 }

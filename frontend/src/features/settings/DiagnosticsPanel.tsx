@@ -59,7 +59,10 @@ export function DiagnosticsPanel() {
   const pendingDetectedIds = detectedTools
     .filter(([, skill]) => isActionableSkill(skill))
     .map(([id]) => id);
-  const activeSelected = (selected ?? []).filter((id) => isActionableSkill(data?.skills[id]));
+  const activeSelected = (selected ?? []).filter((id) =>
+    id !== "universal" && isActionableSkill(data?.skills[id]) &&
+    (data?.skills[id]?.detected || showOthers || detectedTools.length === 0),
+  );
   const selectedCount = activeSelected.length;
   const universalSkill = data?.skills.universal;
   const globalSkillTestPrompt = t(
@@ -280,7 +283,7 @@ export function DiagnosticsPanel() {
   return (
     <section className="page-wrap ai-setup-shell" aria-label={t("AI 接入", "AI Setup")}>
       <div className="sys-pane ai-setup-page">
-        <header className="ai-setup-header">
+        <header className="ai-setup-header" data-tour="ai-setup">
           <h1>{t("AI 接入", "AI Setup")}</h1>
           <button type="button" className="btn plain sm" disabled={busy} onClick={() => void load().catch(() => undefined)}>
             <Icon name="refresh" className="sm" />
@@ -330,7 +333,7 @@ export function DiagnosticsPanel() {
                 </span>
               )}
             </div>
-            <button type="button" className="btn primary sm" disabled={busy || !selectedCount || !data} onClick={() => void configure()}>
+            <button type="button" className="btn primary sm" disabled={busy || !selectedCount || !data} onClick={() => void configure(activeSelected)}>
               {batchButtonLabel}
             </button>
           </div>
@@ -399,7 +402,11 @@ export function DiagnosticsPanel() {
                     aria-expanded={showOthers}
                     aria-controls="ai-other-tools-list"
                     aria-label={t("其他支持的工具（{count}）", "Other supported tools ({count})", { count: otherTools.length })}
-                    onClick={() => setShowOthers((value) => !value)}
+                    disabled={busy}
+                    onClick={() => {
+                      if (showOthers) setSelected(activeSelected.filter((id) => data?.skills[id]?.detected));
+                      setShowOthers((value) => !value);
+                    }}
                   >
                     <span className="ai-collapse-main">
                       <Icon name="chevron" className="sm" />
