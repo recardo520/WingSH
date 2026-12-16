@@ -25,7 +25,7 @@ export function SidebarHostRow({ model, scopeKey, h }: {
     | "activeTerminal"
     | "focusTerminal"
     | "openHostFiles"
-    | "openHostTools"
+    | "focusSession"
     | "openNewTerminal"
     | "focusOrOpenHost"
     | "collapsedHosts"
@@ -52,7 +52,7 @@ export function SidebarHostRow({ model, scopeKey, h }: {
     activeTerminal,
     focusTerminal,
     openHostFiles,
-    openHostTools,
+    focusSession,
     openNewTerminal,
     focusOrOpenHost,
     collapsedHosts,
@@ -113,10 +113,7 @@ export function SidebarHostRow({ model, scopeKey, h }: {
                 onDoubleClick={() => focusOrOpenHost(h, false)}
               >
                 <span className="srow-host-icon" aria-hidden="true">
-                  <Icon name="server" className="sm" />
-                  {dotState !== "closed" && (
-                    <span className={`srow-host-dot ${dotState}`} />
-                  )}
+                  <Icon name="server" />
                 </span>
                 <span className="srow-label">{h.name}</span>
                 <span className="srow-meta">
@@ -178,6 +175,10 @@ export function SidebarHostRow({ model, scopeKey, h }: {
                   </button>
                 )}
               </span>
+              <span
+                className={`sdot ${dotState}`}
+                title={aiOwned ? t("AI 正在输入", "AI controls input") : connectionLabel(state)}
+              />
             </div>
           </ContextMenu.Trigger>
           <ContextMenu.Portal>
@@ -217,7 +218,7 @@ export function SidebarHostRow({ model, scopeKey, h }: {
               <ContextMenu.Item
                 className="popover-item"
                 onSelect={() => {
-                  openHostTools(h.id);
+                  focusSession(h.id);
                 }}
               >
                 <span>{t("查看服务器状态", "Server status")}</span>

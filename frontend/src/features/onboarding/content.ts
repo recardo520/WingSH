@@ -53,9 +53,9 @@ export const introSteps: readonly TourStep[] = [
   },
   {
     id: "handoff", view: "history", target: "history-nav",
-    title: ["任务记录与终端接管", "Job history and terminal takeover"],
-    body: ["在任务页查看 Job 状态和执行记录。需要手动操作时，可以接管 AI 创建的终端，完成后再交还 AI。", "View Job status and execution records on the Jobs page. To operate a terminal manually, take over an AI-created terminal and return control to AI when finished."],
-    note: ["接管和交还按钮位于 AI 终端中。", "Takeover and return controls are in the AI terminal."],
+    title: ["任务记录与回放", "Job history and replay"],
+    body: ["在「任务」中按主机或状态筛选记录，选择任务查看输出、脚本和执行信息。", "In Jobs, filter by host or status. Select a job to inspect its output, script and execution details."],
+    note: ["需要临时接管时，回到 AI 正在操作的终端，点击「我来处理」。", "To take over temporarily, return to the terminal controlled by AI and choose Take over."],
   },
 ];
 

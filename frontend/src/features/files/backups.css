@@ -338,3 +338,18 @@
     padding-left: 24px;
   }
 }
+.fb-filter-actions .btn { min-height: 28px; font-size: 12px; }
+.fb-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  background: var(--bg-inset);
+  border-radius: var(--r-sm);
+}
+.fb-result > .icon { margin-top: 2px; color: var(--accent); }
+.fb-result.has-error > .icon, .fb-result [role="alert"] { color: var(--danger); }
+.fb-result [role="alert"] { white-space: pre-wrap; }
+.fb-result [role="status"] + [role="alert"] { margin-top: 3px; font-size: 12px; }

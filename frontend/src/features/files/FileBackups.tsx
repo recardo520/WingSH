@@ -8,6 +8,7 @@ import {
   type FileApply,
   type Job,
 } from "../../api";
+import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
 import { formatDateLocale, message, backendMessage, useMessageState, type DisplayMessage, useI18n } from "../../shared/i18n";
 import { formatBytes } from "../../shared/lib/format";
@@ -641,15 +642,14 @@ export function FileBackupsModal({
               </div>
             </div>
           )}
-          {notice && (
-            <p className="msg-notice" role="status">
-              {notice}
-            </p>
-          )}
-          {error && (
-            <p className="msg-error" role="alert" style={{ whiteSpace: "pre-wrap" }}>
-              {error}
-            </p>
+          {(notice || error) && (
+            <div className={`fb-result${error ? " has-error" : ""}`}>
+              <Icon name="info" />
+              <div>
+                {notice && <div role="status">{notice}</div>}
+                {error && <div role="alert">{error}</div>}
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -925,18 +925,19 @@ export function FileBackupsModal({
           <span className="footnote num">
             {t("已选 {count} 条", "{count} selected", { count: selected.size })}
           </span>
-          <button
+          {!confirmBatch && <button
             type="button"
             className="btn sm danger"
             disabled={selectionBusy || selected.size === 0}
             onClick={() => {
+              setNotice("");
               setConfirmBatch(true);
               setConfirmDeleteID("");
               setConfirmRollbackID("");
             }}
           >
             {t("批量清理所选备份", "Purge selected")}
-          </button>
+          </button>}
         </div>
 
         <div className="fb-foot-right">

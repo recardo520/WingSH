@@ -54,6 +54,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                     }
                     onClick={() => toggleProjectExpanded(ws)}
                   >
+                    <Icon name={isExpanded ? "folderOpen" : "folder"} className="sb-folder" />
                     <span className="sb-proj-name">{ws.name}</span>
                     {isSelected && (
                       <span
@@ -62,21 +63,23 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                         title={t("当前项目筛选", "Active workspace filter")}
                       />
                     )}
+                    <span className="sb-proj-count num" title={t("{n} 台主机", "{n} hosts", { n: wsHosts.length })}>
+                      {wsHosts.length}<span className="sb-proj-unit">{t(" 台", " hosts")}</span>
+                    </span>
                     {pendingCount > 0 && (
                       <span
                         className="srow-pending num"
                         title={t("{n} 个待审批", "{n} pending approvals", { n: pendingCount })}
                       >
+                        <Icon name="approval" className="sm" />
                         {pendingCount}
                       </span>
                     )}
-                    <span className="sb-proj-count num">{wsHosts.length}</span>
                   </button>
                   <span className="sb-proj-actions">
                     <button
                       type="button"
                       className="tb-icon"
-                      style={{ width: "28px", height: "28px" }}
                       aria-label={t("添加主机到 {name}", "Add host to {name}", { name: ws.name })}
                       title={t("添加主机到「{name}」", "Add host to \"{name}\"", { name: ws.name })}
                       onClick={(e) => {
@@ -84,12 +87,11 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                         onAddHost(ws.id);
                       }}
                     >
-                      <Icon name="serverPlus" className="sm" />
+                      <Icon name="plus" />
                     </button>
                     <button
                       type="button"
                       className="tb-icon"
-                      style={{ width: "28px", height: "28px" }}
                       aria-label={t("编辑项目 {name}", "Edit workspace {name}", { name: ws.name })}
                       title={t("编辑项目「{name}」", "Edit workspace \"{name}\"", { name: ws.name })}
                       onClick={(e) => {
@@ -97,7 +99,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                         onOpenWorkspaces("edit", ws.id);
                       }}
                     >
-                      <Icon name="settings" className="sm" />
+                      <Icon name="edit" className="sm" />
                     </button>
                   </span>
                 </div>
@@ -171,6 +173,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                 onClick={() => setUngroupedOpen((v) => !v)}
               >
                 <Icon name="chevronDown" className="sm chev" />
+                <Icon name={ungroupedOpen || q ? "folderOpen" : "folder"} className="sb-folder" />
                 <span className="sb-sec-title">{t("未归属主机", "Ungrouped hosts")}</span>
                 <span className="sb-sec-count num">{ungroupedHosts.length}</span>
               </button>

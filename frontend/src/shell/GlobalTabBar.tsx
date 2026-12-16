@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { connectionForHost, isMac, type Host } from "../api";
+import { useActiveTabScroll } from "./useActiveTabScroll";
 import { Icon } from "../shared/ui/Icon";
 import { useI18n } from "../shared/i18n";
 import { useActiveWorkspace, useCoreDataStore } from "../app/state/coreStore";
@@ -47,6 +48,7 @@ export function GlobalTabBar({
   const [newTabOpen, setNewTabOpen] = useState(false);
   const [newTabQuery, setNewTabQuery] = useState("");
   const menuSearchRef = useRef<HTMLInputElement>(null);
+  const hostTabs = useActiveTabScroll(mainView === "session" ? activeSessionId : undefined);
   const tabRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
@@ -161,7 +163,7 @@ export function GlobalTabBar({
             </span>
             {h.production && <span className="prod-dot" title={t("生产主机", "Production host")} />}
             {!activeWorkspace && wsName && (
-              <span style={{ fontSize: "10.5px", color: "var(--ink-4)", flex: "none" }}>
+              <span className="gtab-ws" title={wsName}>
                 {wsName}
               </span>
             )}
@@ -179,7 +181,6 @@ export function GlobalTabBar({
         <button
           type="button"
           className="tb-icon"
-          style={{ width: "24px", height: "24px" }}
           aria-label={t("查看 {name} 的 AI 任务", "View AI jobs for {name}", { name: h.name })}
           title={t("查看 AI 任务", "View AI jobs")}
           onClick={() => {
@@ -193,7 +194,6 @@ export function GlobalTabBar({
           <button
             type="button"
             className="tb-icon"
-            style={{ width: "24px", height: "24px" }}
             aria-label={t("在 {name} 新建终端", "New terminal on {name}", { name: h.name })}
             title={t("新建交互终端", "New terminal")}
             onClick={() => {
@@ -227,108 +227,110 @@ export function GlobalTabBar({
         </div>
       )}
 
-      <div className="tabs-scroll" role="tablist" aria-label={t("已打开主机会话", "Open host sessions")}>
-        {sessions.map((session, idx) => {
-          const h = hostMap.get(session.hostId);
-          const hostName = h?.name ?? session.hostId;
-          const wsName = hostWorkspaceName.get(session.hostId);
-          const conn = connectionForHost(connections, session.hostId);
-          const hostTerms = terminals.filter((t) => t.host_id === session.hostId);
-          const liveTerms = hostTerms.filter(
-            (t) => t.state === "ready" || t.state === "opening",
-          );
-          const hasAiInput = hostTerms.some(
-            (t) => t.state === "ready" && t.input_owner === "ai",
-          );
-          const hasAiTerm = hostTerms.some(
-            (t) =>
-              t.state === "ready" &&
-              (t.created_by_ai || t.read_allowed),
-          );
-          const hostPending = (pendingApprovals ?? []).filter(
-            (j) => j.host_id === session.hostId,
-          ).length;
-          const isActive =
-            mainView === "session" && session.id === activeSessionId;
-          const dotState = hasAiInput
-            ? "ai"
-            : hostPending > 0
-              ? "pending_approval"
-              : conn?.state ?? (liveTerms.length > 0 ? "ready" : "closed");
+      <div className="tabbar-sessions">
+        <div className="tabs-scroll" ref={hostTabs} role="tablist" aria-label={t("已打开主机会话", "Open host sessions")}>
+          {sessions.map((session, idx) => {
+            const h = hostMap.get(session.hostId);
+            const hostName = h?.name ?? session.hostId;
+            const wsName = hostWorkspaceName.get(session.hostId);
+            const conn = connectionForHost(connections, session.hostId);
+            const hostTerms = terminals.filter((t) => t.host_id === session.hostId);
+            const liveTerms = hostTerms.filter(
+              (t) => t.state === "ready" || t.state === "opening",
+            );
+            const hasAiInput = hostTerms.some(
+              (t) => t.state === "ready" && t.input_owner === "ai",
+            );
+            const hasAiTerm = hostTerms.some(
+              (t) =>
+                t.state === "ready" &&
+                (t.created_by_ai || t.read_allowed),
+            );
+            const hostPending = (pendingApprovals ?? []).filter(
+              (j) => j.host_id === session.hostId,
+            ).length;
+            const isActive =
+              mainView === "session" && session.id === activeSessionId;
+            const dotState = hasAiInput
+              ? "ai"
+              : hostPending > 0
+                ? "pending_approval"
+                : conn?.state ?? (liveTerms.length > 0 ? "ready" : "closed");
 
-          return (
-            <div
-              key={session.id}
-              ref={(el) => {
-                tabRefs.current[idx] = el;
-              }}
-              role="tab"
-              tabIndex={isActive ? 0 : -1}
-              aria-selected={isActive}
-              className={`gtab ${isActive ? "active" : ""}`}
-              title={`${wsName ? `[${wsName}] ` : ""}${hostName}${liveTerms.length ? t(" · {n} 个活跃终端", " · {n} active terminals", { n: liveTerms.length }) : ""}${idx < 9 ? ` (${isMac ? `⌘${idx + 1}` : `Alt+${idx + 1}`})` : ""}`}
-              onClick={() => focusSession(session.hostId)}
-              onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return;
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  focusSession(session.hostId);
-                  return;
-                }
-                if (sessions.length < 2) return;
-                let nextIdx = -1;
-                if (e.key === "ArrowRight") nextIdx = (idx + 1) % sessions.length;
-                else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + sessions.length) % sessions.length;
-                else if (e.key === "Home") nextIdx = 0;
-                else if (e.key === "End") nextIdx = sessions.length - 1;
-                if (nextIdx >= 0) {
-                  e.preventDefault();
-                  focusSession(sessions[nextIdx].hostId);
-                  tabRefs.current[nextIdx]?.focus();
-                }
-              }}
-              onAuxClick={(e) => {
-                if (e.button === 1) {
-                  e.preventDefault();
-                  requestCloseSession(session.hostId);
-                }
-              }}
-            >
-              <span className={`sdot ${dotState}`} />
-              {showProjectTagOnTabs && wsName && (
-                <span className="gtab-ws">{wsName}</span>
-              )}
-              <span className="gtab-name">{hostName}</span>
-              {!isActive && (hasAiInput ? (
-                <span className="gtab-ai" title={t("AI 正在持有交互终端输入权", "AI currently controls terminal input")}>
-                  {t("AI输入", "AI input")}
-                </span>
-              ) : hasAiTerm ? (
-                <span className="gtab-ai subtle" title={t("包含 AI 创建或只读终端", "Includes AI-created or AI read-only terminal")}>
-                  AI
-                </span>
-              ) : null)}
-              {hostPending > 0 && (isActive || !hasAiInput) && (
-                <span className="gtab-ai num" title={t("{n} 个待审批任务", "{n} pending approvals", { n: hostPending })}>
-                  {t("{n}待审", "{n} pending", { n: hostPending })}
-                </span>
-              )}
-              {h?.production && <span className="prod-dot" title={t("生产主机", "Production host")} />}
-              <button
-                type="button"
-                className="gtab-close"
-                aria-label={t("关闭会话 {name}", "Close session {name}", { name: hostName })}
-                title={t("关闭主机会话标签", "Close host session tab")}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  requestCloseSession(session.hostId);
+            return (
+              <div
+                key={session.id}
+                ref={(el) => {
+                  tabRefs.current[idx] = el;
+                }}
+                role="tab"
+                tabIndex={isActive ? 0 : -1}
+                aria-selected={isActive}
+                className={`gtab ${isActive ? "active" : ""}`}
+                title={`${wsName ? `[${wsName}] ` : ""}${hostName}${liveTerms.length ? t(" · {n} 个活跃终端", " · {n} active terminals", { n: liveTerms.length }) : ""}${idx < 9 ? ` (${isMac ? `⌘${idx + 1}` : `Alt+${idx + 1}`})` : ""}`}
+                onClick={() => focusSession(session.hostId)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    focusSession(session.hostId);
+                    return;
+                  }
+                  if (sessions.length < 2) return;
+                  let nextIdx = -1;
+                  if (e.key === "ArrowRight") nextIdx = (idx + 1) % sessions.length;
+                  else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + sessions.length) % sessions.length;
+                  else if (e.key === "Home") nextIdx = 0;
+                  else if (e.key === "End") nextIdx = sessions.length - 1;
+                  if (nextIdx >= 0) {
+                    e.preventDefault();
+                    focusSession(sessions[nextIdx].hostId);
+                    tabRefs.current[nextIdx]?.focus();
+                  }
+                }}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    requestCloseSession(session.hostId);
+                  }
                 }}
               >
-                <Icon name="close" className="sm" />
-              </button>
-            </div>
-          );
-        })}
+                <span className={`sdot ${dotState}`} />
+                {showProjectTagOnTabs && wsName && (
+                  <span className="gtab-ws">{wsName}</span>
+                )}
+                <span className="gtab-name">{hostName}</span>
+                {!isActive && (hasAiInput ? (
+                  <span className="gtab-ai" title={t("AI 正在持有交互终端输入权", "AI currently controls terminal input")}>
+                    {t("AI输入", "AI input")}
+                  </span>
+                ) : hasAiTerm ? (
+                  <span className="gtab-ai subtle" title={t("包含 AI 创建或只读终端", "Includes AI-created or AI read-only terminal")}>
+                    AI
+                  </span>
+                ) : null)}
+                {hostPending > 0 && (isActive || !hasAiInput) && (
+                  <span className="gtab-ai num" title={t("{n} 个待审批任务", "{n} pending approvals", { n: hostPending })}>
+                    {t("{n}待审", "{n} pending", { n: hostPending })}
+                  </span>
+                )}
+                {h?.production && <span className="prod-dot" title={t("生产主机", "Production host")} />}
+                <button
+                  type="button"
+                  className="gtab-close"
+                  aria-label={t("关闭会话 {name}", "Close session {name}", { name: hostName })}
+                  title={t("关闭主机会话标签", "Close host session tab")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    requestCloseSession(session.hostId);
+                  }}
+                >
+                  <Icon name="close" className="sm" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
 
         <Popover.Root
           open={newTabOpen}

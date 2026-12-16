@@ -392,7 +392,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     const lib = page.locator('[aria-label="主机库"]:not([hidden])');
     await lib.getByRole('button', { name: '文件测试机 A 更多操作', exact: true }).click();
     await page.locator('.popover-menu').getByRole('button', { name: '服务器状态', exact: true }).click();
-    const opsView = page.locator('[aria-label="文件测试机 A 状态"]');
+    const opsView = page.locator('.host-session-wrap:visible .session-strip');
     await opsView.waitFor();
     // HostPulse must auto-sample on open and render structured CPU / Memory / Disk metrics directly!
     await opsView.getByLabel('服务器资源指标', { exact: true }).waitFor();
@@ -404,6 +404,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.locator('.host-session-wrap:not([hidden])').getByRole('tab', { name: '文件', exact: true }).click();
     const filesView = page.locator('[aria-label="文件测试机 A 文件"]');
     await filesView.waitFor();
+    await opsView.getByText('18.5%', { exact: true }).waitFor();
 
     // Permission-denied directory navigation must show target path, login user, and a dismiss button.
     await filesView.getByText('nginx.conf', { exact: true }).waitFor();
@@ -574,6 +575,9 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await filesView.getByRole('button', { name: '上传文件', exact: true }).click();
     const conflictModal = page.getByRole('dialog', { name: '目标文件已存在' });
     await conflictModal.waitFor();
+    const counts = filesView.locator('.sftp-drawer-counts');
+    await counts.getByText('1 待确认', { exact: true }).waitFor();
+    assert.equal(await counts.getByText(/进行中/).count(), 0, 'a conflict cannot count as an active transfer');
     await conflictModal.getByText(/不会写入本地加密备份/).waitFor();
     await conflictModal.getByRole('button', { name: '覆盖原文件', exact: true }).click();
     await conflictModal.waitFor({ state: 'detached' });
@@ -628,7 +632,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
       });
     });
     await drawer.getByText('等待 SSH 通道超时', { exact: true }).waitFor();
-    await drawer.getByRole('button', { name: '重试', exact: true }).waitFor();
+    await drawer.getByRole('group', {name:'archive.tar.gz 传输操作'}).getByRole('button', { name: '重试', exact: true }).waitFor();
 
     // Verify stale snapshot (seq=10) does NOT delete a newer event task (seq=11).
     await page.evaluate(() => {
@@ -712,7 +716,12 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await drawer.getByText('site-dist', { exact: true }).waitFor();
     await drawer.getByRole('button', { name: /查看跳过与失败明细/ }).click();
     await drawer.getByText(/trap\.fifo/).waitFor();
-    await drawer.getByText(/bad-link/).waitFor();
+    const detailsEnd=drawer.getByText(/bad-link/);
+    await detailsEnd.waitFor();
+    assert.equal(await drawer.getByRole('button',{name:/收起明细/}).getAttribute('aria-expanded'),'true');
+    await detailsEnd.scrollIntoViewIfNeeded();
+    await drawer.screenshot({path:path.join(output,'transfer-details.png'),animations:'disabled'});
+    assert.ok(await drawer.locator('.sftp-drawer-list').evaluate(el=>el.scrollWidth<=el.clientWidth));
 
     // Directory download from row action.
     await filesView.getByRole('button', { name: '下载 configs', exact: true }).click();
@@ -877,7 +886,8 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.evaluate(() => { window.sftpFixture.holdDirectory = '/late-old'; });
     await navigate('/late-old');
     await page.waitForFunction(() => Boolean(window.sftpFixture.releaseDirectory));
-    await page.locator('.host-session-wrap:not([hidden])').getByRole('tab', { name: '状态', exact: true }).click();
+    await page.getByRole('button', { name: '主机库', exact: true }).click();
+    await filesView.waitFor({ state: 'hidden' });
     await page.evaluate(() => {
       const f = window.sftpFixture;
       f.disconnected = true;
@@ -899,7 +909,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
       f.connectionID = 'c-third';
       f.emit('wingsh:changed', {});
     });
-    await page.locator('.host-session-wrap:not([hidden])').getByRole('tab', { name: '文件', exact: true }).click();
+    await page.getByRole('button', { name: '会话', exact: true }).click();
     await filesView.getByRole('navigation', { name: '远端路径面包屑' }).getByRole('button', { name: 'third', exact: true }).waitFor();
     const hiddenAccountCalls = await page.evaluate(() => window.sftpFixture.calls.filter(c => c.method === 'SFTPList' && c.args[0].connection_id === 'c-third'));
     assert.equal(hiddenAccountCalls[0].args[0].path, '', 'late hidden request restored the old account path');

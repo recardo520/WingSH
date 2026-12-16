@@ -77,8 +77,10 @@ export function Modal({
               return;
             }
             if (e.key === "Escape") {
-              e.preventDefault();
               e.stopPropagation();
+              // Radix handles Escape during document capture, before this bubbling event.
+              if (e.defaultPrevented) return;
+              e.preventDefault();
               if (!busy) close();
             }
           }}

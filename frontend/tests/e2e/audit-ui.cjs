@@ -144,7 +144,9 @@ let log='',ready=false;server.stdout.on('data',b=>{log+=b;ready ||= b.toString()
  await insp.getByRole('button',{name:'确认授予 15 分钟',exact:true}).click();
  const toast=page.locator('.toast-stack');await toast.getByText('已授予 15 分钟临时免确认',{exact:true}).waitFor();
  // Toast renders above native modal dialogs without stealing modal focus.
- await insp.getByRole('button',{name:'文件管理',exact:true}).click();
+ await insp.getByRole('button',{name:'关闭检查器',exact:true}).click();
+ await page.locator('[aria-label="主机库"]').getByRole('button',{name:'审查主机一 更多操作',exact:true}).click();
+ await page.locator('.popover-menu').getByRole('button',{name:'文件管理 (SFTP)',exact:true}).click();
  const filesTab=session().locator('[aria-label="审查主机一 文件"]');
  await filesTab.getByText('fixture.conf',{exact:true}).waitFor();
  await filesTab.getByRole('button',{name:'安全编辑 fixture.conf',exact:true}).click();

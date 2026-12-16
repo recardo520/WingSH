@@ -1,4 +1,4 @@
-import { jobFeedSummary } from "../features/jobs/jobFeedSummary";
+import { jobFeedSummary, jobStatusTone } from "../features/jobs/jobFeedSummary";
 import { jobName } from "../api";
 import { dateBucketLabel } from "../shared/lib/timeGroups";
 import { useI18n } from "../shared/i18n";
@@ -52,7 +52,7 @@ export function SidebarActivity({ model }: { model: Pick<SidebarTreeModel,
                   <span className="feed-title">{jobName(j)}</span>
                   <span className="feed-right">
                     {tag && <span className="feed-tag">{tag}</span>}
-                    <span className={`sdot ${j.state}`} />
+                    <span className={`sdot ${jobStatusTone(j)}`} />
                   </span>
                 </div>
                 <div className="feed-sub">

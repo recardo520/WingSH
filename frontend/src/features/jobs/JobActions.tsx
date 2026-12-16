@@ -238,7 +238,7 @@ export function JobActions({ model }: {
         ) : currentJob?.state === "unknown" ? (
           <>
             <div className="job-exec-summary">
-              <span style={{ color: "var(--danger)" }}>
+              <span style={{ color: currentJob.resolved_manually ? "var(--ink-2)" : "var(--danger)" }}>
                 {currentJob.resolved_manually
                   ? t("已人工确认（保留原状态）", "Manually verified (original state kept)")
                   : t("远端状态未知", "Remote state unknown")}

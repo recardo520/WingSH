@@ -66,7 +66,7 @@ let serverLog='',serverFailure;server.stdout.on('data',x=>serverLog+=x);server.s
   await tour.getByRole('heading',{name:en?'Project-scoped host access':'项目级主机隔离'}).waitFor();
   await page.keyboard.press('ArrowLeft');
   for(let i=0;i<5;i++)await tour.getByRole('button',{name:en?'Next':'下一步',exact:true}).click();
-  await tour.getByRole('heading',{name:en?'Job history and terminal takeover':'任务记录与终端接管'}).waitFor();
+  await tour.getByRole('heading',{name:en?'Job history and replay':'任务记录与回放'}).waitFor();
   await page.setViewportSize({width:700,height:680});
   await page.screenshot({path:path.join(output,en?'tour-en.png':'tour-zh.png')});
   const rect=await tour.boundingBox();assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=700&&rect.y+rect.height<=680,'card must fit narrow viewport');

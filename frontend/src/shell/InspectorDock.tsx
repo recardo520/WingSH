@@ -1,14 +1,14 @@
 import { Icon } from "../shared/ui/Icon";
 import { useI18n } from "../shared/i18n";
 
-import { useSessionInspector, type SessionInspectorProps } from "./useSessionInspector";
+import { useSessionInspector } from "./useSessionInspector";
 import { InspectorConnection } from "./InspectorConnection";
 import { InspectorTerminal } from "./InspectorTerminal";
 import { InspectorPolicy } from "./InspectorPolicy";
 import { InspectorPrivacy } from "./InspectorPrivacy";
 import { InspectorRecentJobs } from "./InspectorRecentJobs";
 
-export function SessionInspector(props: SessionInspectorProps) {
+export function SessionInspector() {
   const { t } = useI18n();
   const model = useSessionInspector();
   const {
@@ -54,15 +54,15 @@ export function SessionInspector(props: SessionInspectorProps) {
       </div>
 
       <div className="dock-scroll">
-        <InspectorConnection model={{ ...model, activeHost, ...props }} />
+        <InspectorConnection model={{ ...model, activeHost }} />
 
-        <InspectorTerminal model={{ ...model, activeHost, ...props }} />
+        <InspectorTerminal model={{ ...model, activeHost }} />
 
-        <InspectorPolicy model={{ ...model, activeHost, ...props }} />
+        <InspectorPolicy model={{ ...model, activeHost }} />
 
-        <InspectorPrivacy model={{ ...model, activeHost, ...props }} />
+        <InspectorPrivacy model={{ ...model, activeHost }} />
 
-        <InspectorRecentJobs model={{ ...model, activeHost, ...props }} />
+        <InspectorRecentJobs model={{ ...model, activeHost }} />
 
       </div>
     </>

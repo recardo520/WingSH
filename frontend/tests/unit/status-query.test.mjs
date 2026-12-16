@@ -119,14 +119,26 @@ test('hiding cancels sampling; showing starts a fresh query without a cancellati
   harness.cleanup();
 });
 
-test('a real query failure remains visible and stops automatic polling', async () => {
+test('a sampling error remains visible until a scheduled retry succeeds', async () => {
   const harness = statusHarness();
   harness.render('one');
   harness.requests[0].reject(new Error('permission changed'));
   await tick();
   assert.equal(harness.states[2], 'permission changed');
-  assert.equal(harness.timers.size, 0);
+  assert.equal(harness.timers.size, 1);
+  const [retry] = harness.timers.values();
+  assert.equal(retry.delay, 10_000);
+  retry.callback();
+  assert.equal(harness.requests.length, 2);
+  assert.equal(harness.states[2], 'permission changed');
+  assert.equal(harness.timers.size, 0, 'no concurrent polling during a pending request');
+  harness.requests[1].resolve({ state: 'ok', host_id: 'one' });
+  await tick();
+  assert.equal(harness.states[2], '');
+  assert.equal(harness.states[0].data.host_id, 'one');
+  assert.equal(harness.timers.size, 1);
   harness.cleanup();
+  assert.equal(harness.timers.size, 0);
 });
 
 test('unmount cancels a core read, discards its queued successor and releases all subscriptions', async () => {

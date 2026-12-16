@@ -1,3 +1,4 @@
+import { jobStatusTone } from "../features/jobs/jobFeedSummary";
 import { jobName, labels } from "../api";
 import { Icon } from "../shared/ui/Icon";
 import { useI18n, message } from "../shared/i18n";
@@ -56,9 +57,9 @@ export function InspectorRecentJobs({ model }: {
                   })
                 }
               >
-                <span className={`sdot ${j.state}`} />
+                <span className={`sdot ${jobStatusTone(j)}`} />
                 <span className="srow-label">{jobName(j)}</span>
-                <span className="srow-meta">{labels[j.state]}</span>
+                <span className="srow-meta">{jobStatusTone(j) === "verified" ? t("已人工核实", "Verified") : labels[j.state]}</span>
               </button>
             ))}
           </div>

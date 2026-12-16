@@ -89,7 +89,8 @@ export function JobOutputPanel({ model }: {
                 readFrom > 0 ||
                 pageHasMore),
           );
-          if (!outputLog && !showPaging) return null;
+          if (!outputLog) return null;
+          const multiplePages = previousPages.length > 0 || pageHasMore;
           return (
             <div className="output-meta-bar">
               {outputLog && (
@@ -115,39 +116,41 @@ export function JobOutputPanel({ model }: {
                   >
                     {t("从头查看", "Start")}
                   </button>
-                  <button
-                    type="button"
-                    className="btn sm"
-                    disabled={outputLoading || previousPages.length === 0}
-                    onClick={() => {
-                      setPageCursor({
-                        jobID,
-                        start: previousPages[previousPages.length - 1],
-                        previous: previousPages.slice(0, -1),
-                      });
-                    }}
-                  >
-                    {t("上一页", "Previous")}
-                  </button>
-                  <span className="muted num">
-                    {t("第 {page} 页", "Page {page}", { page: previousPages.length + 1 })}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn sm"
-                    disabled={
-                      outputLoading || !pageHasMore || outputPreparing
-                    }
-                    onClick={() => {
-                      setPageCursor({
-                        jobID,
-                        start: pageNext,
-                        previous: [...previousPages, readFrom],
-                      });
-                    }}
-                  >
-                    {t("下一页", "Next")}
-                  </button>
+                  {multiplePages && <>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={outputLoading || previousPages.length === 0}
+                      onClick={() => {
+                        setPageCursor({
+                          jobID,
+                          start: previousPages[previousPages.length - 1],
+                          previous: previousPages.slice(0, -1),
+                        });
+                      }}
+                    >
+                      {t("上一页", "Previous")}
+                    </button>
+                    <span className="muted num">
+                      {t("第 {page} 页", "Page {page}", { page: previousPages.length + 1 })}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={
+                        outputLoading || !pageHasMore || outputPreparing
+                      }
+                      onClick={() => {
+                        setPageCursor({
+                          jobID,
+                          start: pageNext,
+                          previous: [...previousPages, readFrom],
+                        });
+                      }}
+                    >
+                      {t("下一页", "Next")}
+                    </button>
+                  </>}
                 </div>
               )}
             </div>
@@ -197,7 +200,9 @@ export function JobOutputPanel({ model }: {
               : pendingApproval
                 ? t("等待批准，尚未执行脚本。", "Pending approval; script has not run yet.")
                 : isTerminalState(currentJob?.state ?? "")
-                  ? t("此任务没有可用的输出。", "No output available for this job.")
+                  ? outputLog?.saved_bytes && outputLog.state === "complete"
+                    ? t("当前页没有可显示的内容。", "No content to display on this page.")
+                    : t("此任务没有可用的输出。", "No output available for this job.")
                   : t("等待远端输出…", "Waiting for remote output...")
           }
         />

@@ -98,6 +98,7 @@ export const Call = { ByName: async (full, ...args) => {
     {comment:'开发公钥',fingerprint:'SHA256:development'},
     {comment:'生产公钥',fingerprint:'SHA256:production'}
   ];
+  if (method === 'Pulse') return { state: 'ok', text: JSON.stringify({ data: { cpu: { usage_percent: 8.5 } } }) };
   if (method === 'TerminalRead') {
     if (args[0].format !== 'screen') return new Promise(() => {});
     const targetTerm = terminals.find(t => t.id === args[0].id) || terminals[0];
@@ -339,6 +340,12 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await termBanner.getByRole('button', { name: '允许接管', exact: true }).click();
     await session.getByRole('button', { name: '我来处理', exact: true }).waitFor();
     await page.screenshot({ path: path.join(output, '02-terminal-ai-active.png') });
+    await page.setViewportSize({width:760,height:780});
+    const strip=session.locator('.terminal-keepalive:not([hidden]) .term-ai-strip');
+    await strip.screenshot({path:path.join(output,'02-terminal-compact.png'),animations:'disabled'});
+    assert.ok(await strip.evaluate(el=>el.scrollWidth<=el.clientWidth),'narrow terminal handoff overflows');
+    assert.ok(await strip.getByRole('checkbox',{name:'接管时暂停 AI 读屏'}).isChecked());
+    await page.setViewportSize({width:1280,height:860});
     // Takeover with default shield=true
     await session.getByRole('button', { name: '我来处理', exact: true }).click();
     await session.getByText('你正在操作 · AI 已暂停查看和输入',{exact:true}).waitFor();
@@ -969,6 +976,54 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await renameInput.fill('');
     await renameInput.press('Enter');
     await sessionTabs.getByRole('tab', { name: /终端 #5/ }).waitFor();
+    // The resource strip shares space with terminal tabs. Keep the active tab and add button reachable.
+    await scenario.evaluate(() => {
+      const f = window.workflowFixture;
+      for (const number of [7, 8]) f.terminals.push({ ...f.terminals[0], number, id: 'extra' + number });
+      f.emit();
+    });
+    await sessionTabs.getByRole('tab', { name: /终端 #8/ }).waitFor();
+    await scenario.setViewportSize({ width: 1600, height: 860 });
+    await sessionTabs.getByRole('tab', { name: /终端 #8/ }).click();
+    await scenario.setViewportSize({ width: 1150, height: 860 });
+    const checkActiveTab = async (list, name, add) => {
+      const selected = list.getByRole('tab', { name, selected: true });
+      await selected.waitFor();
+      await scenario.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await selected.evaluate(tab => {
+        const area = tab.parentElement.getBoundingClientRect();
+        const rect = tab.getBoundingClientRect();
+        return rect.left >= area.left - 1 && rect.right <= area.right + 1;
+      }), 'the active tab scrolled out of view');
+      assert.ok(await add.evaluate(button => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }), 'the add button is clipped');
+    };
+    const newTerm = sessionTabs.locator('.stab-add');
+    await checkActiveTab(sessionTabs, /终端 #8/, newTerm);
+    await scenario.keyboard.press(nextTermShortcut);
+    await checkActiveTab(sessionTabs, /终端 #5/, newTerm);
+    await scenario.keyboard.press(prevTermShortcut);
+    await checkActiveTab(sessionTabs, /终端 #8/, newTerm);
+
+    await scenario.evaluate(() => {
+      const f = window.workflowFixture;
+      for (const n of [2, 3, 4]) {
+        f.hosts.push({ ...f.hosts[0], id: 'h' + n, name: '项目主机-' + n + '-development-workspace' });
+        f.connections.push({ ...f.connections[0], id: 'c' + n, host_id: 'h' + n });
+        f.terminals.push({ ...f.terminals[0], id: 'host-term-' + n, number: 10 + n, host_id: 'h' + n, connection_id: 'c' + n });
+      }
+      f.emit();
+    });
+    const hostTabs = scenario.getByRole('tablist', { name: '已打开主机会话' });
+    const addHostTab = scenario.getByRole('button', { name: '打开会话', exact: true });
+    await hostTabs.getByRole('tab', { name: /项目主机-4/ }).waitFor();
+    await scenario.keyboard.press(process.platform === 'darwin' ? 'Meta+4' : 'Alt+4');
+    await checkActiveTab(hostTabs, /项目主机-4/, addHostTab);
+    await scenario.keyboard.press(process.platform === 'darwin' ? 'Meta+1' : 'Alt+1');
+    await checkActiveTab(hostTabs, /确认策略主机/, addHostTab);
+    assert.equal(await scenario.evaluate(() => window.workflowFixture.calls.filter(c => c.method === 'TerminalWrite').length), 0);
     await scenario.close();
 
     // 15. Cold-start Terminals failure must NOT wipe saved localStorage custom terminal names;

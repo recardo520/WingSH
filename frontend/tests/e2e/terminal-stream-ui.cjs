@@ -47,6 +47,7 @@ export const Call={ByName:async(full,...args)=>{
  }
  if (method === 'FileBackupUsage') return {count: 0, used_bytes: 0, max_bytes: 2147483648};
  if(method==='FileBackups')return {items:[],total:0};
+ if(method==='SFTPList')return {path:'/',home:'/',entries:[],total_seen:0};
  if(method==='Pulse')return {state:'ok',sampled_at:'2026-11-30T10:00:00Z',text:'{"kind":"pulse","state":"ok","data":{"cpu":{"usage_percent":8.5,"interval_ms":100},"memory":{"total_bytes":8589934592,"available_bytes":4294967296},"disk":{"mount":"/","total_bytes":107374182400,"available_bytes":64424509440}}}'};
  throw Error('Unexpected fixture RPC: '+method);
 }};
@@ -146,7 +147,9 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   // Hidden-tab throttling: background output and resize events buffer without touching xterm
   // or triggering TerminalResize, then flush in exact order with intact scrollback on return.
   const session=page.locator('.host-session-wrap:not([hidden])');
-  await session.getByRole('tab',{name:'状态',exact:true}).click();
+  await session.locator('.session-strip').getByText('8.5%',{exact:true}).waitFor();
+  assert.equal(await session.getByRole('tab',{name:'状态',exact:true}).count(),0);
+  await session.getByRole('tab',{name:'文件',exact:true}).click();
   await page.locator('.terminal-keepalive').waitFor({state:'hidden'});
   const hiddenStats=await page.evaluate(()=>({
    rendered:window.terminalStreamFixture.rendered.length,
@@ -194,7 +197,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.equal(rendersAfter.hostSession,rendersBefore.hostSession,'unrelated privacy counter re-rendered HostSessionView');
   assert.equal(rendersAfter.terminalTab,rendersBefore.terminalTab,'unrelated privacy counter re-rendered TerminalTab');
   // Multi-page 48-col catchup across hidden->visible return must NOT let viewport fit preempt Page 2.
-  await session.getByRole('tab',{name:'状态',exact:true}).click();
+  await session.getByRole('tab',{name:'文件',exact:true}).click();
   await page.locator('.terminal-keepalive').waitFor({state:'hidden'});
   const splitBefore=await page.evaluate(()=>({
    resizeCalls:window.terminalStreamFixture.calls.filter(c=>c.method==='TerminalResize').length,
@@ -222,7 +225,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.deepEqual(splitSizes,[{text:'SPLIT-48-A',cols:48,rows:12},{text:'SPLIT-48-B',cols:48,rows:12}]);
   // Exceeding the 512 KiB hidden buffer spills in coalesced batches without term.reset()
   // or TerminalResize, preserving previously viewed HISTORY-0000 scrollback.
-  await session.getByRole('tab',{name:'状态',exact:true}).click();
+  await session.getByRole('tab',{name:'文件',exact:true}).click();
   await page.locator('.terminal-keepalive').waitFor({state:'hidden'});
   const preBurst=await page.evaluate(()=>({
    rendered:window.terminalStreamFixture.rendered.length,

@@ -36,25 +36,33 @@ export function WorkspaceAccessBanner() {
   const pending = (requests ?? []).filter((r) => Date.parse(r.expires_at) > now);
   if (!pending.length) return null;
   return (
-    <div className="global-alerts" aria-label={t("AI 项目访问授权", "AI workspace access")}>
+    <div className="global-alerts workspace-requests" aria-label={t("AI 项目访问授权", "AI workspace access")}>
       {pending.map((request) => {
         const workspace = selected[request.id] ?? request.suggested_workspace_id ?? "";
         const target = workspaces?.find((w) => w.id === workspace);
         return (
-          <div key={request.id} className="global-alert warn" role="alert" style={{ flexWrap: "wrap" }}>
+          <div key={request.id} className="global-alert warn workspace-request" role="alert">
             <Icon name="shield" className="sm" />
-            <span className="global-alert-text">
+            <div className="global-alert-text">
               <strong>{formatAICaller(request.caller)}</strong>{" "}
               {t("请求项目访问权限", "requests workspace access")}
               <span className="muted"> · {request.session_id}</span>
-              <div className="mono" style={{ overflowWrap: "anywhere" }}>{request.directory}</div>
+              {request.directory.length > 60 ? (
+                <details className="workspace-directory">
+                  <summary title={request.directory}>
+                    <span className="mono">{request.directory.slice(0, 20)}…{request.directory.slice(-28)}</span>
+                    <span className="workspace-expand">{t("完整路径", "Full path")}</span>
+                  </summary>
+                  <div className="mono">{request.directory}</div>
+                </details>
+              ) : <div className="mono">{request.directory}</div>}
               <span className="muted">
                 {t("授权后此会话仅能操作所选项目的主机，项目内沿用现有自动执行策略。", "This session can access only the selected workspace's hosts. Existing automatic execution policies still apply.")}
               </span>
-            </span>
+            </div>
             <div className="inline-actions">
               <label htmlFor={`workspace-access-${request.id}`}>{t("授权项目", "Workspace")}</label>
-              <select id={`workspace-access-${request.id}`} value={target ? workspace : ""} disabled={!!busy} onChange={(e) => setSelected((prev) => ({ ...prev, [request.id]: e.target.value }))}>
+              <select className="native-input" id={`workspace-access-${request.id}`} value={target ? workspace : ""} disabled={!!busy} onChange={(e) => setSelected((prev) => ({ ...prev, [request.id]: e.target.value }))}>
                 <option value="">{t("选择项目", "Select workspace")}</option>
                 {(workspaces ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>

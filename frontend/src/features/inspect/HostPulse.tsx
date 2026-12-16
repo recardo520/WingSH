@@ -1,4 +1,3 @@
-import { type RefObject } from "react";
 import {
   formatDateLocale,
   tr,
@@ -152,9 +151,10 @@ function parsePulseMetrics(text?: string): ParsedMetric[] | null {
     const pct = total > 0 ? clampPercent((used / total) * 100) : 0;
     const mount = typeof disk.mount === "string" && disk.mount ? disk.mount : "/";
     metrics.push({
-      label: tr("根分区 ({mount})", "Root disk ({mount})", { mount }),
+      label: tr("磁盘", "Disk"),
       value: `${pct.toFixed(1)}%`,
-      detail: tr("{used} / {total} · 可用 {avail}", "{used} / {total} · Avail {avail}", {
+      detail: tr("根分区 {mount} · {used} / {total} · 可用 {avail}", "Root disk {mount} · {used} / {total} · Avail {avail}", {
+        mount,
         used: formatBytes(used),
         total: formatBytes(total),
         avail: formatBytes(avail),
@@ -185,113 +185,49 @@ function barTone(percent?: number): string {
   return "";
 }
 
-export function HostPulse({
-  connectionID,
-  visible = true,
-  guardRef,
-}: {
-  connectionID: string;
-  visible?: boolean;
-  guardRef?: RefObject<{ dirty: boolean; busy: boolean }>;
-}) {
+export function HostPulse({ connectionID, visible }: { connectionID: string; visible: boolean }) {
   const { t, locale } = useI18n();
-  const { data: result, busy, error, refresh: sample } = useStatusQuery(
+  const { data, busy, error, refresh } = useStatusQuery(
     "Pulse", [{ connection_id: connectionID }], Boolean(connectionID), visible,
   );
-  if (guardRef) guardRef.current = { dirty: false, busy };
-
-  const metrics = result?.state === "ok" ? parsePulseMetrics(result.text) : null;
-  const fallbackText =
-    result && !metrics
-      ? result.state === "ok"
-        ? result.text || result.message || ""
-        : ""
-      : "";
-  const noticeText =
-    result && result.state !== "ok"
-      ? result.message || result.text || result.state
-      : "";
+  const metrics = !error && data?.state === "ok" ? parsePulseMetrics(data.text) : null;
+  const updated = data?.sampled_at
+    ? t("更新于 {time}", "Updated {time}", { time: formatSampleTime(data.sampled_at, locale) })
+    : "";
+  const message = error || (data?.state === "ok" ? data.text || data.message : data?.message || data?.text || data?.state);
+  const status = !metrics && message
+    ? translateBackendText(message, locale)
+    : data ? t("暂无用量数据", "No usage data") : t("正在获取状态…", "Sampling status…");
 
   return (
-    <section className="inset-group ops-form pulse-card">
-      <div className="inset-block">
-        <div className="pulse-head">
-          <div className="pulse-head-left">
-            <strong style={{ fontSize: "13px" }}>{t("服务器即时状态", "Live Server Status")}</strong>
-            {busy ? (
-              <span className="pulse-stamp">{t("正在获取状态…", "Sampling status…")}</span>
-            ) : result?.sampled_at ? (
-              <span className="pulse-stamp mono">
-                {t("更新于 {time}", "Updated {time}", {
-                  time: formatSampleTime(result.sampled_at, locale),
-                })}
-              </span>
-            ) : (
-              <span className="pulse-stamp">
-                {t("CPU、内存与根分区实时快照", "Live snapshot of CPU, memory, and root disk")}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            className="btn sm"
-            aria-label={t("采样 CPU / 内存 / 根分区", "Sample CPU / Memory / Root disk")}
-            disabled={busy || !connectionID}
-            onClick={() => void sample()}
-          >
-            <Icon name="refresh" className="sm" />
-            <span>{busy ? t("刷新中…", "Refreshing…") : t("刷新", "Refresh")}</span>
-          </button>
-        </div>
-
-        {error && (
-          <p className="msg-error" role="alert" style={{ margin: "10px 0 0" }}>
-            {translateBackendText(error, locale)}
-          </p>
-        )}
-
-        {noticeText && !error && (
-          <p className="msg-notice" role="status" style={{ margin: "10px 0 0" }}>
-            {translateBackendText(noticeText, locale)}
-          </p>
-        )}
-
-        {metrics && <MetricGrid metrics={metrics} />}
-
-        {fallbackText && (
-          <pre className="mono pulse-fallback" style={{ whiteSpace: "pre-wrap" }}>
-            {fallbackText}
-          </pre>
-        )}
-
-        {!connectionID && !result && !error && (
-          <p className="footnote" style={{ margin: "8px 0 0" }}>
-            {t("连接主机后自动显示 CPU、内存与根分区用量。", "CPU, memory, and root disk usage will appear automatically once connected.")}
-          </p>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function MetricGrid({ metrics }: { metrics: ParsedMetric[] }) {
-  const { t } = useI18n();
-  return (
-    <div className="pulse-grid" aria-label={t("服务器资源指标", "Server resource metrics")}>
-      {metrics.map((metric) => (
-        <div key={metric.label} className="pulse-metric">
-          <div className="pulse-metric-top">
-            <span className="pulse-metric-label">{metric.label}</span>
-            <span className="pulse-metric-val mono">{metric.value}</span>
-          </div>
+    <div className="host-pulse" role="group" aria-label={t("服务器资源指标", "Server resource metrics")}>
+      {metrics ? metrics.map((metric) => (
+        <span
+          className={`pulse-metric ${barTone(metric.percent)}`}
+          key={metric.label}
+          title={[metric.detail, updated].filter(Boolean).join(" · ")}
+        >
+          {metric.label}
+          <span className="pulse-value num">{metric.value}</span>
           {metric.percent != null && (
-            <div className="pulse-bar" aria-hidden="true">
-              <div className={`pulse-bar-fill ${barTone(metric.percent)}`} style={{ width: `${metric.percent}%` }} />
-            </div>
+            <span className="pulse-track" aria-hidden="true">
+              <span style={{ width: `${metric.percent}%` }} />
+            </span>
           )}
-          <div className="pulse-metric-detail mono">{metric.detail}</div>
-        </div>
-      ))}
+        </span>
+      )) : (
+        <span className="pulse-message" role={error ? "alert" : "status"} title={status}>{status}</span>
+      )}
+      <button
+        type="button"
+        className="tb-icon pulse-refresh"
+        aria-label={t("采样 CPU / 内存 / 根分区", "Sample CPU / Memory / Root disk")}
+        title={[t("立即刷新，每 10 秒自动更新", "Refresh now, updates every 10 seconds"), updated].filter(Boolean).join(" · ")}
+        disabled={busy}
+        onClick={refresh}
+      >
+        <Icon name="refresh" className="sm" />
+      </button>
     </div>
   );
 }

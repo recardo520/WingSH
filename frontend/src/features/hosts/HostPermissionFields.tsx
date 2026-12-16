@@ -106,26 +106,24 @@ export function HostPermissionFields({ model }: HostPermissionFieldsProps) {
             }}
           />
         </label>
-
-      </div>
-      {policy !== "deny" && <div className="inset-group">
-        <label className="inset-row host-switch-row">
-          <div className="host-row-copy">
-            <div className="host-row-title">{t("允许 AI 按需自动连接", "Allow AI on-demand auto-connect")}</div>
-            {!allowAIAutoConnect && <div className="host-row-sub">
-              {t("连接服务器前需要你确认。", "Connecting to the server requires your approval.")}
-            </div>}
-          </div>
-          <input
-            name="allow_ai_auto_connect"
-            type="checkbox"
-            className="mac-switch-input"
-            checked={allowAIAutoConnect}
-            disabled={busy}
-            onChange={(e) => setAllowAIAutoConnect(e.target.checked)}
-          />
-        </label>
-
+        {policy !== "deny" && (
+          <label className="inset-row host-switch-row">
+            <div className="host-row-copy">
+              <div className="host-row-title">{t("允许 AI 按需自动连接", "Allow AI on-demand auto-connect")}</div>
+              {!allowAIAutoConnect && <div className="host-row-sub">
+                {t("连接服务器前需要你确认。", "Connecting to the server requires your approval.")}
+              </div>}
+            </div>
+            <input
+              name="allow_ai_auto_connect"
+              type="checkbox"
+              className="mac-switch-input"
+              checked={allowAIAutoConnect}
+              disabled={busy}
+              onChange={(e) => setAllowAIAutoConnect(e.target.checked)}
+            />
+          </label>
+        )}
 
         {policy === "confirm" && <details className="host-card-disclosure">
           <summary className="host-card-summary">
@@ -175,7 +173,7 @@ export function HostPermissionFields({ model }: HostPermissionFieldsProps) {
             </div>
           </div>
         </details>}
-      </div>}
+      </div>
 
       {!initial && production && policy !== "auto" && nonProductionChoices.current && (
         <div className="msg-warn host-compact-msg" role="status">

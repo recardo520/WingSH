@@ -1,4 +1,4 @@
-import { jobFeedSummary } from "./jobFeedSummary";
+import { jobFeedSummary, jobStatusTone } from "./jobFeedSummary";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   desktopCall,
@@ -432,7 +432,7 @@ function UnifiedJobsView({
               {allHostNames.get(j.host_id) ?? j.host_id}
             </span>
           )}
-          <span className={`sdot ${j.state}`} />
+          <span className={`sdot ${jobStatusTone(j)}`} />
         </span>
       </div>
       <div className="feed-sub">
@@ -626,7 +626,7 @@ function UnifiedJobsView({
                   <span className="feed-right">
                     <span className="feed-tag">{t("已定位", "Pinned")}</span>
                     {selectedJob?.job_id === pinnedJobId && (
-                      <span className={`sdot ${selectedJob.state}`} />
+                      <span className={`sdot ${jobStatusTone(selectedJob)}`} />
                     )}
                   </span>
                 </div>

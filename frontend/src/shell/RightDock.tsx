@@ -1,4 +1,3 @@
-import { type Host } from "../api";
 import { EnvironmentList, RiskList, ScriptCode } from "../features/jobs/ScriptCode";
 import { useOverlayStore } from "../app/state/stores/overlayStore";
 import { useNavigationStore } from "../app/state/tabsStore";
@@ -10,12 +9,8 @@ export { EnvironmentList, RiskList, ScriptCode };
 
 export function RightDock({
   preferredApprovalJobId,
-  onEditHost,
-  onAddViaJump,
 }: {
   preferredApprovalJobId?: string;
-  onEditHost: (host: Host) => void;
-  onAddViaJump: (jumpHost: Host) => void;
 }) {
   const { t } = useI18n();
   const storePreferredJobId = useOverlayStore((s) => s.preferredApprovalJobId);
@@ -43,10 +38,7 @@ export function RightDock({
       {dockMode === "approvals" ? (
         <ApprovalDock preferredJobId={effectivePreferredJobId} />
       ) : dockMode === "inspector" ? (
-        <SessionInspector
-          onEditHost={onEditHost}
-          onAddViaJump={onAddViaJump}
-        />
+        <SessionInspector />
       ) : null}
     </aside>
   );

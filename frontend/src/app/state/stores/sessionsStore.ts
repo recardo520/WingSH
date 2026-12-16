@@ -10,7 +10,7 @@ import {
   type MainView,
 } from "./navigationStore";
 
-export type SessionSubView = "terminal" | "files" | "ops";
+export type SessionSubView = "terminal" | "files";
 
 export interface HostSessionTab {
   id: string;
@@ -33,7 +33,6 @@ export interface SessionCloseFailure {
 export interface PendingFileClose {
   hostId: string;
   terminateTerminals: boolean;
-  returnView?: SessionSubView;
 }
 
 export function computeMountedSessions(
@@ -134,7 +133,6 @@ export interface SessionsState {
   focusTerminal: (terminalId: string) => void;
   setSessionView: (hostId: string, view: SessionSubView) => void;
   openHostFiles: (hostId: string) => void;
-  openHostTools: (hostId: string) => void;
   stepSession: (delta: number) => void;
   stepTerminal: (delta: number) => void;
   activateCreatedTerminal: (hostId: string, terminalId: string) => void;
@@ -148,9 +146,11 @@ function readSessions(): Pick<SessionsState, "sessions" | "activeSessionId"> {
     const sessions: HostSessionTab[] = [];
     for (const item of Array.isArray(value?.sessions) ? value.sessions : []) {
       if (!item || typeof item.hostId !== "string" || !item.hostId || seen.has(item.hostId)) continue;
-      if (!["terminal", "files", "ops"].includes(item.view)) continue;
+      // Older versions saved the resource panel as a standalone tab.
+      const view = item.view === "ops" ? "terminal" : item.view;
+      if (view !== "terminal" && view !== "files") continue;
       seen.add(item.hostId);
-      sessions.push({ id: `session:${item.hostId}`, hostId: item.hostId, view: item.view,
+      sessions.push({ id: `session:${item.hostId}`, hostId: item.hostId, view,
         activeTerminalId: typeof item.activeTerminalId === "string" ? item.activeTerminalId : undefined });
     }
     const activeSessionId = sessions.some((s) => s.id === value?.activeSessionId) ? value.activeSessionId : sessions[0]?.id ?? "";
@@ -315,10 +315,6 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
 
   openHostFiles: (hostId) => {
     get().focusSession(hostId, "files");
-  },
-
-  openHostTools: (hostId) => {
-    get().focusSession(hostId, "ops");
   },
 
   stepSession: (delta) => {

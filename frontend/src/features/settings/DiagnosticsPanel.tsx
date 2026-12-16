@@ -42,10 +42,10 @@ export function DiagnosticsPanel() {
   const fishPathCommand = `fish_add_path -- ${quotedDirectory}`;
   const cliCommand = cliInPath || !data?.cli_path ? "wingsh"
     : (windowsPath ? "& " : "") + "'" + data.cli_path.replace(/'/g, windowsPath ? "''" : "'\\''") + "'";
-  const testPrompt = t(
-    "请使用本机的 wingsh 命令行工具执行 `{command} status` 检查与 WingSH 桌面端的连接状态，然后列出当前项目可访问的服务器。",
-    "Please use the local wingsh CLI to run `{command} status` to check the connection to WingSH Desktop, then list the servers accessible to the current project.",
-    { command: cliCommand },
+  const testPrompt = (command: string) => t(
+    "请使用本机的 wingsh 命令行工具执行 {command} 检查与 WingSH 桌面端的连接状态，然后列出当前项目可访问的服务器。",
+    "Please use the local wingsh CLI to run {command} to check the connection to WingSH Desktop, then list the servers accessible to the current project.",
+    { command },
   );
   const canTest = Boolean(data?.match && Object.values(data.skills).some((skill) => skill.current) && !installed?.path_error);
   const tools = Object.entries(data?.skills ?? {})
@@ -101,16 +101,15 @@ export function DiagnosticsPanel() {
     : data.cli_path ? "running"
     : "";
 
-  const batchButtonLabel = installing && installing !== "cli"
-    ? t("正在配置…", "Configuring…")
-    : selectedCount > 0
-      ? t("安装到所选工具（{count}）", "Install to selected ({count})", { count: selectedCount })
-      : error ? t("配置检查未通过", "Setup checks did not pass")
-      : hasDetectedCheckErrors ? t("有工具检查失败", "Some tool checks failed")
-      : hasDetectedOperationErrors ? t("有操作失败，请重试", "Some operations failed; retry")
-      : detectedTools.length > 0 && installedDetectedCount === detectedTools.length
-        ? t("已检测工具均已安装", "Skills installed for all detected tools")
-        : t("请选择要安装的工具", "Select tools to install");
+  const singleTool = selectedCount === 1 ? data?.skills[activeSelected[0]] : undefined;
+  const onlyRetry = singleTool && rowErrors[skillOwner(activeSelected[0], singleTool)]?.action === "install";
+  const batchStatus = installing && installing !== "cli" ? t("正在配置…", "Configuring…")
+    : error ? t("配置检查未通过", "Setup checks did not pass")
+    : hasDetectedCheckErrors ? t("有工具检查失败", "Some tool checks failed")
+    : hasDetectedOperationErrors ? t("有操作失败，请重试", "Some operations failed; retry")
+    : detectedTools.length > 0 && installedDetectedCount === detectedTools.length
+      ? t("已检测工具均已安装", "Skills installed for all detected tools")
+      : pendingDetectedIds.length > 0 ? t("请选择要安装的工具", "Select tools to install") : "";
 
   const explainError = (value: string) => {
     if (value.includes("SKILL_REVIEW_REQUIRED")) return t("请查看更新并确认替换现有内容。", "Review the changes before replacing the existing content.");
@@ -168,7 +167,6 @@ export function DiagnosticsPanel() {
       : t("未安装", "Not installed");
     const statusTone = installing === changeTarget ? ""
       : failure || needsReview || skill.status === "update" ? "is-warn"
-      : isGuided ? "is-neutral"
       : skill.current ? "is-ready"
       : "";
     const showActionButton = (!skill.current || Boolean(failure)) && skill.status !== "error";
@@ -177,11 +175,7 @@ export function DiagnosticsPanel() {
       <div className="ai-tool-item" key={id} data-tool={id}>
         <div className="ai-tool-row">
           <label className={`ai-tool-select ${isSelectable && skill.status !== "error" ? "" : "is-static"}`}>
-            {isInstalledCurrent ? (
-              <span className="ai-tool-check is-ready" aria-hidden="true">
-                <Icon name="check" className="sm" />
-              </span>
-            ) : isGuided ? (
+            {isInstalledCurrent || isGuided ? (
               <span className="ai-tool-check" aria-hidden="true" />
             ) : (
               <input
@@ -230,7 +224,7 @@ export function DiagnosticsPanel() {
                   : needsReview ? t("查看更新", "Review update") : failure ? t("重试", "Retry") : skill.status === "update" ? t("更新", "Update") : t("安装", "Install")}
               </button>
             )}
-            {(skill.current || skill.status === "update") && (
+            {retryAction !== "remove" && (skill.current || skill.status === "update") && (
               <button type="button" className="btn plain sm danger" disabled={busy}
                 aria-label={t("卸载 {tool} 的 WingSH Skill", "Uninstall WingSH Skill for {tool}", { tool: skill.name })}
                 onClick={() => void preview(changeTarget, "remove")}>{t("卸载", "Uninstall")}</button>
@@ -248,7 +242,7 @@ export function DiagnosticsPanel() {
             </button>
           </div>
         </div>
-        {failure && <p className="msg-error ai-row-error" role="alert">{operationError
+        {failure && <p className="ai-row-error" role="alert">{operationError && status !== operationFailureLabel
           ? t("{action}：{error}", "{action}: {error}", { action: operationFailureLabel, error: explainError(failure) })
           : explainError(failure)}</p>}
         <div className="ai-tool-details" id={`ai-tool-details-${id}`} hidden={!isExpanded}>
@@ -324,21 +318,10 @@ export function DiagnosticsPanel() {
           <div className="ai-skills-head">
             <div className="ai-skills-title">
               <h3>WingSH Skill</h3>
-              {detectedTools.length > 0 && (
-                <span className="footnote">
-                  {t("已安装 {ready} / {total} 个已检测工具", "Skills installed for {ready} / {total} detected tools", {
-                    ready: installedDetectedCount,
-                    total: detectedTools.length,
-                  })}
-                </span>
-              )}
             </div>
-            <button type="button" className="btn primary sm" disabled={busy || !selectedCount || !data} onClick={() => void configure(activeSelected)}>
-              {batchButtonLabel}
-            </button>
           </div>
           {loading && !data && <p className="footnote" role="status">{t("正在检查安装状态…", "Checking installation status…")}</p>}
-          <div className="inset-group ai-universal-skill">
+          <div className="ai-universal-skill">
             <div className="ai-universal-head">
               <h4>{t("全局共享目录", "Global shared directory")}</h4>
               <span className={`ai-tool-status ${universalError ? "is-warn" : universalSkill?.current ? "is-ready" : universalSkill?.status === "update" ? "is-warn" : ""}`} role="status">
@@ -366,32 +349,47 @@ export function DiagnosticsPanel() {
             </div>
             <div className="ai-universal-help">
               <p className="footnote">{t("大多数支持 Skill 的 AI 工具可读取此目录，部分工具需要安装到专属目录。", "Most AI tools with Skill support can read this directory; some require their own directory.")}</p>
-              <button type="button" className="link-btn" disabled={busy || !universalSkill?.current}
-                onClick={() => void copyText(globalSkillTestPrompt, message("已复制全局 Skill 验证指令", "Copied global Skill verification prompt"))}>
-                <Icon name="copy" className="sm" />{t("复制验证指令给 AI", "Copy verification prompt for AI")}
-              </button>
+              {universalSkill?.current && (
+                <button type="button" className="link-btn" disabled={busy}
+                  onClick={() => void copyText(globalSkillTestPrompt, message("已复制全局 Skill 验证指令", "Copied global Skill verification prompt"))}>
+                  <Icon name="copy" className="sm" />{t("复制验证指令给 AI", "Copy verification prompt for AI")}
+                </button>
+              )}
             </div>
             {universalError && <p className="msg-error" role="alert">{explainError(universalError)}</p>}
           </div>
 
+          <div className="ai-tools-head">
+            <div className="ai-install-scope">
+              <h4>{t("工具专属目录", "Tool-specific directories")}</h4>
+              {detectedTools.length > 0 && (
+                <span className="ai-group-label">
+                  {t("本机已检测到（{count}）", "Detected locally ({count})", { count: detectedTools.length })}
+                </span>
+              )}
+            </div>
+            <div className="ai-batch-actions">
+              {pendingDetectedIds.length > 0 && (
+                <button type="button" className="link-btn ai-group-action" disabled={busy} onClick={toggleAllPending}>
+                  {allPendingSelected
+                    ? t("取消全选", "Deselect all")
+                    : t("全选未安装（{count}）", "Select uninstalled ({count})", { count: pendingDetectedIds.length })}
+                </button>
+              )}
+              {selectedCount > 0 && !onlyRetry && !installing ? (
+                <button type="button" className="btn primary sm" disabled={busy} onClick={() => void configure(activeSelected)}>
+                  {t("安装到所选工具（{count}）", "Install to selected ({count})", { count: selectedCount })}
+                </button>
+              ) : (!onlyRetry || installing) && batchStatus && (
+                <span className="ai-group-label" role="status">{batchStatus}</span>
+              )}
+            </div>
+          </div>
+
           {detectedTools.length > 0 ? (
             <>
-              <div className="ai-tool-group">
-                <div className="ai-group-head">
-                  <span className="ai-group-label">
-                    {t("本机已检测到（{count}）", "Detected locally ({count})", { count: detectedTools.length })}
-                  </span>
-                  {pendingDetectedIds.length > 0 && (
-                    <button type="button" className="link-btn ai-group-action" disabled={busy} onClick={toggleAllPending}>
-                      {allPendingSelected
-                        ? t("取消全选", "Deselect all")
-                        : t("全选未安装（{count}）", "Select uninstalled ({count})", { count: pendingDetectedIds.length })}
-                    </button>
-                  )}
-                </div>
-                <div className="inset-group ai-tool-list">
-                  {detectedTools.map(([id, skill]) => renderToolRow(id, skill))}
-                </div>
+              <div className="inset-group ai-tool-list">
+                {detectedTools.map(([id, skill]) => renderToolRow(id, skill))}
               </div>
 
               {otherTools.length > 0 && (
@@ -447,19 +445,19 @@ export function DiagnosticsPanel() {
           </div>
         </section>
 
-        <section className="inset-group ai-first-test" aria-label={t("首次测试", "First test")}>
+        <section className={`inset-group ai-first-test ${canTest ? "" : "is-unavailable"}`} aria-label={t("首次测试", "First test")}>
           <div className="ai-first-test-body">
             <div className="ai-first-test-head">
               <div className="inset-row-text">
                 <h3>{t("首次测试", "First test")}</h3>
-                <p className="inset-sub">{t("在对应项目目录打开已配置的 AI，再发送下面指令。", "Open a configured AI in your project directory, then send the prompt below.")}</p>
+                {canTest && <p className="inset-sub">{t("在对应项目目录打开已配置的 AI，再发送下面指令。", "Open a configured AI in your project directory, then send the prompt below.")}</p>}
               </div>
               {canTest && (
                 <button
                   type="button"
                   className="btn sm"
                   disabled={busy || Boolean(error)}
-                  onClick={() => void copyText(testPrompt, message("已复制给 AI 助手的接入指令", "Copied AI connection test prompt"))}
+                  onClick={() => void copyText(testPrompt(`\`${cliCommand} status\``), message("已复制给 AI 助手的接入指令", "Copied AI connection test prompt"))}
                 >
                   <Icon name="copy" className="sm" />
                   {t("复制给 AI 的测试指令", "Copy test prompt for AI")}
@@ -468,7 +466,7 @@ export function DiagnosticsPanel() {
             </div>
             {canTest ? (
               <>
-                <div className="ai-prompt-box" aria-label={t("测试指令预览", "Test prompt preview")}><code>{testPrompt}</code></div>
+                <div className="ai-prompt-box" aria-label={t("测试指令预览", "Test prompt preview")}>{testPrompt(`${cliCommand} status`)}</div>
                 {!cliInPath && <p className="footnote">{t("PATH 尚未验证，测试指令使用完整路径。", "PATH is not verified; the prompt uses the full CLI path.")}</p>}
               </>
             ) : (

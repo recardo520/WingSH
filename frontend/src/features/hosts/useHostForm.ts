@@ -486,6 +486,7 @@ export function useHostForm({
   };
 
   const applyQuickPaste = () => {
+    setAddressPasteNote("");
     const note = applyParsedSSH(quickPaste);
     if (!note) {
       setQuickPasteNote(
@@ -510,6 +511,7 @@ export function useHostForm({
     if (!looksLikeSSH) return false;
     const note = applyParsedSSH(text);
     if (!note) return false;
+    setQuickPasteNote("");
     setAddressPasteNote(note);
     return true;
   };

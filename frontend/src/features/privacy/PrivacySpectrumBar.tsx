@@ -43,13 +43,13 @@ export function PrivacySpectrumBar({
           <div className="pv-ribbon-empty" />
         ) : (
           nonZero.map((r) => {
-            const pct = Math.max(3, (r.total_hits / Math.max(1, totalHits)) * 100);
+            const pct = (r.total_hits / Math.max(1, totalHits)) * 100;
             const dimmed = hoverCat !== null && hoverCat !== r.key;
             return (
               <div
                 key={r.key}
                 className={`pv-ribbon-seg ${dimmed ? "dimmed" : ""}`}
-                style={{ width: `${pct.toFixed(1)}%`, background: r.color }}
+                style={{ width: `${pct}%`, background: r.color }}
                 title={t("{label}：{count} 次", "{label}: {count}", {
                   label: r.label,
                   count: formatCount(r.total_hits),

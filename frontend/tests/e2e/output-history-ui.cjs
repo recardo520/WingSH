@@ -131,7 +131,9 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await content().getByText('LIVE-FINAL',{exact:true}).waitFor();
   assert.equal(await content().getByText('LIVE-FIRST',{exact:true}).count(),1);
   assert.equal(await content().getByText('LIVE-FINAL',{exact:true}).count(),1);
-  await tasks().getByText('第 1 页',{exact:true}).waitFor();
+  await tasks().getByRole('button',{name:'从头查看',exact:true}).waitFor();
+  assert.equal(await tasks().getByRole('button',{name:'下一页',exact:true}).count(),0,'single page has no next page');
+  assert.equal(await tasks().getByRole('button',{name:'上一页',exact:true}).count(),0);
 
   await tasks().getByRole('button',{name:'日志保留设置',exact:true}).click();
   const settingsDlg=page.getByRole('dialog',{name:'设置',exact:true});
@@ -231,6 +233,11 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   // One-click confirmation resolves the job directly without opening the optional note input.
   await tasks().getByRole('button',{name:'确认已核实',exact:true}).click();
   await tasks().getByText('已人工确认（保留原状态）',{exact:true}).waitFor();
+  const verifiedRow=tasks().locator('.feed-item').filter({hasText:'零落地未知任务'});
+  await verifiedRow.getByText('已人工核实 · 远端状态未知',{exact:true}).waitFor();
+  await tasks().locator('.job-result').getByText('已人工核实 · 远端状态未知',{exact:true}).waitFor();
+  assert.equal(await verifiedRow.locator('.sdot.unknown').count(),0);
+  await tasks().locator('.feed-item').filter({hasText:'连接中断任务'}).getByText('远端状态未知 · 请核实后确认',{exact:true}).waitFor();
   await attentionTab.getByText('1',{exact:true}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.outputFixture.jobs
     .filter(j => ['exec-unknown', 'exec-disconnected'].includes(j.job_id))

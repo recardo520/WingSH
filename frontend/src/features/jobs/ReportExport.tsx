@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { desktopCall, errorText, jobName, type Job } from "../../api";
 import { translateBackendText, formatDateLocale, tr, useI18n } from "../../shared/i18n";
+import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
 import { useCoreDataStore } from "../../app/state/coreStore";
 
@@ -70,53 +71,60 @@ export function ReportExport({ jobs, workspaceID }: { jobs: Job[]; workspaceID: 
   return <>
     <button className="btn sm" type="button" disabled={jobs.length === 0} onClick={() => { setSelected([]); setOpen(true); }}>{t("导出脱敏排障包", "Export redacted bundle")}</button>
     {open && <Modal title={t("导出脱敏排障包", "Export redacted diagnostics bundle")} size="lg" busy={busy} close={() => void close()}>
-      <div className="dialog-body">
-        <p className="muted">{t("选择当前已加载的任务（最多 20 个），导出内容会自动脱敏（开启本地模型时需模型就绪）。", "Select up to 20 loaded jobs. Exported content is automatically redacted (local model must be ready if enabled).")}</p>
-        {!report && <div className="inline-actions"><button type="button" className="btn sm" disabled={busy} onClick={() => setSelected(jobs.slice(0,20).map(j => j.job_id))}>{t("选择前 {count} 项", "Select first {count}", { count: Math.min(20, jobs.length) })}</button><button type="button" className="btn sm" disabled={busy || !selected.length} onClick={() => setSelected([])}>{t("清空选择", "Clear selection")}</button></div>}
-        <div role="group" className="ops-selection" aria-label={t("选择导出任务", "Select jobs to export")}>
-          {jobs.map(job => {
-            const hostLabel = hostNames.get(job.host_id);
-            const timeLabel = job.created_at
-              ? new Date(job.created_at).toLocaleString(formatDateLocale(locale), {
-                  month: "2-digit",
-                  day: "2-digit",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: false,
-                })
-              : "";
-            return (
-              <label key={job.job_id}>
-                <input type="checkbox" checked={selected.includes(job.job_id)} disabled={busy || !!report || selected.length >= 20 && !selected.includes(job.job_id)} onChange={e => setSelected(prev => e.target.checked ? [...prev, job.job_id] : prev.filter(id => id !== job.job_id))} />
-                {jobName(job)}
-                {hostLabel ? ` · ${hostLabel}` : ""}
-                {timeLabel ? ` · ${timeLabel}` : ""}
-              </label>
-            );
-          })}
-        </div>
-        {report && <>
-          <p role="status">
-            {t("脱敏模式：{mode}。", "Redaction mode: {mode}.", {
-              mode:
-                report.mode === "rules+model"
-                  ? t("规则 + 本地模型", "Rules + Local model")
-                  : report.mode === "rules"
-                    ? t("内置规则", "Built-in rules")
-                    : report.mode,
+      <div className="dialog-body report-body">
+        {!report ? <>
+          <div className="report-heading">
+            <strong>{t("选择导出任务", "Select jobs to export")}</strong>
+            <span className="muted num" role="status">{t("已选 {count} / 20", "{count} / 20 selected", { count: selected.length })}</span>
+            <div className="inline-actions">
+              <button type="button" className="link-btn" disabled={busy} onClick={() => setSelected(jobs.slice(0, 20).map(j => j.job_id))}>{t("选择前 {count} 项", "Select first {count}", { count: Math.min(20, jobs.length) })}</button>
+              <button type="button" className="link-btn subtle" disabled={busy || !selected.length} onClick={() => setSelected([])}>{t("清空选择", "Clear selection")}</button>
+            </div>
+          </div>
+          <div role="group" className="report-jobs" aria-label={t("选择导出任务", "Select jobs to export")}>
+            {jobs.map(job => {
+              const hostLabel = hostNames.get(job.host_id);
+              const timeLabel = job.created_at
+                ? new Date(job.created_at).toLocaleString(formatDateLocale(locale), {
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: false,
+                  })
+                : "";
+              return (
+                <label key={job.job_id}>
+                  <input type="checkbox" checked={selected.includes(job.job_id)} disabled={busy || selected.length >= 20 && !selected.includes(job.job_id)} onChange={e => setSelected(prev => e.target.checked ? [...prev, job.job_id] : prev.filter(id => id !== job.job_id))} />
+                  <span>{jobName(job)}</span>
+                  <span className="muted">{hostLabel}</span>
+                  <span className="num muted">{timeLabel}</span>
+                </label>
+              );
             })}
-            {report.truncated && t("排障包已按容量限制截断。", " Bundle truncated due to size limit.")}
-            {report.has_more && t("此处仅预览前段，保存时写入完整内容。", " Showing preview only; full content is written on save.")}
-          </p>
-          <textarea className="native-input" aria-label={t("排障包脱敏预览", "Redacted bundle preview")} readOnly rows={15} value={preview} />
+          </div>
+          <p className="footnote">{t("仅显示已加载的任务。导出会自动脱敏，启用本地模型时需等待模型就绪。", "Only loaded jobs are shown. Export is automatically redacted and requires the local model to be ready if enabled.")}</p>
+        </> : <>
+          <div className="report-heading">
+            <strong>{t("脱敏预览 · {count} 个任务", "Redacted preview · Jobs: {count}", { count: selected.length })}</strong>
+            <span className="muted">
+              {t("脱敏模式：{mode}", "Redaction mode: {mode}", {
+                mode: report.mode === "rules+model" ? t("规则 + 本地模型", "Rules + Local model")
+                  : report.mode === "rules" ? t("内置规则", "Built-in rules") : report.mode,
+              })}
+            </span>
+          </div>
+          {report.truncated && <p className="msg-warn" role="status">{t("排障包已按容量限制截断。", "Bundle truncated due to size limit.")}</p>}
+          <textarea className="native-input mono" aria-label={t("排障包脱敏预览", "Redacted bundle preview")} readOnly value={preview} />
+          {report.has_more && <p className="footnote">{t("这里只显示开头部分，保存时会写入排障包的全部可用内容。", "Only the beginning is shown. Saving includes all available bundle content.")}</p>}
+          {saved && <div className="report-saved" role="status"><Icon name="check" /><span>{t("已保存：{path}", "Saved: {path}", { path: saved })}</span></div>}
         </>}
-        {saved && <p role="status">{t("已保存：{path}", "Saved: {path}", { path: saved })}</p>}
         {error && <p className="msg-error" role="alert">{translateBackendText(error, locale)}</p>}
       </div>
-      <div className="dialog-foot">
+      <div className="dialog-foot report-foot">
         <button type="button" className="btn" disabled={busy} onClick={() => void close()}>{t("关闭", "Close")}</button>
-        {report && <button type="button" className="btn" disabled={busy} onClick={() => void editSelection()}>{t("返回修改选择", "Edit selection")}</button>}
-        {!report ? <button type="button" className="btn primary" disabled={busy || selected.length === 0} onClick={() => void generate()}>{busy ? t("脱敏处理中…", "Redacting...") : t("生成并预览", "Generate preview")}</button> : <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? t("保存中…", "Saving...") : t("保存 Markdown…", "Save Markdown...")}</button>}
+        {report && <button type="button" className="btn plain" disabled={busy} onClick={() => void editSelection()}>{t("返回修改选择", "Edit selection")}</button>}
+        {!report ? <button type="button" className="btn primary" disabled={busy || selected.length === 0} onClick={() => void generate()}>{busy ? t("脱敏处理中…", "Redacting...") : t("生成并预览", "Generate preview")}</button> : <button type="button" className={saved ? "btn" : "btn primary"} disabled={busy} onClick={() => void save()}>{busy ? t("保存中…", "Saving...") : saved ? t("另存为…", "Save as…") : t("保存 Markdown…", "Save Markdown...")}</button>}
       </div>
     </Modal>}
   </>;

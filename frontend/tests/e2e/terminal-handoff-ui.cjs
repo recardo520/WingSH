@@ -20,6 +20,7 @@ export const Call = {ByName:async(full,...args)=>{
  if (method === 'SetLanguage') return;
  if(method==='Snapshot')return {snapshot:{hosts:[structuredClone(host)],workspaces:[],connections:[{id:'c1',host_id:'h1',state:'ready'}],jobs:[],pending_approvals:[],approval_grants:[],trust:[],authentication:[],deleted_hosts:[],privacy:{mode:'off',scope:'all',revision:1},sleep_held:false},notification_notice:''};
  if(method==='Terminals')return {items:[structuredClone(terminal)]};
+ if(method==='Pulse')return {state:'ok',text:JSON.stringify({data:{cpu:{usage_percent:8.5}}})};
  if(method==='TerminalRead'){
    if(args[0].format!=='screen')return new Promise(()=>{});
    return {terminal:structuredClone(terminal),screen:{columns:100,rows:30,lines:['isolated terminal'],ansi:'isolated terminal',applied_through_seq:0,screen_epoch:1,cursor_x:0,cursor_y:0}};

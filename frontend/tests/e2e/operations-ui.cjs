@@ -13,13 +13,14 @@ const spec={change_id:'change1',path:'/tmp/config',before_sha256:'a'.repeat(64),
 const make=(id,name)=>({job_id:id,name,state:'pending_approval',host_id:'h1',connection_id:'c1',caller:'fixture',idempotency_key:id,mode:'exec',created_at:'2026-11-27T08:00:00Z',updated_at:'2026-11-27T08:00:00Z',env_overrides:[],cwd:'/tmp',interpreter:'/bin/sh',execution_digest:'digest-'+id,target_address:'192.0.2.1',target_port:22,remote_user:'tester'});
 const jobs=[{...make('file1','文件修改 A'),file_apply:spec},{...make('file2','文件修改 B'),file_apply:{...spec,change_id:'change2',path:'/tmp/other'}}];
 const toolSpecs=[{"id":"claude","name":"Claude Code","icon":"claude-code.svg","order":0},{"id":"codex","name":"Codex","icon":"codex.svg","order":1},{"id":"gemini","name":"Gemini CLI","icon":"gemini-cli.svg","order":2},{"id":"grok","name":"Grok Build","icon":"grok-build.svg","order":3},{"id":"opencode","name":"OpenCode","icon":"opencode.svg","order":4},{"id":"openclaw","name":"OpenClaw","icon":"openclaw.svg","order":5},{"id":"cline","name":"Cline","icon":"cline.svg","order":6},{"id":"hermes","name":"Hermes","icon":"hermes.png","order":7},{"id":"pi","name":"Pi","icon":"pi.svg","order":8},{"id":"minimax","name":"MiniMax Code","icon":"minimax-code.svg","order":9},{"id":"kimi","name":"Kimi Code","icon":"kimi-code.svg","order":10},{"id":"deepseek","name":"DeepSeek Harness","icon":"deepseek-harness.svg","order":11},{"id":"antigravity","name":"Antigravity","icon":"antigravity.svg","order":12},{"id":"copilot","name":"GitHub Copilot","icon":"github-copilot.svg","order":13},{"id":"codebuddy","name":"CodeBuddy","icon":"codebuddy.svg","order":14},{"id":"workbuddy","name":"WorkBuddy","icon":"workbuddy.svg","order":15},{"id":"zcode","name":"ZCode","icon":"zcode.png","order":16},{"id":"zed","name":"Zed","icon":"zed.svg","order":17},{"id":"amp","name":"Amp","icon":"amp.svg","order":18},{"id":"qwen","name":"Qwen Code","icon":"qwen-code.svg","order":19},{"id":"warp","name":"Warp","icon":"warp.svg","order":20},{"id":"goose","name":"Goose","icon":"goose.svg","order":21},{"id":"kiro","name":"Kiro","icon":"kiro.svg","order":22},{"id":"qoder","name":"Qoder","icon":"qoder.svg","order":23},{"id":"trae","name":"TRAE","icon":"trae.svg","order":24},{"id":"kilo","name":"Kilo Code","icon":"kilo.svg","order":25},{"id":"doubao","name":"豆包","icon":"doubao.svg","order":26}];
-const f={calls:[],listeners:[],jobs,terminals:[],cliSource:'common_install',cliPath:'/isolated/bin/wingsh',cliMatch:true,backups:[{spec,host_id:'h1',created_at:'2026-11-27T08:00:00Z'}],fileText:'before=true\\n',fileHash:'a'.repeat(64),hold:false,release:null,reportFail:false,approveFail:false,importHold:false,importRelease:null,uninstallFail:false};window.operationsFixture=f;
+const f={calls:[],listeners:[],hosts,jobs,terminals:[],cliSource:'common_install',cliPath:'/isolated/bin/wingsh',cliMatch:true,backups:[{spec,host_id:'h1',created_at:'2026-11-27T08:00:00Z'}],fileText:'before=true\\n',fileHash:'a'.repeat(64),hold:false,release:null,reportFail:false,approveFail:false,importHold:false,importRelease:null,uninstallFail:false};window.operationsFixture=f;
 Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{f.clipboard=text}}});
 f.emit=()=>f.listeners.slice().forEach(fn=>fn());
 export const Events={On:(_,fn)=>{if(_==='wingsh:update:progress'){f.progress=fn;return()=>{f.progress=null}}f.listeners.push(fn);return()=>{f.listeners=f.listeners.filter(x=>x!==fn)}}};
 export const Call={ByName:async(full,...args)=>{
  const method=full.split('.').at(-1);f.calls.push({method,args});
  if (method === 'SetLanguage') return;
+ if(method==='GetOnboardingStatus')return {version:'1.0.1',seen:true,first_use:false,automatic:false};
  if(method==='CheckForUpdate')return f.release||{version:'',notes:'',ready:'',packages:null};
  if(method==='DownloadUpdate'){
   f.progress({data:[524288]});
@@ -42,7 +43,7 @@ export const Call={ByName:async(full,...args)=>{
  if(method==='SFTPTransfers')return [];
  if(method==='SFTPList')return {path:'/tmp',home:'/tmp',entries:[{name:'config',path:'/tmp/config',type:'file',size:12,mode:384,mode_text:'0600',perm_text:'-rw-------',mod_time:'2026-11-27T08:00:00Z'}],total_seen:1};
  if(method==='SetInspectionGrant')return;
- if(method==='Pulse'){if(f.pulseHold)await new Promise(resolve=>{f.pulseRelease=resolve});if(f.pulseFail)throw {cause:{code:'PERMISSION_DENIED',message:'测试：采样无权限'}};return {state:'ok',sampled_at:'2026-11-27T08:00:00Z',text:f.pulseStructured?JSON.stringify({data:{cpu:{usage_percent:12.5,interval_ms:100},memory:{total_bytes:17179869184,available_bytes:8589934592},disk:{mount:'/',total_bytes:107374182400,available_bytes:26843545600}}}):'cpu=1% memory=42% root_free=80%'}};
+ if(method==='Pulse'){if(f.pulseHold)await new Promise(resolve=>{f.pulseRelease=resolve});if(f.pulseFail)throw {cause:{code:'PERMISSION_DENIED',message:'测试：采样无权限'}};return {state:'ok',sampled_at:'2026-11-27T08:00:00Z',text:f.pulseStructured?JSON.stringify({data:{cpu:{usage_percent:f.cpuPercent??12.5,interval_ms:100},memory:{total_bytes:17179869184,available_bytes:8589934592},disk:{mount:'/',total_bytes:107374182400,available_bytes:26843545600}}}):'cpu=1% memory=42% root_free=80%'}};
  if(method==='DiscoverAgents')return [{name:'1Password',path:'/fixture/agent.sock'},{name:'Secretive',path:'/fixture/secretive.sock'},{name:'不可访问的 Agent',path:'/fixture/denied.sock',error:'permission denied'}];
  if(method==='FileBackups'||method==='FileBackupIDs'){
  if(f.backupLoadFail)throw Error('测试：备份加载失败');
@@ -259,7 +260,7 @@ const settleLayout=async page=>{
      await probe.getByRole('button',{name:en?'Hosts':'主机库',exact:true}).click();
      await probe.getByRole('button',{name:en?'AI Setup':'AI 接入',exact:true}).click();
      await install.click();
-     await ai.getByRole('button',{name:en?'Skills installed for all detected tools':'已检测工具均已安装',exact:true}).waitFor();
+     await ai.getByRole('status').filter({hasText:en?'Skills installed for all detected tools':'已检测工具均已安装'}).waitFor();
      assert.deepEqual(await probe.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='InstallSkill').map(c=>c.args[0]).sort()),['claude','codex']);
      console.log('PASS: stale key inspections, known_hosts feedback and hidden Skill selections in '+locale);
    }finally{await probe.close();}
@@ -325,6 +326,12 @@ const settleLayout=async page=>{
      await select.selectOption('w1');
      assert.equal(await approve.isEnabled(),true);
      await access.setViewportSize({width:800,height:700});
+     assert.ok((await banner.boundingBox()).height < 210, 'long paths must not push the library off screen');
+     const directory = banner.locator('details.workspace-directory');
+     await directory.locator('summary').click();
+     await directory.getByText('/projects/'+('very-long-project-directory/').repeat(12),{exact:true}).waitFor();
+     await directory.locator('summary').click();
+     assert.ok(await access.locator('.lib-table:visible').evaluate(el=>el.scrollWidth<=el.clientWidth), 'host actions must stay inside the table');
      await access.screenshot({path:path.join(output,'workspace-authorization-'+locale+'.png')});
      assert.equal(await access.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
      await banner.getByRole('button',{name:en?'Reject':'拒绝',exact:true}).click();
@@ -335,6 +342,22 @@ const settleLayout=async page=>{
      await access.locator('.sb-proj-wrap').filter({has:access.getByRole('button',{name:en?'Edit workspace 隔离项目':'编辑项目 隔离项目',exact:true})}).hover();
      await access.getByRole('button',{name:en?'Edit workspace 隔离项目':'编辑项目 隔离项目',exact:true}).click();
      const modal=access.getByRole('dialog');
+     await modal.screenshot({path:path.join(output,'project-editor-'+locale+'.png')});
+     const saveProject=modal.getByRole('button',{name:en?'Save Changes':'保存修改',exact:true});
+     await modal.getByRole('button',{name:en?'Delete Workspace':'删除项目',exact:true}).click();
+     assert.equal(await saveProject.count(),0);
+     await modal.getByRole('button',{name:en?'Confirm Delete':'确认删除',exact:true}).waitFor();
+     await access.keyboard.press('Escape');
+     await saveProject.waitFor();
+     const nameField=modal.locator('#workspace-name');
+     const original=await nameField.inputValue();
+     await nameField.fill(original+' edit');
+     await access.keyboard.press('Escape');
+     await modal.getByRole('button',{name:en?'Keep editing':'继续编辑',exact:true}).waitFor();
+     await access.keyboard.press('Escape');
+     assert.equal(await nameField.inputValue(),original+' edit');
+     assert.equal(await access.evaluate(()=>window.operationsFixture.calls.some(c=>['SaveWorkspace','DeleteWorkspace'].includes(c.method))),false);
+     await nameField.fill(original);
      await modal.getByRole('button',{name:en?'Revoke AI session access':'撤销此项目的 AI 会话授权',exact:true}).click();
      await modal.getByText(en?'Local project directory (AI matches this workspace automatically)':'本地项目目录（AI 自动匹配此项目）',{exact:true}).waitFor();
      await modal.getByRole('status').filter({hasText:en?'Existing AI sessions revoked':'已撤销此项目'}).waitFor();
@@ -342,7 +365,7 @@ const settleLayout=async page=>{
      console.log('PASS: workspace authorization, failed retry, stale suggestion, rejection, revoke and compact layout in '+locale);
    }finally{await access.close();}
  }
- // The status page keeps only automatic CPU, memory and root disk metrics.
+ // Resource readings live beside the session tabs and follow the foreground host.
  for(const locale of ['zh-CN','en']){
    const probe=await browser.newPage({locale,viewport:{width:1280,height:900}});
    probe.setDefaultTimeout(8000);
@@ -362,7 +385,8 @@ const settleLayout=async page=>{
      };
      await probe.evaluate(()=>window.operationsFixture.pulseStructured=true);
      await openStatus('巡检主机 A');
-     const view=probe.locator('[aria-label="巡检主机 A '+(en?'status':'状态')+'"]');
+     const view=probe.locator('.host-session-wrap:visible .session-strip');
+     assert.equal(await view.getByRole('tab',{name:en?'Status':'状态',exact:true}).count(),0);
      const metrics=view.getByLabel(en?'Server resource metrics':'服务器资源指标',{exact:true});
      await metrics.getByText('12.5%',{exact:true}).waitFor();
      assert.equal(await metrics.locator('.pulse-metric').count(),3);
@@ -372,8 +396,17 @@ const settleLayout=async page=>{
      }
      const pulseCount=()=>probe.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='Pulse').length);
      const initial=await pulseCount();
+     await probe.evaluate(()=>window.operationsFixture.cpuPercent=37.5);
      await probe.clock.fastForward(10_001);
      await probe.waitForFunction(n=>window.operationsFixture.calls.filter(c=>c.method==='Pulse').length>n,initial);
+     await metrics.getByText('37.5%',{exact:true}).waitFor();
+     await probe.evaluate(()=>window.operationsFixture.pulseFail=true);
+     await probe.clock.fastForward(10_001);
+     await metrics.getByRole('alert').waitFor();
+     assert.match(await metrics.getByRole('alert').innerText(),/采样无权限/);
+     await probe.evaluate(()=>{window.operationsFixture.pulseFail=false;window.operationsFixture.cpuPercent=12.5});
+     await probe.clock.fastForward(10_001);
+     await metrics.getByText('12.5%',{exact:true}).waitFor();
      await probe.evaluate(()=>{
        Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
        document.dispatchEvent(new Event('visibilitychange'));
@@ -392,15 +425,18 @@ const settleLayout=async page=>{
      await probe.clock.fastForward(30_000);
      assert.equal(await pulseCount(),hiddenCount);
      await openStatus('巡检主机 B');
-     await probe.locator('[aria-label="巡检主机 B '+(en?'status':'状态')+'"] .pulse-grid').waitFor();
+     await metrics.getByText('12.5%',{exact:true}).waitFor();
      assert.equal(await probe.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='Pulse').at(-1).args[0].connection_id),'c2');
      await openStatus('巡检主机 A');
      await metrics.waitFor();
      await probe.waitForFunction(()=>window.operationsFixture.calls.filter(c=>c.method==='Pulse').at(-1).args[0].connection_id==='c1');
      assert.equal(await probe.evaluate(()=>window.operationsFixture.calls.filter(c=>['Inspect','ServerStatus'].includes(c.method)).length),0);
+     assert.ok(await metrics.evaluate(el=>el.scrollWidth<=el.clientWidth));
      await probe.screenshot({path:path.join(output,'live-host-status-'+locale+'.png')});
      await probe.setViewportSize({width:900,height:700});
-     await probe.screenshot({path:path.join(output,'live-host-status-'+locale+'-compact.png')});
+     await settleLayout(probe);
+     assert.ok(await metrics.evaluate(el=>el.scrollWidth<=el.clientWidth));
+     await probe.screenshot({path:path.join(output,'live-host-status-'+locale+'-compact.png'),animations:'disabled'});
      const aiName=en?'AI Setup':'AI 接入';
      await probe.getByRole('button',{name:aiName,exact:true}).click();
      const aiPage=probe.getByRole('region',{name:aiName,exact:true});
@@ -431,8 +467,8 @@ const settleLayout=async page=>{
      await probe.evaluate(()=>{const f=window.operationsFixture;f.cliSource='shell';f.skills={claude:{current:true},codex:{current:false,status:'error',error:'EACCES: permission denied'}};});
      await recheck();
      await aiRow('codex').getByRole('status').getByText(en?'Check failed':'检查失败',{exact:true}).waitFor();
-     await aiPage.getByRole('button',{name:en?'Some tool checks failed':'有工具检查失败',exact:true}).waitFor();
-     assert.equal(await aiPage.getByRole('button',{name:en?'Skills installed for all detected tools':'已检测工具均已安装',exact:true}).count(),0);
+     await aiPage.getByRole('status').filter({hasText:en?'Some tool checks failed':'有工具检查失败'}).waitFor();
+     assert.equal(await aiPage.getByRole('status').filter({hasText:en?'Skills installed for all detected tools':'已检测工具均已安装'}).count(),0);
      await probe.evaluate(()=>{const f=window.operationsFixture;f.skills.codex={current:false};f.skillFailTarget='codex';});
      await recheck();
      const installCodex=()=>aiRow('codex').getByRole('button',{name:en?'Install or update Codex Skill':'安装或更新 Codex Skill',exact:true}).click();
@@ -441,10 +477,10 @@ const settleLayout=async page=>{
      await probe.evaluate(()=>window.operationsFixture.skillFailTarget='');
      await installCodex();
      await aiRow('codex').getByRole('status').getByText(en?'Installed':'已安装',{exact:true}).waitFor();
-     await aiPage.getByRole('button',{name:en?'Skills installed for all detected tools':'已检测工具均已安装',exact:true}).waitFor();
+     await aiPage.getByRole('status').filter({hasText:en?'Skills installed for all detected tools':'已检测工具均已安装'}).waitFor();
      await probe.evaluate(()=>window.operationsFixture.diagnosticsFail=true);
      await recheck();
-     await aiPage.getByRole('button',{name:en?'Setup checks did not pass':'配置检查未通过',exact:true}).waitFor();
+     await aiPage.getByRole('status').filter({hasText:en?'Setup checks did not pass':'配置检查未通过'}).waitFor();
      await probe.evaluate(()=>window.operationsFixture.diagnosticsFail=false);
      await recheck();
      // A failed removal keeps the installed state and retries RemoveSkill with a fresh preview.
@@ -460,7 +496,7 @@ const settleLayout=async page=>{
      await recheck();
      await aiRow('codex').getByRole('status').getByText(en?'Installed':'已安装',{exact:true}).waitFor();
      assert.equal(await aiRow('codex').getByRole('checkbox').count(),0);
-     await aiPage.getByRole('button',{name:en?'Some operations failed; retry':'有操作失败，请重试',exact:true}).waitFor();
+     await aiPage.getByRole('status').filter({hasText:en?'Some operations failed; retry':'有操作失败，请重试'}).waitFor();
      await probe.screenshot({path:path.join(output,'ai-setup-remove-failed-'+locale+'.png')});
      const retryRemovalStart=await probe.evaluate(()=>window.operationsFixture.calls.length);
      await aiRow('codex').getByRole('button',{name:en?'Retry removing Codex Skill':'重试移除 Codex Skill',exact:true}).click();
@@ -497,7 +533,7 @@ const settleLayout=async page=>{
      assert.equal(await aiRow('minimax').getByRole('checkbox').count(),0);
      assert.ok(await probe.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'AI setup error recovery overflows');
      console.log('PASS: AI setup check failure, install retry, removal/update retry and independent installation state in '+locale);
-     console.log('PASS: resource status panel, automatic refresh, hidden-page pause and host isolation in '+locale);
+     console.log('PASS: inline resource readings, automatic refresh and recovery, hidden-page pause and host isolation in '+locale);
    }finally{await probe.close();}
  }
  page=await browser.newPage({ locale: 'zh-CN', viewport:{width:1280,height:900}});page.setDefaultTimeout(8000);
@@ -523,12 +559,17 @@ const settleLayout=async page=>{
  await page.locator('.popover-menu').getByRole('button',{name:'连接与授权',exact:true}).click();
  await inspectorDock.getByText('SSH 连接（1）',{exact:true}).click();
  await inspectorDock.getByText('连接 #1',{exact:true}).waitFor();
+ await inspectorDock.getByRole('button',{name:'复制连接地址',exact:true}).click();
+ assert.equal(await page.evaluate(()=>window.operationsFixture.clipboard),'tester@192.0.2.1:22');
+ await inspectorDock.screenshot({path:path.join(output,'inspector-connection.png')});
  await inspectorDock.getByText('限时免确认',{exact:true}).click();
  await inspectorDock.getByRole('button',{name:'仅只读巡检',exact:true}).click();
  await inspectorDock.getByRole('button',{name:'授予所选巡检 15 分钟',exact:true}).waitFor();
  await inspectorDock.getByRole('button',{name:'取消',exact:true}).click();
- await inspectorDock.getByRole('button',{name:'服务器状态',exact:true}).click();
- const opsView=page.locator('[aria-label="巡检主机 A 状态"]');
+ await inspectorDock.getByRole('button',{name:'关闭检查器',exact:true}).click();
+ await library.getByRole('button',{name:'巡检主机 A 更多操作',exact:true}).click();
+ await page.locator('.popover-menu').getByRole('button',{name:'服务器状态',exact:true}).click();
+ const opsView=page.locator('.host-session-wrap:visible .session-strip');
  await opsView.waitFor();
  const sampleButton=opsView.getByRole('button',{name:'采样 CPU / 内存 / 根分区',exact:true});
  await page.evaluate(()=>window.operationsFixture.pulseHold=true);
@@ -657,6 +698,7 @@ const settleLayout=async page=>{
  await dialog.getByLabel('全选筛选结果',{exact:true}).check();
  const deleteCalls=await page.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='DeleteFileBackup').length);
  await dialog.getByRole('button',{name:'批量清理所选备份',exact:true}).click();
+ assert.equal(await dialog.getByRole('button',{name:'批量清理所选备份',exact:true}).count(),0);
  await dialog.getByRole('button',{name:'取消批量清理',exact:true}).click();
  assert.equal(await page.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='DeleteFileBackup').length),deleteCalls);
  await page.evaluate(()=>{window.operationsFixture.backupDeleteFail='old-a';window.operationsFixture.backupDeleteHold=true;});
@@ -776,8 +818,12 @@ const settleLayout=async page=>{
  assert.equal(await dialog.getByRole('button',{name:'保存 Markdown…',exact:true}).count(),0);
  await page.evaluate(()=>window.operationsFixture.reportFail=false);await dialog.getByRole('button',{name:'生成并预览',exact:true}).click();
  await dialog.getByText(/脱敏模式：内置规则/).waitFor();
+ assert.equal(await dialog.getByRole('checkbox').count(),0);
+ await dialog.screenshot({path:path.join(output,'report-preview.png')});
  await dialog.getByRole('button',{name:'保存 Markdown…',exact:true}).click();await dialog.getByText('已保存：/isolated/report.md',{exact:true}).waitFor();
- await page.screenshot({path:path.join(output,'redacted-report.png')});
+ await dialog.getByRole('button',{name:'另存为…',exact:true}).waitFor();
+ assert.ok(await dialog.locator('.report-body').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'report path must stay visible');
+ await dialog.screenshot({path:path.join(output,'redacted-report.png')});
  await dialog.getByRole('button',{name:'返回修改选择',exact:true}).click();
  assert.equal(await dialog.getByRole('button',{name:'保存 Markdown…',exact:true}).count(),0);
  assert.equal(await dialog.getByRole('checkbox').first().isChecked(),true);
@@ -797,7 +843,7 @@ const settleLayout=async page=>{
  await approve.click();
  await page.waitForFunction(()=>window.operationsFixture.calls.filter(c=>c.method==='Approve').length===1);
  // Switch to the high-risk inspection item (leaving file2 pending for dark-mode Diff review later) and verify explicit review enforcement.
- await dock.getByRole('tab',{name:/巡检 · 巡检主机 A/}).click();
+ await dock.getByRole('tab',{name:/巡检 disk\s+巡检主机 A/}).click();
  await dock.getByLabel('我已审阅此项请求的目标和完整内容').waitFor();
  assert.equal(await approve.isDisabled(),true);
  await dock.getByLabel('我已审阅此项请求的目标和完整内容').check();
@@ -807,7 +853,7 @@ const settleLayout=async page=>{
  assert.equal(await approve.isDisabled(),true,'failure must require renewed review');
  await page.evaluate(()=>window.operationsFixture.approveFail=false);await dock.getByLabel('我已审阅此项请求的目标和完整内容').check();await approve.click();
  await page.waitForFunction(()=>window.operationsFixture.calls.filter(c=>c.method==='Approve').length===3);
- await dock.getByRole('tab',{name:/巡检 · 巡检主机 B/}).click();
+ await dock.getByRole('tab',{name:/巡检 disk\s+巡检主机 B/}).click();
  await dock.getByLabel('我已审阅此项请求的目标和完整内容').waitFor();
  await delay(100);assert.equal(await approve.isDisabled(),true,'next request inherited review');
  await page.screenshot({path:path.join(output,'file-review.png')});
@@ -824,7 +870,7 @@ const settleLayout=async page=>{
  const toolRow=id=>aiSetup.locator('[data-tool="'+id+'"]');
  const universalCard=aiSetup.locator('.ai-universal-skill');
  await universalCard.getByRole('status').getByText('未安装',{exact:true}).waitFor();
- assert.equal(await universalCard.getByRole('button',{name:'复制验证指令给 AI',exact:true}).isDisabled(),true);
+ assert.equal(await universalCard.getByRole('button',{name:'复制验证指令给 AI',exact:true}).count(),0);
  await aiSetup.getByRole('button',{name:'复制给 AI 安装',exact:true}).click();
  assert.ok((await page.evaluate(()=>window.operationsFixture.clipboard)).includes('~/.agents/skills/wingsh/SKILL.md'));
  assert.ok((await page.evaluate(()=>window.operationsFixture.clipboard)).includes('fixture full SKILL.md'));
@@ -928,14 +974,16 @@ const settleLayout=async page=>{
  await toolRow('codex').getByRole('status').getByText('已安装',{exact:true}).waitFor();
  await toolRow('claude').getByRole('alert').filter({hasText:'模拟操作说明安装失败'}).waitFor();
  assert.equal(await toolRow('codex').getByRole('checkbox').count(),0,'installed tool should not keep a pending checkbox');
- await aiSetup.getByRole('button',{name:'安装到所选工具（1）',exact:true}).waitFor();
+ assert.equal(await aiSetup.getByRole('button',{name:'安装到所选工具（1）',exact:true}).count(),0,'a single failed tool should have only its inline retry');
+ await toolRow('claude').getByText('重试',{exact:true}).waitFor();
  assert.deepEqual(await page.evaluate(n=>window.operationsFixture.calls.slice(n).filter(c=>['InstallCLI','InstallSkill'].includes(c.method)).map(c=>[c.method,...c.args]),batchStart),[['InstallCLI'],['InstallSkill','claude'],['InstallSkill','codex']]);
  await page.screenshot({path:path.join(output,'ai-setup-partial-failure.png')});
  await page.evaluate(()=>window.operationsFixture.skillFailTarget='');
  const retryStart=await page.evaluate(()=>window.operationsFixture.calls.length);
  await toolRow('claude').getByRole('button',{name:'安装或更新 Claude Code Skill',exact:true}).click();
  await toolRow('claude').getByRole('status').getByText('已安装',{exact:true}).waitFor();
- assert.equal(await aiSetup.getByRole('button',{name:'已检测工具均已安装',exact:true}).isDisabled(),true);
+ await aiSetup.getByRole('status').filter({hasText:'已检测工具均已安装'}).waitFor();
+ assert.equal(await aiSetup.getByRole('button',{name:'已检测工具均已安装',exact:true}).count(),0);
  assert.deepEqual(await page.evaluate(n=>window.operationsFixture.calls.slice(n).filter(c=>['InstallCLI','InstallSkill'].includes(c.method)).map(c=>[c.method,...c.args]),retryStart),[['InstallSkill','claude']]);
  // A tool-specific installation has its own status, regardless of detection.
  await page.evaluate(()=>window.operationsFixture.skills.minimax={current:true,status:'installed',modified:false});
@@ -1054,6 +1102,13 @@ const settleLayout=async page=>{
  await page.getByRole('button',{name:/^设置/}).first().click();
  dialog=page.getByRole('dialog',{name:'设置',exact:true});
  assert.equal(await dialog.getByRole('button',{name:'AI 接入与 CLI',exact:true}).count(),0,'settings retained duplicate AI setup');
+ const sizeControl=dialog.getByRole('group',{name:'交互终端字号',exact:true});
+ const currentSize=Number(await sizeControl.locator('output').innerText());
+ await sizeControl.getByRole('button',{name:'增大字号'}).click();
+ assert.equal(Number(await sizeControl.locator('output').innerText()),currentSize+1);
+ await sizeControl.getByRole('button',{name:'减小字号'}).click();
+ assert.equal(Number(await sizeControl.locator('output').innerText()),currentSize);
+ await dialog.screenshot({path:path.join(output,'settings-general.png'),animations:'disabled'});
  await dialog.getByRole('button',{name:'软件更新',exact:true}).click();
  await dialog.getByText(/检查时已是最新版本/).waitFor();
  assert.equal(await page.evaluate(()=>operationsFixture.calls.filter(x=>x.method==='CheckForUpdate').length),1);
@@ -1082,12 +1137,17 @@ const settleLayout=async page=>{
  await page.evaluate(()=>operationsFixture.downloadDone());
  await updateButton('安装更新').click();
  assert.equal(await page.evaluate(()=>operationsFixture.calls.some(x=>x.method==='InstallUpdate')),false);
- await page.screenshot({path:path.join(output,'updates.png')});
+ assert.equal(await updateButton('检查更新').count(),0);
+ await updateButton('取消').click();
+ await updateButton('安装更新').click();
+ assert.equal(await page.evaluate(()=>operationsFixture.calls.some(x=>x.method==='InstallUpdate')),false);
+ await dialog.screenshot({path:path.join(output,'updates.png')});
  await updateButton('退出并打开安装包').click();
  await dialog.getByText(/请先关闭活动终端/).waitFor();
  assert.equal(await page.evaluate(()=>operationsFixture.progress),null);
  await updateButton('跳过此版本').click();
  await dialog.getByRole('button',{name:'主机导入与导出',exact:true}).click();
+ await dialog.getByRole('tab',{name:'SSH 配置',exact:true}).click();
  const previewCalls=()=>page.evaluate(()=>operationsFixture.calls.filter(c=>c.method==='SSHImportPreview').map(c=>c.args[0]));
  const configPath=dialog.locator('#ssh-import-path');
  const chooseConfig=dialog.getByRole('button',{name:'选择文件…',exact:true});
@@ -1123,12 +1183,17 @@ const settleLayout=async page=>{
  await dialog.getByRole('button',{name:'收起 Git 服务 (3)'}).click();
  await dialog.getByLabel('github.com · 待导入').uncheck();
  assert.equal(await importHost.isChecked(),true);
+ assert.ok(await dialog.locator('.ssh-import').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'SSH preview must keep its action visible');
  await page.screenshot({path:path.join(output,'ssh-import-preview.png')});
- await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+ await page.keyboard.press('Escape');
+ const settingsFooter=dialog.locator('.sys-pane-foot');
+ await settingsFooter.getByRole('button',{name:'放弃并关闭',exact:true}).waitFor();
+ await page.keyboard.press('Escape');
  assert.equal(await dialog.count(),1,'repeated Escape discarded import selection');
- await dialog.getByRole('button',{name:'继续编辑',exact:true}).click();
+ await settingsFooter.getByRole('button',{name:'关闭',exact:true}).waitFor();
+ assert.equal(await importHost.isChecked(),true);
  await dialog.getByRole('button',{name:'通用与快捷键',exact:true}).click();
- await dialog.getByText('尚有未提交的配置选择，是否放弃？',{exact:true}).waitFor();
+ await settingsFooter.getByRole('button',{name:'放弃并切换',exact:true}).waitFor();
  await dialog.getByRole('button',{name:'继续编辑',exact:true}).click();
  assert.equal(await importHost.isChecked(),true,'settings tab switch discarded SSH import draft');
  await page.evaluate(()=>window.operationsFixture.importHold=true);
@@ -1137,7 +1202,10 @@ const settleLayout=async page=>{
  assert.deepEqual(await page.evaluate(()=>operationsFixture.calls.find(c=>c.method==='SSHImportApply').args),['/isolated/my config','d',['import-test']]);
  await page.keyboard.press('Escape');assert.equal(await dialog.count(),1);
  await page.evaluate(()=>window.operationsFixture.importRelease());
- await dialog.getByText('import-test：已保存；首次连接仍需核验指纹',{exact:true}).waitFor();
+ await dialog.getByText('已保存 1 台主机',{exact:true}).waitFor();
+ await dialog.getByText('首次连接仍需核验指纹。',{exact:true}).waitFor();
+ await dialog.getByRole('status').getByText('import-test',{exact:true}).waitFor();
+ assert.equal(await configPath.count(),0);
  await page.screenshot({path:path.join(output,'ssh-import.png')});
  await dialog.getByRole('button',{name:'关闭窗口',exact:true}).click();
  // Agent discovery leaves the input usable and surfaces partial discovery errors.
@@ -1237,12 +1305,20 @@ const settleLayout=async page=>{
  await settleLayout(page);
  await page.screenshot({path:path.join(output,'ai-setup-dark.png')});
  await page.getByRole('button',{name:'主机库',exact:true}).click();
+ await page.evaluate(()=>{const f=window.operationsFixture;f.hosts[1].jump_host_id='h3';f.emit()});
+ await library.locator('.lib-col-jump').filter({hasText:'项目外主机'}).waitFor();
  await page.screenshot({path:path.join(output,'host-library-wide.png')});
  await page.setViewportSize({width:860,height:760});
  await library.getByRole('button',{name:'巡检主机 A 更多操作',exact:true}).click();
  await page.screenshot({path:path.join(output,'host-library-narrow.png')});
  await page.keyboard.press('Escape');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
+ await page.setViewportSize({width:720,height:760});
+ await library.getByText('经 项目外主机',{exact:true}).waitFor();
+ const hostTable=library.getByRole('region',{name:'主机列表'});
+ assert.ok(await hostTable.evaluate(el=>el.scrollWidth<=el.clientWidth),'compact host table overflow');
+ assert.equal(await hostTable.locator('.lib-row.selected .sdot').count(),1);
+ await hostTable.screenshot({path:path.join(output,'host-library-compact.png')});
  // Double click restores either a closed panel or an already-open inspector.
  await page.setViewportSize({width:1280,height:900});
  await page.evaluate(()=>{

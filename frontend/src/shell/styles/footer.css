@@ -1,6 +1,6 @@
-/* ==================== ULTRA-QUIET 24px NATIVE FOOTER ==================== */
+/* ==================== STATUS FOOTER ==================== */
 .status-footer {
-  height: 24px;
+  height: 26px;
   padding: 0 10px;
   border-top: 1px solid var(--line);
   background: var(--bg-tabwell);
@@ -40,7 +40,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 19px;
+  height: 21px;
   padding: 0 5px;
   border: 0;
   border-radius: 4px;
@@ -62,7 +62,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 19px;
+  height: 21px;
   padding: 0 5px;
   color: var(--ink-3);
   font-size: 11px;

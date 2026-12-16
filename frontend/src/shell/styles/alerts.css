@@ -30,3 +30,14 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.workspace-requests { max-height: 42vh; overflow-y: auto; }
+.workspace-request { padding: 10px 14px; flex-wrap: wrap; align-items: flex-start; }
+.workspace-request > .icon { margin-top: 3px; }
+.workspace-request .global-alert-text { flex: 1 1 320px; line-height: 1.55; }
+.workspace-request .inline-actions { flex-wrap: wrap; align-self: center; margin-left: auto; max-width: 100%; }
+.workspace-request .btn, .workspace-request select.native-input { min-height: 28px; font-size: 12px; }
+.workspace-request select.native-input { width: auto; max-width: min(180px, 100%); padding-block: 3px; }
+.workspace-directory { color: var(--ink-2); }
+.workspace-directory summary { cursor: pointer; }
+.workspace-expand { color: var(--accent); margin-left: 8px; }
+.workspace-directory[open] summary .mono { display: none; }

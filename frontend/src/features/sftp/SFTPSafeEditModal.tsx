@@ -47,11 +47,6 @@ export function SFTPSafeEditModal({
     busy: isBusy,
     discard: discardDraft,
   });
-  useDirtyGuard(`sftp-safe-edit:${hostID}`, `session-files:${hostID}`, {
-    dirty,
-    busy: isBusy,
-    discard: discardDraft,
-  });
 
   const loadRemote = async () => {
     setLoading(true);

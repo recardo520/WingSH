@@ -1,5 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
-import { useI18n } from "../i18n";
+import { Icon } from "./Icon";
 
 export function ActionMenu({
   label,
@@ -8,11 +8,12 @@ export function ActionMenu({
   label: string;
   items: { label: string; onSelect: () => void; disabled?: boolean }[];
 }) {
-  const { t } = useI18n();
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <button type="button" className="btn sm" aria-label={label}>{t("更多", "More")}</button>
+        <button type="button" className="tb-icon" aria-label={label} title={label}>
+          <Icon name="more" className="lg" />
+        </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content

@@ -50,9 +50,13 @@ export function WorkspaceSheet({
 
   const requestClose = () => {
     if (busy || picking) return;
-    if (isDirty && discardAction?.type !== "close") {
-      setDiscardAction({ type: "close" });
+    if (discardAction || deleting) {
+      setDiscardAction(null);
       setDeleting(false);
+      return;
+    }
+    if (isDirty) {
+      setDiscardAction({ type: "close" });
       return;
     }
     close();
@@ -86,6 +90,7 @@ export function WorkspaceSheet({
     try {
       const chosen = await desktopCall("PickDirectory", path);
       if (chosen) {
+        setNotice("");
         setPath(chosen);
         setDiscardAction(null);
       }
@@ -108,6 +113,7 @@ export function WorkspaceSheet({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
+          if (busy || picking || deleting || discardAction || !name.trim()) return;
           setBusy(true);
           setError("");
           setNotice("");
@@ -141,45 +147,21 @@ export function WorkspaceSheet({
           }
         }}
       >
-        <div className="dialog-body">
+        <div className="dialog-body workspace-body" inert={deleting || !!discardAction} onChange={() => setNotice("")}>
           {workspaces.length > 0 && (
-            <div
-              className="seg"
-              style={{
-                flexWrap: "wrap",
-                marginBottom: "14px",
-              }}
-              role="tablist"
-              aria-label={t("选择要编辑的项目", "Select workspace to edit")}
-            >
-              {workspaces.map((w) => (
-                <button
-                  type="button"
-                  key={w.id}
-                  role="tab"
-                  aria-selected={id === w.id}
-                  className={id === w.id ? "active" : ""}
-                  disabled={busy || picking}
-                  title={w.local_path || w.name}
-                  onClick={() => requestEdit(w)}
-                >
-                  <span>{w.name}</span>
-                  <span className="num" style={{ opacity: 0.72, marginLeft: "4px" }}>
-                    {w.host_ids.length}
-                  </span>
-                </button>
-              ))}
-              <button
-                type="button"
-                role="tab"
-                aria-selected={id === ""}
-                className={id === "" ? "active" : ""}
-                disabled={busy || picking}
-                onClick={() => requestEdit(undefined)}
-              >
-                <Icon name="plus" className="sm" />
-                <span style={{ marginLeft: "3px" }}>{t("新建", "New")}</span>
-              </button>
+            <div className="workspace-picker">
+              <Icon name="folder" />
+              <select className="native-input" value={id} disabled={busy || picking}
+                aria-label={t("选择要编辑的项目", "Select workspace to edit")}
+                onChange={event => requestEdit(workspaces.find(w => w.id === event.target.value))}>
+                {!id && <option value="">{t("新建项目", "New Workspace")}</option>}
+                {workspaces.map(w => <option key={w.id} value={w.id}>
+                  {t("{name}（{count} 台主机）", "{name} ({count} hosts)", { name: w.name, count: w.host_ids.length })}
+                </option>)}
+              </select>
+              {id && <button type="button" className="btn" disabled={busy || picking} onClick={() => requestEdit()}>
+                <Icon name="plus" className="sm" />{t("新建项目", "New Workspace")}
+              </button>}
             </div>
           )}
 
@@ -229,47 +211,44 @@ export function WorkspaceSheet({
             </div>
           </div>
 
-          <div className="inset-group" style={{ marginBottom: "12px" }}>
-            <div className="inset-block">
-              <span className="insp-label">
-                {t("关联主机（已选 {count}）", "Linked hosts ({count} selected)", {
-                  count: hostIDs.length,
-                })}
-              </span>
-              <div className="privacy-hosts-scroll">
-                {hosts.length === 0 && (
-                  <p className="footnote">
-                    {t("暂无主机，可先创建项目后再添加主机。", "No hosts yet. You can create the workspace first and add hosts later.")}
-                  </p>
-                )}
-                {hosts.map((h) => (
-                  <label
-                    className="checkbox-row"
-                    key={h.id}
-                    style={{ marginBottom: 0 }}
-                  >
-                    <input
-                      type="checkbox"
-                      disabled={busy || picking}
-                      checked={hostIDs.includes(h.id)}
-                      onChange={(e) => {
-                        setDiscardAction(null);
-                        setHostIDs((ids) =>
-                          e.target.checked
-                            ? [...ids, h.id]
-                            : ids.filter((item) => item !== h.id),
-                        );
-                      }}
-                    />
-                    <span>
-                      {h.name}{" "}
-                      <span className="mono muted" style={{ fontSize: "11px" }}>
-                        {h.user}@{h.address}
-                      </span>
+          <div className="workspace-links">
+            <strong>
+              {t("关联主机（已选 {count}）", "Linked hosts ({count} selected)", {
+                count: hostIDs.length,
+              })}
+            </strong>
+            <div className="workspace-hosts">
+              {hosts.length === 0 && (
+                <p className="footnote">
+                  {t("暂无主机，可先创建项目后再添加主机。", "No hosts yet. You can create the workspace first and add hosts later.")}
+                </p>
+              )}
+              {hosts.map((h) => (
+                <label
+                  className="checkbox-row"
+                  key={h.id}
+                >
+                  <input
+                    type="checkbox"
+                    disabled={busy || picking}
+                    checked={hostIDs.includes(h.id)}
+                    onChange={(e) => {
+                      setDiscardAction(null);
+                      setHostIDs((ids) =>
+                        e.target.checked
+                          ? [...ids, h.id]
+                          : ids.filter((item) => item !== h.id),
+                      );
+                    }}
+                  />
+                  <span>
+                    {h.name}
+                    <span className="mono muted">
+                      {h.user}@{h.address}
                     </span>
-                  </label>
-                ))}
-              </div>
+                  </span>
+                </label>
+              ))}
             </div>
           </div>
 
@@ -281,7 +260,7 @@ export function WorkspaceSheet({
           </p>
 
           {id && (
-            <button type="button" className="btn sm" disabled={busy || picking || isDirty} onClick={async () => {
+            <button type="button" className="link-btn subtle workspace-revoke" disabled={busy || picking || isDirty} onClick={async () => {
               setBusy(true);
               setError("");
               setNotice("");
@@ -295,7 +274,7 @@ export function WorkspaceSheet({
             </button>
           )}
 
-          {notice && (
+          {notice && !deleting && !discardAction && (
             <p className="msg-success" role="status">
               {notice}
             </p>
@@ -349,7 +328,7 @@ export function WorkspaceSheet({
           </div>
         )}
 
-        <div className="dialog-foot">
+        {!discardAction && <div className="dialog-foot workspace-foot">
           {id && (
             <div className="dialog-foot-left">
               <button
@@ -358,6 +337,7 @@ export function WorkspaceSheet({
                 disabled={busy || picking}
                 onClick={async () => {
                   if (!deleting) {
+                    setError("");
                     setDiscardAction(null);
                     setDeleting(true);
                     return;
@@ -375,6 +355,7 @@ export function WorkspaceSheet({
                       ),
                     );
                   } catch (err) {
+                    setDeleting(false);
                     setError(errorText(err));
                   } finally {
                     setBusy(false);
@@ -395,15 +376,15 @@ export function WorkspaceSheet({
               )}
             </div>
           )}
-          <button
+          {!deleting && <button
             type="button"
             className="btn"
             disabled={busy || picking}
             onClick={requestClose}
           >
             {t("关闭", "Close")}
-          </button>
-          <button
+          </button>}
+          {!deleting && <button
             type="submit"
             className="btn primary"
             disabled={busy || picking || !name.trim()}
@@ -413,8 +394,8 @@ export function WorkspaceSheet({
               : id
                 ? t("保存修改", "Save Changes")
                 : t("创建项目", "Create Workspace")}
-          </button>
-        </div>
+          </button>}
+        </div>}
       </form>
     </Modal>
   );

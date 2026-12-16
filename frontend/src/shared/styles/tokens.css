@@ -2,74 +2,84 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Warm-neutral native macOS dark surfaces */
-  --bg-canvas: #0d0e11;
-  --bg-tabwell: #131418;
-  --bg-sidebar: #16171b;
-  --bg-sheet: #1b1c21;
-  --bg-field: #111216;
-  --bg-hover: rgba(255, 255, 255, 0.045);
-  --bg-sel: rgba(255, 255, 255, 0.078);
-  --bg-active-seg: #2b2d35;
-  --bg-popover: rgba(27, 28, 33, 0.96);
-  --bg-footer-bar: rgba(0, 0, 0, 0.14);
+  /* Cool neutral surfaces, from terminal canvas to floating panels */
+  --bg-canvas: #101319;
+  --bg-rail: #14171e;
+  --bg-tabwell: #181b23;
+  --bg-sidebar: #191c24;
+  --bg-sheet: #20242e;
+  --bg-field: #14171e;
+  --bg-hover: rgba(189, 206, 244, 0.065);
+  --bg-sel: rgba(106, 161, 255, 0.155);
+  --bg-active-seg: #343b49;
+  --bg-popover: rgba(32, 36, 47, 0.98);
+  --bg-footer-bar: rgba(11, 14, 20, 0.22);
   --bg-inset: rgba(255, 255, 255, 0.022);
-  --bg-btn: rgba(255, 255, 255, 0.055);
-  --bg-btn-hover: rgba(255, 255, 255, 0.10);
-  --bg-filter: rgba(255, 255, 255, 0.04);
-  --bg-filter-focus: rgba(255, 255, 255, 0.068);
-  --bg-seg: rgba(255, 255, 255, 0.055);
+  --bg-btn: rgba(187, 205, 241, 0.065);
+  --bg-btn-hover: rgba(187, 205, 241, 0.12);
+  --bg-filter: #13161d;
+  --bg-filter-focus: #12151c;
+  --bg-seg: rgba(4, 8, 16, 0.32);
   --bg-switch-off: rgba(255, 255, 255, 0.14);
   --bg-kbd: rgba(255, 255, 255, 0.04);
-  --bg-list-pane: rgba(22, 23, 27, 0.52);
+  --bg-list-pane: #171a22;
 
   /* Crisp hairlines & subtle optical specular */
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.125);
+  --line: rgba(184, 201, 234, 0.105);
+  --line-strong: rgba(184, 201, 234, 0.21);
   --specular: inset 0 1px 0 rgba(255, 255, 255, 0.055);
 
-  /* Quiet monochrome ink hierarchy */
-  --ink: #eceef2;
-  --ink-2: #a8adb8;
-  --ink-3: #8e94a4;
-  --ink-4: #727888;
-  --code-text: #dcdfe6;
-  --code-comment: #767d8e;
+  /* Text hierarchy */
+  --ink: #e4e8f1;
+  --ink-2: #c4cbd8;
+  --ink-3: #99a4b8;
+  --ink-4: #8793a9;
+  --code-text: #d9dfe9;
+  --code-comment: #909cb0;
 
   /* Disciplined semantic signals */
-  --accent: #3b82f6;
-  --accent-hover: #4c8ef7;
-  --accent-soft: rgba(59, 130, 246, 0.14);
-  --accent-bd: rgba(59, 130, 246, 0.34);
+  --on-accent: #101827;
+  --accent: #91b7ff;
+  --accent-hover: #a8c7ff;
+  --accent-soft: rgba(118, 168, 255, 0.14);
+  --accent-bd: rgba(129, 175, 255, 0.36);
 
-  --live: #3cc18a;
-  --live-soft: rgba(60, 193, 138, 0.12);
-  --live-bd: rgba(60, 193, 138, 0.28);
+  --live: #66d7ab;
+  --live-soft: rgba(102, 215, 171, 0.11);
+  --live-bd: rgba(102, 215, 171, 0.28);
 
-  --warn: #e5a93c;
-  --warn-soft: rgba(229, 169, 60, 0.11);
-  --warn-bd: rgba(229, 169, 60, 0.30);
+  --warn: #f2bc76;
+  --warn-soft: rgba(242, 188, 118, 0.12);
+  --warn-bd: rgba(242, 188, 118, 0.28);
 
-  --danger: #e55b5b;
-  --danger-soft: rgba(229, 91, 91, 0.11);
-  --danger-bd: rgba(229, 91, 91, 0.30);
+  --danger: #ff908d;
+  --danger-soft: rgba(255, 128, 126, 0.11);
+  --danger-bd: rgba(255, 128, 126, 0.3);
 
   --scrollbar-thumb: rgba(255, 255, 255, 0.11);
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.22);
-  --shadow-sheet: 0 28px 72px rgba(0, 0, 0, 0.74);
-  --shadow-popover: 0 16px 44px rgba(0, 0, 0, 0.62);
+  --shadow-sheet: 0 22px 64px rgba(4, 7, 14, 0.52);
+  --shadow-popover: 0 12px 32px rgba(4, 7, 14, 0.42);
   --shadow-toast: 0 8px 26px rgba(0, 0, 0, 0.52);
-  --shadow-seg: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-seg: 0 1px 2px rgba(0, 0, 0, 0.2);
   --backdrop: rgba(0, 0, 0, 0.56);
 
   /* Typography & rhythm */
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Inter", "Segoe UI", sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, "PingFang SC", monospace;
 
+  --text-caption: 11px;
+  --text-small: 12px;
+  --text-body: 13px;
+  --text-title: 15px;
+  --control-sm: 28px;
+  --control: 32px;
+  --titlebar-height: 44px;
+
   --r-xs: 4px;
   --r-sm: 6px;
   --r-md: 8px;
-  --r-lg: 11px;
+  --r-lg: 12px;
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --sb-w: 224px;
@@ -81,21 +91,22 @@
 
   /* Native macOS light surfaces */
   --bg-canvas: #ffffff;
-  --bg-tabwell: #f2f3f5;
-  --bg-sidebar: #f6f7f9;
+  --bg-rail: #f0f2f6;
+  --bg-tabwell: #f3f5f8;
+  --bg-sidebar: #f7f8fa;
   --bg-sheet: #ffffff;
   --bg-field: #ffffff;
   --bg-hover: rgba(15, 23, 42, 0.048);
-  --bg-sel: rgba(15, 23, 42, 0.085);
+  --bg-sel: rgba(46, 106, 221, 0.10);
   --bg-active-seg: #ffffff;
   --bg-popover: rgba(255, 255, 255, 0.96);
   --bg-footer-bar: rgba(15, 23, 42, 0.025);
   --bg-inset: rgba(15, 23, 42, 0.024);
   --bg-btn: #ffffff;
   --bg-btn-hover: #f3f4f6;
-  --bg-filter: rgba(15, 23, 42, 0.048);
+  --bg-filter: #ffffff;
   --bg-filter-focus: #ffffff;
-  --bg-seg: rgba(15, 23, 42, 0.06);
+  --bg-seg: #e9ecf1;
   --bg-switch-off: rgba(15, 23, 42, 0.16);
   --bg-kbd: rgba(15, 23, 42, 0.045);
   --bg-list-pane: #fafbfc;
@@ -104,27 +115,28 @@
   --line-strong: rgba(15, 23, 42, 0.15);
   --specular: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 
-  --ink: #111318;
-  --ink-2: #4b5262;
-  --ink-3: #596072;
-  --ink-4: #6e7588;
+  --ink: #171d27;
+  --ink-2: #354056;
+  --ink-3: #586478;
+  --ink-4: #606d81;
   --code-text: #1c2029;
   --code-comment: #687082;
 
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
+  --on-accent: #ffffff;
+  --accent: #285dc4;
+  --accent-hover: #1d4eb0;
   --accent-soft: rgba(37, 99, 235, 0.10);
   --accent-bd: rgba(37, 99, 235, 0.28);
 
-  --live: #15803d;
+  --live: #0c7659;
   --live-soft: rgba(21, 128, 61, 0.10);
   --live-bd: rgba(21, 128, 61, 0.26);
 
-  --warn: #b45309;
+  --warn: #904c0d;
   --warn-soft: rgba(217, 119, 6, 0.10);
   --warn-bd: rgba(217, 119, 6, 0.28);
 
-  --danger: #dc2626;
+  --danger: #c32d36;
   --danger-soft: rgba(220, 38, 38, 0.09);
   --danger-bd: rgba(220, 38, 38, 0.26);
 

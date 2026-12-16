@@ -320,10 +320,7 @@ export function AppShell() {
               {mainView === "ai-setup" && <DiagnosticsPanel />}
             </main>
 
-            <RightDock
-              onEditHost={openEditHost}
-              onAddViaJump={openAddViaJump}
-            />
+            <RightDock />
           </div>
 
           <StatusFooter />

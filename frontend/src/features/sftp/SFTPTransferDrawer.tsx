@@ -35,7 +35,6 @@ export function SFTPTransferDrawer({
     for (const xfer of transfers) {
       if (xfer.state === "awaiting_conflict") {
         conflicts++;
-        active++;
       } else if (!isTerminalTransferState(xfer.state)) {
         active++;
       } else if (xfer.state === "failed") {
@@ -125,18 +124,12 @@ export function SFTPTransferDrawer({
           <Icon name={expanded ? "chevronDown" : "chevron"} className="sm" />
           <strong>{t("传输队列", "File transfers")}</strong>
           <span className="sftp-drawer-counts num">
-            {summary.active > 0 &&
-              t("{count} 进行中", "{count} active", { count: summary.active })}
-            {summary.conflicts > 0 &&
-              t(
-                " · {count} 待确认",
-                summary.conflicts === 1 ? " · {count} conflict" : " · {count} conflicts",
-                { count: summary.conflicts },
-              )}
-            {summary.failed > 0 &&
-              t(" · {count} 失败", " · {count} failed", { count: summary.failed })}
-            {summary.done > 0 &&
-              t(" · {count} 已结束", " · {count} finished", { count: summary.done })}
+            {summary.conflicts > 0 && <span className="sftp-count-conflict">
+              {t("{count} 待确认", summary.conflicts === 1 ? "{count} conflict" : "{count} conflicts", { count: summary.conflicts })}
+            </span>}
+            {summary.active > 0 && <span>{t("{count} 进行中", "{count} active", { count: summary.active })}</span>}
+            {summary.failed > 0 && <span className="sftp-count-failed">{t("{count} 失败", "{count} failed", { count: summary.failed })}</span>}
+            {summary.done > 0 && <span>{t("{count} 已结束", "{count} finished", { count: summary.done })}</span>}
           </span>
         </button>
         <div className="inline-actions">
@@ -164,7 +157,7 @@ export function SFTPTransferDrawer({
       </div>
 
       {syncError && (
-        <div role="alert">
+        <div className="sftp-sync-error" role="alert">
           {t("传输状态未同步，请刷新状态。", "Transfer status is out of sync. Refresh status to retry.")}{" "}
           {renderMessage(syncError, locale)}
         </div>
@@ -184,14 +177,16 @@ export function SFTPTransferDrawer({
             const speed = xfer.state === "running" ? formatSpeed(xfer.speed_bps) : "";
             const isActive = !isTerminalTransferState(xfer.state);
             const isDir = xfer.scope === "directory";
-            const hasDetails =
-              Boolean(xfer.skipped_entries?.length) ||
-              Boolean(xfer.failed_entries?.length);
+            const route = xfer.direction === "upload"
+              ? `${xfer.local_path} → ${xfer.remote_path}`
+              : `${xfer.remote_path} → ${xfer.local_path}`;
+            const partialDirectoryFailure = xfer.state === "failed" && isDir && (xfer.failed_files ?? 0) > 0;
+            const detailCount = (xfer.skipped_entries?.length ?? 0) + (xfer.failed_entries?.length ?? 0);
             const detailsOpen = Boolean(expandedDetails[xfer.id]);
             return (
               <div
                 key={xfer.id}
-                className={`sftp-xfer-row state-${xfer.state}`}
+                className={`sftp-xfer-row state-${xfer.state} ${partialDirectoryFailure ? "is-partial-failure" : ""}`}
                 data-transfer-id={xfer.id}
               >
                 <div className="sftp-xfer-main">
@@ -210,7 +205,7 @@ export function SFTPTransferDrawer({
                       {xfer.file_name}
                     </span>
                     <span className={`sftp-state-badge ${xfer.state}`}>
-                      {transferStateLabels[xfer.state] ?? xfer.state}
+                      {partialDirectoryFailure ? t("部分失败", "Partially failed") : transferStateLabels[xfer.state] ?? xfer.state}
                     </span>
                     {isDir && (
                       <span className="footnote num" style={{ margin: 0 }}>
@@ -221,11 +216,6 @@ export function SFTPTransferDrawer({
                         {(xfer.skipped_files ?? 0) > 0
                           ? t(" · 跳过 {count}", " · {count} skipped", {
                               count: xfer.skipped_files,
-                            })
-                          : ""}
-                        {(xfer.failed_files ?? 0) > 0
-                          ? t(" · 失败 {count}", " · {count} failed", {
-                              count: xfer.failed_files,
                             })
                           : ""}
                       </span>
@@ -241,11 +231,9 @@ export function SFTPTransferDrawer({
                   </div>
                   <div
                     className="sftp-xfer-sub mono"
-                    title={`${xfer.local_path} ↔ ${xfer.remote_path}`}
+                    title={route}
                   >
-                    {xfer.direction === "upload"
-                      ? `${xfer.local_path} → ${xfer.remote_path}`
-                      : `${xfer.remote_path} → ${xfer.local_path}`}
+                    {route}
                     {xfer.current_file
                       ? t(" · 当前：{file}", " · Current: {file}", {
                           file: xfer.current_file,
@@ -260,53 +248,60 @@ export function SFTPTransferDrawer({
                       />
                     </div>
                   )}
-                  {xfer.state === "failed" && xfer.error && (
-                    <div className="sftp-xfer-err" role="alert">
-                      {translateBackendText(xfer.error.message, locale)}
+                  {xfer.state === "failed" && xfer.error && !partialDirectoryFailure && (
+                    <div className="sftp-xfer-err" role="alert">{translateBackendText(xfer.error.message, locale)}</div>
+                  )}
+                  {(partialDirectoryFailure || detailCount > 0) && (
+                    <div className="sftp-xfer-details-wrap">
+                      {partialDirectoryFailure && (
+                        <span role="status">
+                          {t("部分文件已完成，其余项目需要检查。", "Some files completed. Review the remaining items.")}
+                        </span>
+                      )}
+                      {detailCount > 0 && (
+                        <button
+                          type="button"
+                          className="link-btn subtle"
+                          aria-expanded={detailsOpen}
+                          onClick={() => setExpandedDetails((prev) => ({ ...prev, [xfer.id]: !prev[xfer.id] }))}
+                        >
+                          <Icon name={detailsOpen ? "chevronDown" : "chevron"} className="sm" />
+                          {detailsOpen
+                            ? t("收起明细", "Hide details")
+                            : t("查看跳过与失败明细 ({count})", "View skipped & failed details ({count})", { count: detailCount })}
+                        </button>
+                      )}
                     </div>
                   )}
-                  {hasDetails && (
-                    <div className="sftp-xfer-details-wrap">
-                      <button
-                        type="button"
-                        className="link-btn subtle"
-                        style={{ fontSize: "11px" }}
-                        onClick={() =>
-                          setExpandedDetails((prev) => ({
-                            ...prev,
-                            [xfer.id]: !prev[xfer.id],
-                          }))
-                        }
-                      >
-                        {detailsOpen
-                          ? t("收起明细", "Hide details")
-                          : t("查看跳过与失败明细", "View skipped & failed details")}{" "}
-                        (
-                        {(xfer.skipped_entries?.length ?? 0) +
-                          (xfer.failed_entries?.length ?? 0)}
-                        )
-                      </button>
-                      {detailsOpen && (
-                        <div className="sftp-xfer-details mono">
-                          {(xfer.failed_entries ?? []).map((fe, idx) => (
-                            <div key={`f-${idx}`} className="sftp-detail-err">
-                              {t("[失败]", "[Failed]")} {fe.path}:{" "}
-                              {translateBackendText(fe.message, locale)}
-                            </div>
-                          ))}
-                          {(xfer.skipped_entries ?? []).map((msg, idx) => (
-                            <div key={`s-${idx}`} className="sftp-detail-skip">
-                              {t("[跳过]", "[Skipped]")}{" "}
-                              {translateBackendText(msg, locale)}
-                            </div>
-                          ))}
+                  {detailCount > 0 && detailsOpen && (
+                    <div className="sftp-xfer-details mono">
+                      {(xfer.failed_entries ?? []).map((fe, idx) => (
+                        <div key={`f-${idx}`} className="sftp-detail-err">
+                          {t("[失败]", "[Failed]")} {fe.path}:{" "}
+                          {translateBackendText(fe.message, locale)}
                         </div>
-                      )}
+                      ))}
+                      {(xfer.skipped_entries ?? []).map((msg, idx) => (
+                        <div key={`s-${idx}`} className="sftp-detail-skip">
+                          {t("[跳过]", "[Skipped]")}{" "}
+                          {translateBackendText(msg, locale)}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
 
-                <div className="sftp-xfer-actions">
+                <div className="sftp-xfer-actions" role="group" aria-label={t("{file} 传输操作", "Transfer actions for {file}", { file: xfer.file_name })}>
+                  {(xfer.state === "failed" || xfer.state === "canceled") && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={busyId === xfer.id}
+                      onClick={() => void retryTransfer(xfer)}
+                    >
+                      {t("重试", "Retry")}
+                    </button>
+                  )}
                   {xfer.state === "awaiting_conflict" && (
                     <button
                       type="button"
@@ -324,16 +319,6 @@ export function SFTPTransferDrawer({
                       onClick={() => void cancelTransfer(xfer)}
                     >
                       {t("取消", "Cancel")}
-                    </button>
-                  )}
-                  {(xfer.state === "failed" || xfer.state === "canceled") && (
-                    <button
-                      type="button"
-                      className="btn sm"
-                      disabled={busyId === xfer.id}
-                      onClick={() => void retryTransfer(xfer)}
-                    >
-                      {t("重试", "Retry")}
                     </button>
                   )}
                   {xfer.state === "completed" && xfer.direction === "download" && (

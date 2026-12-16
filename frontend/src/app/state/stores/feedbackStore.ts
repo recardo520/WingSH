@@ -90,6 +90,10 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
   copyText: async (text, label, key = "") => {
     clearTimeout(copyTimer);
     set({ copiedKey: "" });
+    if (!navigator.clipboard?.writeText) {
+      get().pushToast(message("剪贴板不可用，请检查应用的剪贴板权限。", "Clipboard unavailable. Check the app’s clipboard permissions."), "error");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(text);
       clearTimeout(copyTimer);
@@ -97,7 +101,10 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
       copyTimer = setTimeout(() => set({ copiedKey: "" }), 1800);
       get().pushToast(label);
     } catch (e) {
-      set({ error: message("复制失败：{error}", "Copy failed: {error}", { error: backendMessage(errorText(e)) }) });
+      const reason = e instanceof DOMException && e.name === "NotAllowedError"
+        ? message("无法复制，请允许应用访问剪贴板。", "Allow clipboard access to copy this content.")
+        : message("复制失败：{error}", "Copy failed: {error}", { error: backendMessage(errorText(e)) });
+      get().pushToast(reason, "error");
     }
   },
 

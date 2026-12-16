@@ -142,7 +142,7 @@ export function ApprovalDock({ preferredJobId }: { preferredJobId?: string }) {
     }
     const jid = currentJob.job_id;
     const digest = detail.job.execution_digest;
-    const title = jobName(currentJob);
+    const title = `${targetHost?.name ?? currentJob.host_id} · ${jobName(currentJob)}`;
     setReviewedDigest("");
     void action(`job:${jid}`, async () => {
       await desktopCall("Approve", jid, digest, allow);
@@ -273,16 +273,13 @@ export function ApprovalDock({ preferredJobId }: { preferredJobId?: string }) {
                 role="tab"
                 aria-selected={active}
                 className={`appr-qtab ${active ? "active" : ""}`}
+                title={[jobName(j), h?.name ?? j.host_id, j.file_apply?.path].filter(Boolean).join(" · ")}
                 onClick={() => setSelectedJobId(j.job_id)}
               >
                 {h?.production && <span className="prod-dot" />}
-                <span>
-                  {j.file_apply
-                    ? t("文件", "File")
-                    : j.inspection
-                      ? t("巡检", "Inspect")
-                      : t("脚本", "Script")}{" "}
-                  · {h?.name ?? j.host_id}
+                <span className="appr-qtab-text">
+                  <span className="appr-qtab-name">{jobName(j)}</span>
+                  <span className="appr-qtab-host">{h?.name ?? j.host_id}</span>
                 </span>
               </button>
             );

@@ -80,6 +80,7 @@
   gap: 16px;
   min-height: 36px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 .sub-tab {
   position: relative;
@@ -88,7 +89,7 @@
   border: 0;
   background: transparent;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--text-body);
   font-weight: 500;
   cursor: pointer;
   display: inline-flex;
@@ -128,7 +129,8 @@
   color: var(--ink-2);
 }
 .sub-tab[aria-selected="true"] {
-  color: var(--ink);
+  color: var(--accent);
+  font-weight: 600;
 }
 .sub-tab[aria-selected="true"]::after {
   content: "";
@@ -147,13 +149,13 @@
   margin: 0;
 }
 .kv-grid dt {
-  font-size: 11px;
+  font-size: var(--text-small);
   color: var(--ink-3);
   margin-bottom: 2px;
 }
 .kv-grid dd {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--text-body);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -163,3 +165,45 @@
 .job-result-line + .job-result-line, .job-result-error { margin-top: 6px; }
 .job-result-error { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
 .job-result-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+@container history-page (max-width: 740px) {
+  .history-subpage .history-topbar { gap: 6px; padding: 8px 12px; }
+  .history-subpage .history-topbar-actions { max-width: 100%; flex-wrap: wrap; }
+  .history-subpage .history-filterbar { padding: 6px 12px; }
+  .history-subpage .history-filters { flex: 1 1 300px; }
+  .history-filters select.history-select { min-width: 0; width: 0; flex: 1 1 70px; padding-right: 19px; }
+  .history-filters select.history-select:nth-child(2) { flex-grow: 2; }
+  .md-list-pane .feed-top:has(time) { flex-wrap: wrap; gap: 2px; }
+  .md-list-pane .feed-top:has(time) .feed-title { flex-basis: 100%; }
+  .md-list-pane .feed-top:has(time) .feed-right { max-width: none; width: 100%; justify-content: space-between; }
+}
+
+/* Diagnostics export keeps the current step and its result together. */
+.report-body { display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
+.report-heading, .report-saved { display: flex; align-items: center; gap: 10px; }
+.report-heading { flex-wrap: wrap; }
+.report-heading .inline-actions { margin-left: auto; }
+.report-body .muted, .report-body .footnote { font-size: 12px; }
+.report-body .report-jobs, .report-body textarea {
+  flex: 1;
+  min-height: 100px;
+  overflow: auto;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+}
+.report-jobs label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.6fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.report-jobs input { margin: 0; accent-color: var(--accent); }
+.report-jobs label + label { border-top: 1px solid var(--line); }
+.report-jobs label:hover { background: var(--bg-hover); }
+.report-jobs label:has(:checked) { background: var(--bg-sel); }
+.report-body textarea { resize: none; background: var(--bg-inset); padding: 14px; line-height: 1.65; }
+.report-body :is(.msg-warn, .msg-error) { margin: 0; }
+.report-saved { color: var(--live); }
+.report-foot { flex-wrap: wrap; }
+.report-foot .btn.plain { order: -1; margin-right: auto; }

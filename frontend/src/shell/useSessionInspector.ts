@@ -22,7 +22,6 @@ import {
   useActiveTerminal,
   useNavigationStore,
   useSessionActions,
-  useSessionsStore,
 } from "../app/state/tabsStore";
 import { message } from "../shared/i18n";
 
@@ -51,8 +50,6 @@ export function useSessionInspector() {
   const setDockMode = useNavigationStore((s) => s.setDockMode);
   const openPrivacy = useNavigationStore((s) => s.openPrivacy);
   const openHostTasks = useNavigationStore((s) => s.openHostTasks);
-  const openHostFiles = useSessionsStore((s) => s.openHostFiles);
-  const openHostTools = useSessionsStore((s) => s.openHostTools);
   const { openNewTerminal } = useSessionActions();
 
   const [confirmAuto, setConfirmAuto] = useState(false);
@@ -216,8 +213,6 @@ export function useSessionInspector() {
     setDockMode,
     openPrivacy,
     openHostTasks,
-    openHostFiles,
-    openHostTools,
     openNewTerminal,
     confirmAuto,
     setConfirmAuto,
@@ -251,8 +246,4 @@ export function useSessionInspector() {
     setPolicy,
   };
 }
-export type SessionInspectorModel = ReturnType<typeof useSessionInspector> & SessionInspectorProps & { activeHost: Host };
-export interface SessionInspectorProps {
-  onEditHost: (host: Host) => void;
-  onAddViaJump: (jumpHost: Host) => void;
-}
+export type SessionInspectorModel = ReturnType<typeof useSessionInspector> & { activeHost: Host };

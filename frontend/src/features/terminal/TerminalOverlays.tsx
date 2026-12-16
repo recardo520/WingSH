@@ -29,98 +29,67 @@ export function TerminalCollabStrip({
   const [shieldRead, setShieldRead] = useState(true);
   if (terminal.state !== "ready") return null;
 
-  if (terminal.control_mode === "ai_active") {
-    return (
-      <div className="term-ai-strip" role="status">
-        <span>
-          {t(
-            "{caller} 正在操作此终端 · 键盘已锁定",
-            "{caller} is controlling this terminal · Keyboard locked",
-            { caller: formatAICaller(terminal.bound_caller) },
-          )}
-        </span>
-        <div className="term-ai-strip-actions">
+  const aiActive = terminal.control_mode === "ai_active";
+  if (!aiActive && terminal.control_mode !== "human_assisting") return null;
+
+  return (
+    <div className={`term-ai-strip ${aiActive ? "is-ai" : "is-human"}`}>
+      <div className="term-ai-status" role="status">
+        <Icon name={aiActive ? "lock" : terminal.ai_read_paused ? "shield" : "eye"} />
+        <span>{aiActive ? t(
+          "{caller} 正在操作此终端 · 键盘已锁定",
+          "{caller} is controlling this terminal · Keyboard locked",
+          { caller: formatAICaller(terminal.bound_caller) },
+        ) : terminal.ai_read_paused
+          ? t("你正在操作 · AI 已暂停查看和输入", "You are in control · AI viewing and input are paused")
+          : t("你正在操作 · AI 可查看屏幕，输入已暂停", "You are in control · AI can view the screen; AI input is paused")}</span>
+      </div>
+      <div className="term-ai-strip-actions">
+        {aiActive && (
           <label
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "4px",
-              fontSize: "11.5px",
-              cursor: "pointer",
-            }}
+            className="term-ai-shield"
             title={t(
               "接管协助输入密码或敏感信息时，暂停 AI 读屏与相关历史补读",
               "Pause AI screen reading and history catch-up while entering passwords or sensitive input",
             )}
           >
-            <input
-              type="checkbox"
-              checked={shieldRead}
-              onChange={(e) => setShieldRead(e.target.checked)}
-            />
-            <span>{t("协助时隐藏屏幕", "Hide screen while assisting")}</span>
+            <input type="checkbox" checked={shieldRead} onChange={(e) => setShieldRead(e.target.checked)} />
+            {t("接管时暂停 AI 读屏", "Pause AI viewing during takeover")}
           </label>
+        )}
+        <div className="term-ai-buttons">
+          {aiActive ? (
+            <button
+              type="button"
+              className="btn sm primary"
+              title={t("临时接管键盘，完成后可让 AI 继续", "Take over the keyboard temporarily, then resume AI")}
+              disabled={busy}
+              onClick={() => {
+                onHumanTakeover(shieldRead);
+                requestAnimationFrame(() => onFocusTerminal());
+              }}
+            >
+              {t("我来处理", "Take over")}
+            </button>
+          ) : (
+            <button type="button" className="btn sm primary" disabled={busy} onClick={onResumeAI}>
+              {t("让 AI 继续", "Let AI continue")}
+            </button>
+          )}
           <button
             type="button"
-            className="btn sm warn"
+            className="btn sm term-ai-revoke"
             disabled={busy}
-            onClick={() => {
-              onHumanTakeover(shieldRead);
-              requestAnimationFrame(() => onFocusTerminal());
-            }}
-          >
-            {t("我来处理", "Take over")}
-          </button>
-          <button
-            type="button"
-            className="link-btn danger"
-            disabled={busy}
+            title={t("撤销 AI 控制并禁止它读屏或再次接管", "Revoke AI control and block AI viewing and takeover")}
             onClick={onRevokeAI}
           >
+            <Icon name="lock" className="sm" />
             {t("收回并锁定", "Revoke & lock")}
           </button>
         </div>
       </div>
-    );
-  }
-
-  if (terminal.control_mode === "human_assisting") {
-    return (
-      <div
-        className="term-ai-strip"
-        role="status"
-        style={{
-          background: "var(--accent-soft)",
-          borderBottomColor: "var(--line)",
-          color: "var(--ink)",
-        }}
-      >
-        <span>{terminal.ai_read_paused
-          ? t("你正在操作 · AI 已暂停查看和输入", "You are in control · AI viewing and input are paused")
-          : t("你正在操作 · AI 可查看屏幕，输入已暂停", "You are in control · AI can view the screen; AI input is paused")}</span>
-        <div className="term-ai-strip-actions">
-          <button
-            type="button"
-            className="btn sm primary"
-            disabled={busy}
-            onClick={onResumeAI}
-          >
-            {t("让 AI 继续", "Let AI continue")}
-          </button>
-          <button
-            type="button"
-            className="link-btn danger"
-            disabled={busy}
-            onClick={onRevokeAI}
-          >
-            {t("收回并锁定", "Revoke & lock")}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return null;
+    </div>
+  );
 }
 
 export function TerminalStatusOverlays({

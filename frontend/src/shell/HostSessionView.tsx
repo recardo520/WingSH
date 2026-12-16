@@ -8,6 +8,7 @@ import {
   type Host,
   type TerminalView,
 } from "../api";
+import { useActiveTabScroll } from "./useActiveTabScroll";
 import { EmptyState } from "../shared/ui/EmptyState";
 import { Icon } from "../shared/ui/Icon";
 import { useI18n } from "../shared/i18n";
@@ -183,7 +184,7 @@ export const HostSessionView = memo(function HostSessionView({
 
   const isTerminalMode = session.view === "terminal";
   const isFilesMode = session.view === "files";
-  const isOpsMode = session.view === "ops";
+  const terminalTabs = useActiveTabScroll(visible && isTerminalMode ? activeTerm?.id : undefined);
 
   const sftpActiveCount = useSFTPTransferStore(
     (s) => countHostTransferBadges(s, host.id).active,
@@ -198,7 +199,6 @@ export const HostSessionView = memo(function HostSessionView({
       aria-label={t("{name} 会话工作区", "{name} session workspace", { name: host.name })}
       hidden={!visible}
     >
-      {/* Slim 34px Host Session Strip: scrollable terminals + pinned Files/Status + compact controls */}
       <div className="session-strip">
         <div
           className="session-subtabs"
@@ -222,7 +222,7 @@ export const HostSessionView = memo(function HostSessionView({
             tabs[next]?.click();
           }}
         >
-          <div className="session-term-tabs">
+          <div className="session-term-tabs" ref={terminalTabs}>
           {hostTerminals.map((term) => {
             const num = getTerminalNumber(term.id);
             const selected = isTerminalMode && activeTerm?.id === term.id;
@@ -352,6 +352,7 @@ export const HostSessionView = memo(function HostSessionView({
               </div>
             );
           })}
+          </div>
 
           <button
             type="button"
@@ -367,41 +368,33 @@ export const HostSessionView = memo(function HostSessionView({
             <Icon name="terminalPlus" className="sm" />
             {hostTerminals.length === 0 && <span>{t("新建终端", "New terminal")}</span>}
           </button>
-          </div>
 
           <div className="session-fixed-tabs">
-          <span className="stab-sep" aria-hidden="true" />
+            <span className="stab-sep" aria-hidden="true" />
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isFilesMode}
-            className={`stab ${isFilesMode ? "active" : ""}`}
-            onClick={() => setSessionView(host.id, "files")}
-          >
-            <Icon name="folder" className="sm" />
-            <span className="stab-label">{t("文件", "Files")}</span>
-            {sftpConflictCount > 0 ? (
-              <span className="stab-pill warn num">
-                {t("{n} 冲突", "{n} conflicts", { n: sftpConflictCount })}
-              </span>
-            ) : sftpActiveCount > 0 ? (
-              <span className="stab-pill accent num">{sftpActiveCount}</span>
-            ) : null}
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isOpsMode}
-            className={`stab ${isOpsMode ? "active" : ""}`}
-            onClick={() => setSessionView(host.id, "ops")}
-          >
-            <Icon name="activity" className="sm" />
-            <span className="stab-label">{t("状态", "Status")}</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isFilesMode}
+              className={`stab ${isFilesMode ? "active" : ""}`}
+              onClick={() => setSessionView(host.id, "files")}
+            >
+              <Icon name="folder" className="sm" />
+              <span className="stab-label">{t("文件", "Files")}</span>
+              {sftpConflictCount > 0 ? (
+                <span className="stab-pill warn num">
+                  {t("{n} 冲突", "{n} conflicts", { n: sftpConflictCount })}
+                </span>
+              ) : sftpActiveCount > 0 ? (
+                <span className="stab-pill accent num">{sftpActiveCount}</span>
+              ) : null}
+            </button>
           </div>
         </div>
+
+        {isReady && (
+          <HostPulse key={primaryReadyConnId} connectionID={primaryReadyConnId} visible={visible && !closingSession} />
+        )}
 
         <div className="session-strip-right">
           <button
@@ -673,29 +666,6 @@ export const HostSessionView = memo(function HostSessionView({
             visible={visible && isFilesMode}
             disabled={closingSession}
           />
-        </div>
-
-        {/* Host Status sub-view */}
-        <div
-          className="page-wrap"
-          hidden={!isOpsMode}
-          style={{ overflowY: "auto", padding: "16px 20px", gap: "14px" }}
-          aria-label={t("{name} 状态", "{name} status", { name: host.name })}
-        >
-          {!primaryReadyConnId && (
-            <div className="msg-notice" role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", margin: 0 }}>
-              <span>{t("连接主机后即可查看服务器实时状态。", "Connect to this host to view live server status.")}</span>
-              <button
-                type="button"
-                className="btn sm primary"
-                disabled={connState === "connecting"}
-                onClick={() => void connectHost(host, { autoOpenTerminal: false })}
-              >
-                {connState === "connecting" ? t("正在连接…", "Connecting…") : t("连接主机", "Connect")}
-              </button>
-            </div>
-          )}
-          <HostPulse key={primaryReadyConnId} connectionID={primaryReadyConnId} visible={visible && isOpsMode} />
         </div>
       </div>
     </section>

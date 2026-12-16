@@ -62,7 +62,7 @@ export function useSidebarTree({
   const activeTerminal = useActiveTerminal();
   const focusTerminal = useSessionsStore((s) => s.focusTerminal);
   const openHostFiles = useSessionsStore((s) => s.openHostFiles);
-  const openHostTools = useSessionsStore((s) => s.openHostTools);
+  const focusSession = useSessionsStore((s) => s.focusSession);
   const { openNewTerminal, focusOrOpenHost } = useSessionActions();
 
   const [viewMode, setViewMode] = useState<"projects" | "attention" | "activity">("projects");
@@ -366,7 +366,7 @@ export function useSidebarTree({
     activeTerminal,
     focusTerminal,
     openHostFiles,
-    openHostTools,
+    focusSession,
     openNewTerminal,
     focusOrOpenHost,
     viewMode,

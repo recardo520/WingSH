@@ -8,14 +8,14 @@
   background: var(--bg-canvas);
 }
 
-/* Single 38px Native Flush Tab Bar */
+/* Host tabs share the title bar with the sidebar and window controls. */
 .tabbar {
-  height: 38px;
+  height: var(--titlebar-height);
   background: var(--bg-tabwell);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: flex-end;
-  padding: 0 8px 0 6px;
+  padding: 0 10px 0 8px;
   gap: 4px;
   flex: none;
   --wails-draggable: drag;
@@ -31,15 +31,17 @@
   padding-left: 8px;
 }
 
-.tabs-scroll {
+.tabbar-sessions, .tabs-scroll {
   display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  flex: 1;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
   height: 100%;
+}
+.tabbar-sessions { flex: 1; }
+.tabs-scroll:empty { display: none; }
+.tabs-scroll {
   overflow-x: auto;
-  padding-top: 6px;
   scrollbar-width: none;
 }
 .tabs-scroll::-webkit-scrollbar {
@@ -51,42 +53,39 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 32px;
-  min-width: 108px;
-  max-width: 214px;
-  padding: 0 8px 0 11px;
-  border-radius: 7px 7px 0 0;
-  border: 1px solid transparent;
-  border-bottom: 0;
+  height: 34px;
+  min-width: 112px;
+  max-width: 256px;
+  padding: 0 7px 0 11px;
+  border: 0;
   background: transparent;
   color: var(--ink-3);
-  font-size: 12px;
-  font-weight: 450;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   flex: none;
   --wails-draggable: no-drag;
   transition: background 110ms, color 110ms;
+  border-radius: var(--r-md);
 }
+.gtab:focus-visible { outline-offset: -2px; }
 .gtab:hover {
   background: var(--bg-hover);
   color: var(--ink-2);
 }
 .gtab.active {
-  background: var(--bg-canvas);
-  border-color: var(--line);
+  background: var(--bg-active-seg);
+  box-shadow: var(--shadow-seg);
   color: var(--ink);
-  font-weight: 500;
-  margin-bottom: -1px;
-  height: 33px;
-  padding-bottom: 1px;
+  font-weight: 600;
 }
 .gtab-ws {
-  font-size: 10.5px;
+  font-size: var(--text-caption);
   color: var(--ink-4);
   padding: 0 4px;
   border-radius: 3px;
   background: var(--bg-hover);
-  max-width: 68px;
+  max-width: 54px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -100,15 +99,16 @@
   white-space: nowrap;
 }
 .gtab-ai {
-  font-size: 10px;
-  line-height: 15px;
-  padding: 0 4px;
+  font-size: var(--text-caption);
+  line-height: 18px;
+  padding: 0 5px;
   border-radius: 4px;
   background: var(--warn-soft);
   color: var(--warn);
   font-weight: 600;
   flex: none;
 }
+.gtab:has(.gtab-ai) { max-width: 280px; }
 .gtab-ai.subtle {
   background: var(--accent-soft);
   color: var(--accent);
@@ -118,7 +118,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
+  height: var(--control);
   padding: 0 9px;
   border: 0;
   border-radius: var(--r-sm);
@@ -130,6 +130,12 @@
   flex: none;
   --wails-draggable: no-drag;
   transition: background 110ms, color 110ms;
+  max-width: 100%;
+}
+.tabbar-open-session span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tabbar-open-session:hover,
 .tabbar-open-session.active {
@@ -142,8 +148,8 @@
   gap: 2px;
 }
 .gtab-close {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -156,6 +162,7 @@
   cursor: pointer;
   flex: none;
 }
+.gtab:focus-within .gtab-close,
 .gtab:hover .gtab-close,
 .gtab.active .gtab-close {
   opacity: 1;
@@ -166,6 +173,7 @@
 }
 
 .tabbar-plus {
+  flex: none;
   align-self: center;
   --wails-draggable: no-drag;
 }
@@ -174,24 +182,25 @@
   align-self: center;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding-left: 6px;
+  gap: 4px;
+  padding-left: 8px;
   border-left: 1px solid var(--line);
   flex: none;
   --wails-draggable: no-drag;
 }
+.tabbar-tools .tb-icon:has(.tb-badge) {
+  width: auto;
+  gap: 4px;
+  padding: 0 5px;
+}
 .tb-badge {
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3.5px;
-  border-radius: 999px;
-  background: var(--warn);
-  color: #140f04;
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 14px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 18px;
   text-align: center;
 }

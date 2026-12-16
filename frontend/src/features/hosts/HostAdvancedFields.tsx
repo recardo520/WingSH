@@ -70,7 +70,6 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
                 >
                   <input
                     type="checkbox"
-                    className="sr-only"
                     disabled={busy}
                     checked={selected}
                     onChange={(e) =>
@@ -81,7 +80,6 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
                       )
                     }
                   />
-                  {selected && <Icon name="check" className="sm" />}
                   <span>{w.name}</span>
                 </label>
               );
@@ -100,8 +98,8 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
         </summary>
         <div className="disclosure-body host-disclosure-body-stack">
           <div className="field">
-            <label>{t("最大并发通道数（2–64）", "Max concurrent channels (2–64)")}</label>
-            <input
+            <label htmlFor="host-channel-budget">{t("最大并发通道数（2–64）", "Max concurrent channels (2–64)")}</label>
+            <input id="host-channel-budget"
               className="no-spin"
               name="channel_budget"
               type="number"
@@ -109,12 +107,12 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
               max="64"
               value={channelBudget}
               onChange={(e) => setChannelBudget(e.target.value)}
-              placeholder={t("默认 6（同时打开的终端和命令数）", "Default 6 (simultaneous terminals and commands)")}
+              placeholder={t("默认 6", "Default 6")}
             />
             <p className="footnote">
               {t(
-                "默认 6；决定单条 SSH 连接上同时打开的终端、命令与文件传输通道上限。",
-                "Default 6. Controls the maximum concurrent terminals, commands, and file transfers on a single SSH connection.",
+                "决定单条 SSH 连接上同时打开的终端、命令与文件传输通道上限。",
+                "Controls the maximum concurrent terminals, commands, and file transfers on a single SSH connection.",
               )}
             </p>
           </div>
@@ -138,9 +136,9 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
               </p>
             )}
             <div className="field">
-              <label>{t("known_hosts 文件路径（只读导入）", "known_hosts file path (read-only import)")}</label>
+              <label htmlFor="host-known-path">{t("known_hosts 文件路径（只读导入）", "known_hosts file path (read-only import)")}</label>
               <div className="input-with-btn">
-                <input
+                <input id="host-known-path"
                   value={khPath}
                   disabled={busy || khBusy || picking !== ""}
                   onChange={(e) => setKhPath(e.target.value)}
@@ -159,8 +157,8 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
               </div>
             </div>
             <div className="field">
-              <label>{t("目标公钥 SHA256 指纹", "Target public key SHA256 fingerprint")}</label>
-              <input
+              <label htmlFor="host-kh-fingerprint">{t("目标公钥 SHA256 指纹", "Target public key SHA256 fingerprint")}</label>
+              <input id="host-kh-fingerprint"
                 value={khFingerprint}
                 disabled={busy || khBusy || picking !== ""}
                 onChange={(e) => setKhFingerprint(e.target.value)}

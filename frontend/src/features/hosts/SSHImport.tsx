@@ -1,9 +1,11 @@
+import * as Tabs from "@radix-ui/react-tabs";
 import { useState } from "react";
 import { desktopCall, errorText } from "../../api";
 import type { core_SSHImportPreview, core_SSHImportResult } from "../../api/desktopContract";
 import { translateBackendText, useI18n, type Locale } from "../../shared/i18n";
 import { useCoreActions } from "../../app/state/coreStore";
-import { useDirtyGuard } from "../../app/state/stores/dirtyGuardStore";
+import { useDirtyGuard, useScopeBusy } from "../../app/state/stores/dirtyGuardStore";
+import { Icon } from "../../shared/ui/Icon";
 import { HostTransfer } from "./HostTransfer";
 
 // Match the effective HostName, not a user-defined alias or the SSH username.
@@ -47,9 +49,10 @@ function previewWarnings(warnings: string[] | null, locale: Locale) {
   return messages;
 }
 
-export function SSHImport({ guardScope = "settings" }: { guardScope?: string } = {}) {
+export function SSHImport({ guardScope = "settings", inert }: { guardScope?: string; inert?: boolean } = {}) {
   const { t, locale } = useI18n();
   const { refresh } = useCoreActions();
+  const scopeBusy = useScopeBusy(guardScope);
   const [path, setPath] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [showGit, setShowGit] = useState(false);
@@ -119,47 +122,81 @@ export function SSHImport({ guardScope = "settings" }: { guardScope?: string } =
     }
   };
 
-  return <><HostTransfer guardScope={guardScope} /><div className="inset-group ops-form ssh-import"><div className="inset-block">
-    <h3>{t("SSH 配置导入与手动同步", "SSH Config Import & Manual Sync")}</h3>
-    <p className="footnote">{t("选择配置文件即可预览，或留空后点击「读取并预览」使用默认配置。只导入或同步勾选的主机。", "Choose a file to preview it, or leave the path blank and click Load & Preview to use the default config. Only checked hosts are imported or synced.")}</p>
-    <div className="field">
-      <label htmlFor="ssh-import-path">{t("配置路径", "Config path")}</label>
-      <div className="input-with-btn">
-        <input id="ssh-import-path" className="native-input" value={path} disabled={busy} onChange={e => changePath(e.target.value)} placeholder={t("留空使用 ~/.ssh/config", "Leave blank for ~/.ssh/config")} />
-        <button type="button" className="btn sm" disabled={busy} onClick={() => void load(true)}>{t("选择文件…", "Choose file…")}</button>
-        <button type="button" className="btn sm" disabled={busy} onClick={() => void load(false)}>{busy ? t("处理中…", "Loading…") : t("读取并预览", "Load & Preview")}</button>
-      </div>
-    </div>
-    {preview && <>
-      {preview.path !== path && <p className="mono footnote">{preview.path}</p>}
-      {preview.warnings?.map((warning, index) => <p className="msg-warn" key={index} role="status">{translateBackendText(warning, locale)}</p>)}
-      <div className="ssh-import-actions">
-        {gitCount > 0 && (
-          <button type="button" className="link-btn subtle" aria-expanded={showGit} disabled={busy} onClick={toggleGit}>
-            {showGit ? t("收起 Git 服务 ({count})", "Hide Git services ({count})", { count: gitCount }) : t("显示 Git 服务 ({count})", "Show Git services ({count})", { count: gitCount })}
-          </button>
-        )}
-        {selectableAliases.length > 1 && (
-          <button type="button" className="link-btn subtle" disabled={busy} onClick={() => setSelected(allSelected ? [] : selectableAliases)}>
-            {allSelected ? t("取消全选", "Clear selection") : t("全选可用 ({count})", "Select all ({count})", { count: selectableAliases.length })}
-          </button>
-        )}
-      </div>
-      {!candidates.length && <p className="footnote">{t("未找到可导入的具体主机（通配项仅作为默认参数）。", "No concrete hosts found to import (wildcard blocks apply only as defaults).")}</p>}
-      {visible.map(candidate => <div className="inset-block" key={candidate.alias}>
-        <label>
-          <input type="checkbox" disabled={busy || !candidate.supported || Boolean(candidate.conflict)} checked={selected.includes(candidate.alias)} onChange={e => setSelected(values => e.target.checked ? [...values, candidate.alias] : values.filter(value => value !== candidate.alias))} />
-          <strong>{candidate.alias}</strong> · {candidate.conflict || !candidate.supported
-            ? t("不可导入", "Unavailable")
-            : candidate.existing_id ? t("同步已导入主机", "Update imported host") : t("待导入", "Pending import")}
-        </label>
-        <p className="mono footnote">{candidate.user}@{candidate.address}:{candidate.port}{candidate.jump ? t(" 经 {jump}", " via {jump}", { jump: candidate.jump }) : ""}</p>
-        {candidate.conflict && <p className="msg-error">{translateBackendText(candidate.conflict, locale)}</p>}
-        {previewWarnings(candidate.warnings, locale).map(warning => <p className="footnote" key={warning}>{warning}</p>)}
-      </div>)}
-      {visible.length > 0 && <button type="button" className="btn primary" disabled={busy || !selected.length} onClick={() => void apply()}>{t("导入 / 同步所选 {count} 台主机", "Import / Sync {count} Selected", { count: selected.length })}</button>}
-    </>}
-    {result.map(item => <p key={item.alias} className={item.error ? "msg-error" : "msg-notice"}>{item.alias}{t("：", ": ")}{item.error ? translateBackendText(item.error, locale) : t("已保存；首次连接仍需核验指纹", "Saved; fingerprint verification is still required on first connection")}</p>)}
-    {error && <p className="msg-error" role="alert">{translateBackendText(error, locale)}</p>}
-  </div></div></>;
+  return <Tabs.Root className="transfer-pane" defaultValue="import" inert={inert}>
+    <Tabs.List className="transfer-tabs" aria-label={t("主机导入与导出", "Host Import & Export")}>
+      <Tabs.Trigger disabled={scopeBusy} value="import"><Icon name="download" />{t("导入主机", "Import hosts")}</Tabs.Trigger>
+      <Tabs.Trigger disabled={scopeBusy} value="export"><Icon name="upload" />{t("导出主机", "Export hosts")}</Tabs.Trigger>
+      <Tabs.Trigger disabled={scopeBusy} value="ssh"><Icon name="terminal" />{t("SSH 配置", "SSH config")}</Tabs.Trigger>
+    </Tabs.List>
+    <HostTransfer guardScope={guardScope} />
+    <Tabs.Content value="ssh" className="transfer-body ops-form ssh-import" aria-busy={busy}>
+      {!preview && result.length > 0 ? <div className="transfer-result">
+        <div role="status">
+          <span className="transfer-check"><Icon name="check" /></span>
+          <h3>{t("已保存 {count} 台主机", "Saved {count} hosts", { count: result.length })}</h3>
+          <p className="footnote">{t("首次连接仍需核验指纹。", "Verify the fingerprint on first connection.")}</p>
+          <p className="mono footnote">{result.map(item => item.alias).join(t("、", ", "))}</p>
+        </div>
+        <button type="button" className="btn plain" disabled={busy} onClick={() => changePath("")}>{t("继续导入", "Import another file")}</button>
+      </div> : <>
+        {!preview && <div className="transfer-intro">
+          <Icon name="terminal" />
+          <div>
+            <h3>{t("从 SSH 配置导入或同步", "Import or sync from SSH config")}</h3>
+            <p className="footnote">{t("预览后可选择新增主机，或同步已导入的主机。", "Preview the file to add hosts or update previously imported hosts.")}</p>
+          </div>
+        </div>}
+        <div className="field">
+          <label htmlFor="ssh-import-path">{t("配置文件", "Config file")}</label>
+          <div className="input-with-btn">
+            <div className="ssh-path">
+              <input id="ssh-import-path" className="native-input mono" value={path} disabled={busy}
+                onChange={e => changePath(e.target.value)} placeholder="~/.ssh/config" aria-describedby="ssh-path-help" />
+              <button type="button" className="tb-icon" disabled={busy} onClick={() => void load(true)}
+                aria-label={t("选择文件…", "Choose file…")} title={t("选择文件并预览", "Choose a file to preview")}>
+                <Icon name="folderOpen" />
+              </button>
+            </div>
+            <button type="button" className={preview && visible.length ? "btn" : "btn primary"} disabled={busy} onClick={() => void load(false)}>
+              {busy ? t("处理中…", "Working…") : t("读取并预览", "Load & Preview")}
+            </button>
+          </div>
+          <p className={preview ? "sr-only" : "footnote"} id="ssh-path-help">{t("留空读取 ~/.ssh/config，选择其他文件后自动预览。", "Leave blank for ~/.ssh/config. Choosing a file previews it automatically.")}</p>
+        </div>
+      </>}
+      {preview && <>
+        {preview.path !== path && <p className="mono footnote">{preview.path}</p>}
+        {preview.warnings?.map((warning, index) => <p className="msg-warn" key={index} role="status">{translateBackendText(warning, locale)}</p>)}
+        <div className="ssh-import-actions">
+          {gitCount > 0 && (
+            <button type="button" className="link-btn subtle" aria-expanded={showGit} disabled={busy} onClick={toggleGit}>
+              {showGit ? t("收起 Git 服务 ({count})", "Hide Git services ({count})", { count: gitCount }) : t("显示 Git 服务 ({count})", "Show Git services ({count})", { count: gitCount })}
+            </button>
+          )}
+          {selectableAliases.length > 1 && (
+            <button type="button" className="link-btn subtle" disabled={busy} onClick={() => setSelected(allSelected ? [] : selectableAliases)}>
+              {allSelected ? t("取消全选", "Clear selection") : t("全选可用 ({count})", "Select all ({count})", { count: selectableAliases.length })}
+            </button>
+          )}
+        </div>
+        {!candidates.length && <p className="footnote">{t("未找到可导入的具体主机（通配项仅作为默认参数）。", "No concrete hosts found to import (wildcard blocks apply only as defaults).")}</p>}
+        {visible.length > 0 && <div className="ssh-choices" role="group" aria-label={t("选择要导入或同步的主机", "Select hosts to import or sync")}>
+          {visible.map(candidate => <div className="inset-block" key={candidate.alias}>
+            <label>
+              <input type="checkbox" disabled={busy || !candidate.supported || Boolean(candidate.conflict)} checked={selected.includes(candidate.alias)} onChange={e => setSelected(values => e.target.checked ? [...values, candidate.alias] : values.filter(value => value !== candidate.alias))} />
+              <strong>{candidate.alias}</strong> · {candidate.conflict || !candidate.supported
+                ? t("不可导入", "Unavailable")
+                : candidate.existing_id ? t("同步已导入主机", "Update imported host") : t("待导入", "Pending import")}
+            </label>
+            <p className="mono footnote">{candidate.user}@{candidate.address}:{candidate.port}{candidate.jump ? t(" 经 {jump}", " via {jump}", { jump: candidate.jump }) : ""}</p>
+            {candidate.conflict && <p className="msg-error">{translateBackendText(candidate.conflict, locale)}</p>}
+            {previewWarnings(candidate.warnings, locale).map(warning => <p className="footnote" key={warning}>{warning}</p>)}
+          </div>)}
+        </div>}
+        {visible.length > 0 && <button type="button" className="btn primary" disabled={busy || !selected.length} onClick={() => void apply()}>{t("导入 / 同步所选 {count} 台主机", "Import / Sync {count} Selected", { count: selected.length })}</button>}
+      </>}
+      {preview && result.map(item => <p key={item.alias} className={item.error ? "msg-error" : "msg-notice"}>{item.alias}{t("：", ": ")}{item.error ? translateBackendText(item.error, locale) : t("已保存；首次连接仍需核验指纹", "Saved; fingerprint verification is still required on first connection")}</p>)}
+      {error && <p className="msg-error" role="alert">{translateBackendText(error, locale)}</p>}
+    </Tabs.Content>
+  </Tabs.Root>;
 }

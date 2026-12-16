@@ -62,7 +62,7 @@ export function HostLibraryTab({
   const openHostTasks = useNavigationStore((s) => s.openHostTasks);
   const openAISetup = useNavigationStore((s) => s.openAISetup);
   const openHostFiles = useSessionsStore((s) => s.openHostFiles);
-  const openHostTools = useSessionsStore((s) => s.openHostTools);
+  const focusSession = useSessionsStore((s) => s.focusSession);
   const { focusOrOpenHost } = useSessionActions();
 
   const [search, setSearch] = useState("");
@@ -116,11 +116,11 @@ export function HostLibraryTab({
   );
 
   return (
-    <div className="page-wrap" hidden={!visible} aria-label={t("主机库", "Host Library")}>
+    <div className="page-wrap host-library" hidden={!visible} aria-label={t("主机库", "Host Library")}>
       <div className="page-head">
         <div className="page-tools">
           <h1 className="page-title">{t("主机库", "Host Library")}</h1>
-          <div className="sb-filter-box" style={{ width: "220px" }}>
+          <div className="sb-filter-box">
             <Icon name="search" className="sm" />
             <input
               aria-label={t("筛选主机", "Filter hosts")}
@@ -130,15 +130,17 @@ export function HostLibraryTab({
             />
           </div>
           <div className="seg" role="group" aria-label={t("主机筛选", "Host filters")}>
-            <button type="button" className={scope === "all" ? "active" : ""} onClick={() => setScope("all")}>
-              {t("全部 ({count})", "All ({count})", { count: hosts.length })}
+            <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>
+              {activeWorkspace
+                ? t("本项目全部 ({count})", "In project ({count})", { count: hosts.length })
+                : t("全部 ({count})", "All ({count})", { count: hosts.length })}
             </button>
-            <button type="button" className={scope === "connected" ? "active" : ""} onClick={() => setScope("connected")}>
+            <button type="button" aria-pressed={scope === "connected"} onClick={() => setScope("connected")}>
               {t("已连接 ({count})", "Connected ({count})", {
                 count: hosts.filter((h) => readySet.has(h.id)).length,
               })}
             </button>
-            <button type="button" className={scope === "production" ? "active" : ""} onClick={() => setScope("production")}>
+            <button type="button" aria-pressed={scope === "production"} onClick={() => setScope("production")}>
               {t("生产 ({count})", "Production ({count})", {
                 count: hosts.filter((h) => h.production).length,
               })}
@@ -147,33 +149,28 @@ export function HostLibraryTab({
         </div>
         <div className="page-tools">
           {activeWorkspace && (
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginRight: "4px" }}>
-              <span className="muted" style={{ fontSize: "12px" }}>
-                {t("仅显示项目：{name}", "Workspace: {name}", { name: activeWorkspace.name })}
-              </span>
-              <button
-                type="button"
-                className="link-btn subtle"
-                style={{ fontSize: "11.5px" }}
-                onClick={() => onOpenWorkspaces("edit", activeWorkspace.id)}
-              >
-                {t("编辑", "Edit")}
+            <div className="lib-scope">
+              <button type="button" className="btn plain lib-project" title={activeWorkspace.name}
+                aria-label={t("编辑项目 {name}", "Edit workspace {name}", { name: activeWorkspace.name })}
+                onClick={() => onOpenWorkspaces("edit", activeWorkspace.id)}>
+                <Icon name="folder" className="sm" />
+                <span>{activeWorkspace.name}</span>
+                <Icon name="edit" className="sm" />
               </button>
               <button
                 type="button"
                 className="link-btn"
-                style={{ fontSize: "11.5px" }}
                 onClick={() => setActiveWorkspaceId("")}
               >
-                {t("查看全部主机", "Show all hosts")}
+                {t("切换到全部主机", "Show all hosts")}
               </button>
             </div>
           )}
-          <button type="button" className="btn sm" data-tour="host-transfer" onClick={() => onOpenSettings("ssh-import")}>
+          <button type="button" className="btn" data-tour="host-transfer" onClick={() => onOpenSettings("ssh-import")}>
             {t("导入 / 导出", "Import / Export")}
           </button>
-          <button type="button" className="btn sm primary" data-tour="add-host" onClick={onAddHost}>
-            <Icon name="serverPlus" className="sm" />
+          <button type="button" className="btn primary" data-tour="add-host" onClick={onAddHost}>
+            <Icon name="serverPlus" />
             <span>{t("添加主机", "Add Host")}</span>
           </button>
         </div>
@@ -273,7 +270,8 @@ export function HostLibraryTab({
               const rowBusy = isHostBusy(h.id, conn?.id);
               const rowTrust = trustHostSet.has(h.id);
               const rowMfa = mfaHostSet.has(h.id);
-              const jump = h.jump_host_id ? hostMap.get(h.jump_host_id) : undefined;
+              const address = `${h.user}@${h.address}${h.port !== 22 ? `:${h.port}` : ""}`;
+              const jump = h.jump_host_id ? hostMap.get(h.jump_host_id)?.name ?? t("跳板机不可用", "Jump host unavailable") : undefined;
               return (
                 <div
                   key={h.id}
@@ -292,33 +290,28 @@ export function HostLibraryTab({
                       focusOrOpenHost(h, false);
                     }}
                   >
-                    <span className={`sdot ${state}`} />
-                    <span style={{ minWidth: 0, textAlign: "left" }}>
-                      <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                        <span className="lib-cell-name">{h.name}</span>
-                        {h.production && (
-                          <span style={{ fontSize: "11px", color: "var(--danger)", flex: "none" }}>
-                            {t("生产", "Prod")}
-                          </span>
-                        )}
-                      </span>
-                      <span className="mono" style={{ display: "block", fontSize: "11px", color: "var(--ink-3)" }}>
-                        {h.user}@{h.address}
-                        {h.port !== 22 ? `:${h.port}` : ""} · {authMethodLabel(h.auth_method)}
-                      </span>
+                    <Icon name="server" className="lg lib-host-icon" />
+                    <span className="lib-host-title">
+                      <span className="lib-cell-name" title={h.name}>{h.name}</span>
+                      {h.production && <span className="lib-production">{t("生产", "Prod")}</span>}
                     </span>
+                    <span className="lib-host-meta">
+                      <span className="mono lib-address" title={address}>{address}</span>
+                      <span>{authMethodLabel(h.auth_method)}</span>
+                    </span>
+                    {jump && <span className="lib-inline-route">{t("经 {jump}", "Via {jump}", { jump })}</span>}
                   </button>
                   <div>
                     <ConnectionStateLabel state={state} />
                   </div>
-                  <div className="lib-col-jump" style={{ fontSize: "12px", color: "var(--ink-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {jump ? jump.name : t("直连", "Direct")}
+                  <div className="lib-col-jump" title={jump}>
+                    {jump ?? t("直连", "Direct")}
                   </div>
-                  <div data-tour={isSel ? "host-policy" : undefined} style={{ fontSize: "12px", color: "var(--ink-2)" }}>
+                  <div data-tour={isSel ? "host-policy" : undefined} className="lib-policy">
                     {labels[h.policy]}
                   </div>
                   <div
-                    style={{ display: "flex", justifyContent: "flex-end", gap: "6px" }}
+                    className="lib-actions"
                     onClick={(e) => e.stopPropagation()}
                     onDoubleClick={(e) => e.stopPropagation()}
                   >
@@ -328,6 +321,7 @@ export function HostLibraryTab({
                         className="btn sm"
                         onClick={() => focusOrOpenHost(h, false)}
                       >
+                        <Icon name="terminal" />
                         {t("终端", "Terminal")}
                       </button>
                     ) : state === "connecting" ? (
@@ -367,6 +361,7 @@ export function HostLibraryTab({
                         disabled={rowBusy}
                         onClick={() => void connectHost(h, { autoOpenTerminal: true })}
                       >
+                        <Icon name="connect" className="sm" />
                         {state === "awaiting_user_action"
                           ? t("输凭据", "Credentials")
                           : t("连接", "Connect")}
@@ -375,7 +370,7 @@ export function HostLibraryTab({
                     <ActionMenu label={t("{name} 更多操作", "More actions for {name}", { name: h.name })} items={[
                       { label: t("AI 任务", "AI Tasks"), onSelect: () => openHostTasks(h.id) },
                       { label: t("文件管理 (SFTP)", "Files (SFTP)"), onSelect: () => openHostFiles(h.id) },
-                      { label: t("服务器状态", "Server Status"), onSelect: () => openHostTools(h.id) },
+                      { label: t("服务器状态", "Server Status"), onSelect: () => focusSession(h.id) },
                       { label: t("连接与授权", "Connection & Access"), onSelect: () => onOpenHostInspector(h) },
                       { label: t("配置主机", "Edit Host"), onSelect: () => onEditHost(h) },
                     ]} />

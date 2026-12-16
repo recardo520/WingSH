@@ -20,13 +20,13 @@ dialog.host-form-sheet,
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
+  height: var(--control-sm);
   padding: 0 9px;
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--bg-inset);
   color: var(--ink-2);
-  font-size: 11.5px;
+  font-size: var(--text-small);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -48,7 +48,7 @@ dialog.host-form-sheet,
 }
 .host-quick-paste-bar {
   flex: none;
-  padding: 10px 18px;
+  padding: 10px 20px;
   border-bottom: 1px solid var(--line);
   background: var(--bg-inset);
   display: flex;
@@ -63,10 +63,10 @@ dialog.host-form-sheet,
   height: 32px;
 }
 .host-form-sheet .dialog-body {
-  padding: 14px 18px 16px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 14px;
 }
 .host-form-sheet .dialog-body > * {
   flex-shrink: 0;
@@ -90,10 +90,10 @@ dialog.host-form-sheet,
   gap: 8px;
 }
 .host-section-title {
-  font-size: 11.5px;
+  font-size: var(--text-body);
   font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--ink-3);
+  letter-spacing: normal;
+  color: var(--ink);
 }
 .host-section-count {
   font-weight: 400;
@@ -176,11 +176,13 @@ dialog.host-form-sheet,
   user-select: none;
   flex: none;
 }
-.host-inline-check input[type="checkbox"] {
-  width: 13.5px;
-  height: 13.5px;
+.host-inline-check input[type="checkbox"],
+.host-ws-chip input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
   margin: 0;
   accent-color: var(--accent);
+  flex: none;
 }
 .host-secret-foot {
   display: flex;
@@ -213,9 +215,7 @@ dialog.host-form-sheet,
   margin-top: 1px;
   line-height: 1.4;
 }
-.host-card-disclosure {
-  border-top: 1px solid var(--line);
-}
+.host-compact-disclosure[open] > summary .host-disclosure-meta > span { display: none; }
 .host-card-summary {
   list-style: none;
   display: flex;
@@ -303,10 +303,11 @@ dialog.host-form-sheet,
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 27px;
-  padding: 0 10px;
-  border-radius: 999px;
+  gap: 6px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line-strong);
   background: var(--bg-field);
   color: var(--ink-2);
@@ -314,6 +315,10 @@ dialog.host-form-sheet,
   cursor: pointer;
   user-select: none;
   transition: background 120ms var(--ease), border-color 120ms var(--ease), color 120ms var(--ease);
+}
+.host-ws-chip > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .host-ws-chip:hover {
   border-color: var(--ink-3);

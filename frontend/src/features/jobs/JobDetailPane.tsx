@@ -113,7 +113,7 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
       {currentJob && <div className="job-result" aria-label={t("执行结果", "Execution result")}>
         <div className="job-result-line">
           <strong>{props.hostLabel}</strong>
-          <StateLabel state={currentJob.state} />
+          <StateLabel job={currentJob} />
           {currentJob.remote_exit_code != null && <span className="mono">{t("退出码 {code}", "Exit code {code}", { code: currentJob.remote_exit_code })}</span>}
           <time className="muted" title={t("创建时间", "Created at")}>{fullDateTime(currentJob.created_at)}</time>
         </div>
@@ -133,7 +133,9 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
         {currentJob.file_apply && <div className="job-result-line">
           <code className="job-result-path" title={currentJob.file_apply.path}>{currentJob.file_apply.path}</code>
           {currentJob.file_apply.upload_id ? <span className="mono">{formatBytes(currentJob.file_apply.size)}</span> : <>
-            <button type="button" className="link-btn" onClick={() => setTab("script")}>{t("查看变更", "View changes")}</button>
+            {(pendingApproval || (tab !== "script" && (tab !== "output" || !model.outputStrip))) && (
+              <button type="button" className="link-btn" onClick={() => setTab("script")}>{t("查看变更", "View changes")}</button>
+            )}
             <button type="button" className="link-btn" onClick={() => setBackupJobId(jobID)}>{t("备份与回滚", "Backups & rollback")}</button>
           </>}
         </div>}

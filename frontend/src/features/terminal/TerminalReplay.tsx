@@ -68,6 +68,7 @@ function ReplayCanvas({
   sizeRef.current = termFontSize;
   const [page, setPage] = useState<TerminalHistoryPage | null>(null);
   const [error, setError] = useMessageState();
+  const [dimensions, setDimensions] = useState({ columns: session.columns, rows: session.rows });
   const [busy, setBusy] = useState(true);
   const [match, setMatch] = useMessageState();
   const [searchResult, setSearchResult] = useState<{
@@ -151,6 +152,7 @@ function ReplayCanvas({
         if (!alive) return;
         cursor = next.next_after;
         initialized = true;
+        setDimensions({ columns: term.cols, rows: term.rows });
         setPage({ ...next, events: next.events ?? [] });
         if (tail) {
           term.scrollToBottom();
@@ -236,28 +238,24 @@ function ReplayCanvas({
     <>
       {!unavailable && (
         <div className="terminal-replay-bar">
-          <div className="terminal-replay-pos" aria-label={t("终端历史位置", "Replay position")}>
-            <span className="stab-pill muted">{t("只读回放", "Read-only replay")}</span>
-            <div className="seg" role="group" aria-label={t("回放起点", "Replay start")}>
-              <button
-                type="button"
-                className={!tail ? "active" : ""}
-                aria-pressed={!tail}
-                onClick={() => onSelectTail(false)}
-              >
-                {t("从头查看", "From start")}
-              </button>
-              <button
-                type="button"
-                className={tail ? "active" : ""}
-                aria-pressed={tail}
-                onClick={() => onSelectTail(true)}
-              >
-                {t("查看末尾", "Latest screen")}
-              </button>
-            </div>
+          <div className="seg" role="group" aria-label={t("回放起点", "Replay start")}>
+            <button
+              type="button"
+              className={!tail ? "active" : ""}
+              aria-pressed={!tail}
+              onClick={() => onSelectTail(false)}
+            >
+              {t("从头查看", "From start")}
+            </button>
+            <button
+              type="button"
+              className={tail ? "active" : ""}
+              aria-pressed={tail}
+              onClick={() => onSelectTail(true)}
+            >
+              {t("查看末尾", "Latest screen")}
+            </button>
           </div>
-
           <div className="terminal-replay-tools" aria-label={t("终端历史工具", "Replay tools")}>
             <div className="sb-filter-box terminal-replay-search">
               <Icon name="search" className="sm" />
@@ -268,10 +266,8 @@ function ReplayCanvas({
                 onChange={(e) => {
                   onQueryChange(e.target.value);
                   setMatch("");
-                  if (!e.target.value) {
-                    setSearchResult(null);
-                    searchRef.current?.clearDecorations();
-                  }
+                  setSearchResult(null);
+                  searchRef.current?.clearDecorations();
                 }}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) { if (e.key === "Escape") e.preventDefault(); e.stopPropagation(); return; }
@@ -295,51 +291,33 @@ function ReplayCanvas({
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              className="tb-icon"
-              aria-label={t("上一个匹配", "Previous match")}
-              title={t("上一个匹配 (Shift+Enter)", "Previous match (Shift+Enter)")}
-              disabled={!query}
-              onClick={() => find(true)}
-            >
-              <Icon name="chevron" className="sm icon-left" />
-            </button>
-            <button
-              type="button"
-              className="btn sm"
-              disabled={!query}
-              onClick={() => find(false)}
-            >
-              {t("查找", "Find")}
-            </button>
-            {query && searchResult && searchResult.count > 0 && (
-              <span className="term-search-count num">
-                {Math.max(0, searchResult.index) + 1}/{searchResult.count}
-              </span>
+            {query && (
+              <>
+                {searchResult && searchResult.count > 0 && (
+                  <span className="term-search-count num">
+                    {Math.max(0, searchResult.index) + 1}/{searchResult.count}
+                  </span>
+                )}
+                <button type="button" className="tb-icon" onClick={() => find(true)}
+                  aria-label={t("上一个匹配", "Previous match")}
+                  title={t("上一个匹配 (Shift+Enter)", "Previous match (Shift+Enter)")}>
+                  <Icon name="arrowUp" />
+                </button>
+                <button type="button" className="tb-icon" onClick={() => find(false)}
+                  aria-label={t("查找", "Find")} title={t("下一个匹配 (Enter)", "Next match (Enter)")}>
+                  <Icon name="arrowDown" />
+                </button>
+              </>
             )}
-            <button
-              type="button"
-              className="btn sm"
-              onClick={copySelection}
-            >
-              {t("复制选区", "Copy selection")}
+            <button type="button" className="tb-icon" onClick={copySelection}
+              aria-label={t("复制选区", "Copy selection")} title={t("复制选区", "Copy selection")}>
+              <Icon name="copy" />
             </button>
-            <span className="muted num terminal-replay-status" role="status">
-              {busy
-                ? t("正在读取历史…", "Loading history…")
-                : match ||
-                  (page
-                    ? page.has_more
-                      ? t("已加载前段，可继续加载", "Loaded initial segment; more available")
-                      : t("已加载全部记录", "All records loaded")
-                    : "")}
-            </span>
           </div>
         </div>
       )}
 
-      {page && <OutputLogNotice log={page.log} />}
+      {page && page.log.state !== "complete" && <OutputLogNotice log={page.log} />}
 
       {error && (
         <div className="global-alert error" role="alert">
@@ -378,27 +356,34 @@ function ReplayCanvas({
 
       {!unavailable && (
         <div className="terminal-replay-foot">
-          <button
-            type="button"
-            className="btn sm"
-            disabled={
-              busy ||
-              !page ||
-              (!page.has_more &&
-                !page.log.pending &&
-                page.log.state !== "recording")
-            }
-            onClick={() => void requestRef.current?.()}
-          >
-            {page?.has_more
-              ? t("加载后续记录", "Load next segment")
-              : t("刷新已保存记录", "Refresh saved output")}
-          </button>
-          <span className="footnote">
-            {t(
-              "按录制尺寸回放，最多显示最近 5000 行。",
-              "Replays at the recorded dimensions, showing up to the latest 5,000 lines.",
-            )}
+          <span className="muted num terminal-replay-status" role="status">
+            {busy
+              ? t("正在读取历史…", "Loading history…")
+              : match ||
+                (page
+                  ? page.has_more ? t("可加载后续记录", "More records available")
+                    : tail ? t("已载入末尾画面", "Latest screen loaded")
+                    : t("已载入至末尾", "Loaded through the end")
+                  : "")}
+          </span>
+          {page && (page.has_more || page.log.pending || page.log.state === "recording") && (
+            <button
+              type="button"
+              className="btn sm"
+              disabled={busy}
+              onClick={() => void requestRef.current?.()}
+            >
+              {page.has_more
+                ? t("加载后续记录", "Load next segment")
+                : t("刷新已保存记录", "Refresh saved output")}
+            </button>
+          )}
+          {page?.log.state === "complete" && <OutputLogNotice log={page.log} inline />}
+          <span className="terminal-replay-size num" title={t(
+            "按录制尺寸回放，最多显示最近 5000 行。",
+            "Replays at the recorded dimensions, showing up to the latest 5,000 lines.",
+          )}>
+            {dimensions.columns} × {dimensions.rows}
           </span>
         </div>
       )}

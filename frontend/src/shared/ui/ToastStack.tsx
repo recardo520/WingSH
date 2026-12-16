@@ -20,7 +20,7 @@ export function ToastStack({ items }: { items: ToastEntry[] }) {
         >
           <span className="toast-dot" aria-hidden="true" />
           <ToastPrimitive.Description asChild>
-            <span>{renderMessage(t.message, locale)}</span>
+            <span role={t.tone === "error" ? "alert" : undefined}>{renderMessage(t.message, locale)}</span>
           </ToastPrimitive.Description>
         </ToastPrimitive.Root>
       ))}

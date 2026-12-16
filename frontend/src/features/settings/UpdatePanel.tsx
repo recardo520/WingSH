@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useUpdateStore } from "../../app/state/stores/updateStore";
 import { useI18n } from "../../shared/i18n";
 import { formatBytes } from "../../shared/lib/format";
+import { Icon } from "../../shared/ui/Icon";
 import { Switch } from "../../shared/ui/Switch";
 
 export function UpdatePanel({ close }: { close: () => void }) {
@@ -46,6 +47,30 @@ export function UpdatePanel({ close }: { close: () => void }) {
           "WingSH 将退出，请按系统安装程序的提示完成更新。",
           "WingSH will quit. Follow the system installer to finish updating.",
         );
+
+  if (ready && confirm === selected) {
+    return <div className="sys-pane-shell">
+      <div className="sys-pane update-confirm">
+        <div className="update-package">
+          <Icon name="download" />
+          <div>
+            <h3>WingSH {info.version}</h3>
+            <div className="footnote">{asset.name}</div>
+          </div>
+        </div>
+        <div className="update-verified"><Icon name="check" />{t("校验通过", "Verified")} · {formatBytes(asset.size)}</div>
+        <p>{installHint}</p>
+        <p className="footnote">{t("升级后可在「AI 接入」中检查 Skill 更新。", "Check for Skill updates in AI Setup after upgrading.")}</p>
+      </div>
+      <div className="sys-pane-foot">
+        <button type="button" className="btn" disabled={!!busy} onClick={() => setConfirm("")}>{t("取消", "Cancel")}</button>
+        <button type="button" className="btn primary" disabled={!!busy} onClick={() => {
+          setConfirm("");
+          void s.install();
+        }}>{t("退出并打开安装包", "Quit and Open Package")}</button>
+      </div>
+    </div>;
+  }
 
   return (
     <div className="sys-pane-shell">
@@ -167,16 +192,9 @@ export function UpdatePanel({ close }: { close: () => void }) {
                       {t("取消下载", "Cancel Download")}
                     </button>
                   ) : ready ? (
-                    confirm !== selected && (
-                      <button
-                        type="button"
-                        className="btn primary sm"
-                        disabled={!!busy}
-                        onClick={() => setConfirm(selected)}
-                      >
-                        {t("安装更新", "Install Update")}
-                      </button>
-                    )
+                    <button type="button" className="btn primary sm" disabled={!!busy} onClick={() => setConfirm(selected)}>
+                      {t("安装更新", "Install Update")}
+                    </button>
                   ) : (
                     <button type="button" className="btn primary sm" disabled={!!busy} onClick={() => void s.download()}>
                       {t("下载更新", "Download Update")}
@@ -199,29 +217,6 @@ export function UpdatePanel({ close }: { close: () => void }) {
                     <span className="inset-sub">
                       {formatBytes(s.bytes)} / {formatBytes(asset.size)}
                     </span>
-                  </div>
-                ) : ready && confirm === selected ? (
-                  <div className="inset-block">
-                    <span>{installHint}</span>
-                    <span className="inset-sub">
-                      {t("升级后可在「AI 接入」中检查 Skill 更新。", "Check for Skill updates in AI Setup after upgrading.")}
-                    </span>
-                    <div className="inline-actions">
-                      <button type="button" className="btn" disabled={!!busy} onClick={() => setConfirm("")}>
-                        {t("取消", "Cancel")}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn primary"
-                        disabled={!!busy}
-                        onClick={() => {
-                          setConfirm("");
-                          void s.install();
-                        }}
-                      >
-                        {t("退出并打开安装包", "Quit and Open Package")}
-                      </button>
-                    </div>
                   </div>
                 ) : (
                   <div className="inset-row">

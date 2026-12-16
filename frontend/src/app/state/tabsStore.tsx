@@ -130,10 +130,7 @@ function PendingFileCloseModal({
           onClick={() => {
             useSessionsStore
               .getState()
-              .focusSession(
-                pendingFileClose.hostId,
-                pendingFileClose.returnView ?? "ops",
-              );
+              .openHostFiles(pendingFileClose.hostId);
             useSessionsStore.getState().setPendingFileClose(null);
           }}
         >
@@ -153,11 +150,10 @@ function PendingFileCloseModal({
                 .pushToast(message("文件操作尚未结束，请确认结果后再关闭会话。", "A file operation is still in progress. Wait for it to finish before closing."));
               useSessionsStore
                 .getState()
-                .focusSession(hostId, pendingFileClose.returnView ?? "ops");
+                .openHostFiles(hostId);
               return;
             }
             discardScopeGuards(`session:${hostId}`);
-            discardScopeGuards(`session-files:${hostId}`);
             void closeSessionTab(hostId, terminateTerminals);
           }}
         >
@@ -289,16 +285,13 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       const pushToast = useFeedbackStore.getState().pushToast;
       const store = useSessionsStore.getState();
       const guard = getScopeGuardStatus(`session:${hostId}`);
-      const filesGuard = getScopeGuardStatus(`session-files:${hostId}`);
-      const returnView: SessionSubView =
-        filesGuard.dirty || filesGuard.busy ? "files" : "ops";
       if (guard.busy) {
         pushToast(message("文件操作尚未结束，请确认结果后再关闭会话。", "A file operation is still in progress. Wait for it to finish before closing."));
-        store.focusSession(hostId, returnView);
+        store.openHostFiles(hostId);
         return;
       }
       if (guard.dirty) {
-        store.setPendingFileClose({ hostId, terminateTerminals, returnView });
+        store.setPendingFileClose({ hostId, terminateTerminals });
         return;
       }
       const id = `session:${hostId}`;
@@ -393,7 +386,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
         useFeedbackStore
           .getState()
           .pushToast(message("文件操作尚未结束，请确认结果后再关闭会话。", "A file operation is still in progress. Wait for it to finish before closing."));
-        useSessionsStore.getState().focusSession(hostId, "ops");
+        useSessionsStore.getState().openHostFiles(hostId);
         return;
       }
       const terminals = useCoreDataStore.getState().terminals;

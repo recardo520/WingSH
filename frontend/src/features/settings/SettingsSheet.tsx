@@ -58,6 +58,10 @@ export function SettingsSheet({
   const requestClose = () => {
     const guard = getScopeGuardStatus("settings");
     if (guard.busy) return;
+    if (pendingAction) {
+      setPendingAction(null);
+      return;
+    }
     if (guard.dirty) {
       setPendingAction({ type: "close" });
       return;
@@ -96,9 +100,10 @@ export function SettingsSheet({
 
   const confirmDiscard = () => {
     const action = pendingAction;
+    if (!action || getScopeGuardStatus("settings").busy) return;
     setPendingAction(null);
     clearScopeGuards("settings");
-    if (!action || action.type === "close") {
+    if (action.type === "close") {
       close();
     } else if (action.type === "tour") {
       launchTour(action.kind);
@@ -106,6 +111,35 @@ export function SettingsSheet({
       setTab(action.next);
     }
   };
+
+  const footer = (
+    <div className="sys-pane-foot settings-footer">
+      {pendingAction ? (
+        <>
+          <span className="settings-unsaved" role="alert">
+            <Icon name="info" />
+            {t("有未保存的更改", "Unsaved changes")}
+          </span>
+          <div className="inline-actions">
+            <button type="button" className="btn danger" disabled={scopeBusy} onClick={confirmDiscard}>
+              {pendingAction.type === "close"
+                ? t("放弃并关闭", "Discard & close")
+                : pendingAction.type === "tab"
+                  ? t("放弃并切换", "Discard & switch")
+                  : t("放弃并查看引导", "Discard & start tour")}
+            </button>
+            <button type="button" className="btn" autoFocus onClick={() => setPendingAction(null)}>
+              {t("继续编辑", "Keep editing")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className="btn" disabled={scopeBusy} onClick={requestClose}>
+          {t("关闭", "Close")}
+        </button>
+      )}
+    </div>
+  );
 
   const mod = isMac ? "⌘" : "Ctrl+";
 
@@ -129,15 +163,16 @@ export function SettingsSheet({
           <button
             type="button"
             className={`srow ${tab === "general" ? "active" : ""}`}
+            aria-current={tab === "general" ? "page" : undefined}
             onClick={() => requestTab("general")}
           >
             <Icon name="settings" className="sm" />
             <span className="srow-label">{t("通用与快捷键", "General & Shortcuts")}</span>
           </button>
-          <button type="button" className={`srow ${tab === "ssh-import" ? "active" : ""}`} onClick={() => requestTab("ssh-import")}>
+          <button type="button" className={`srow ${tab === "ssh-import" ? "active" : ""}`} aria-current={tab === "ssh-import" ? "page" : undefined} onClick={() => requestTab("ssh-import")}>
             <Icon name="terminal" className="sm" /><span className="srow-label">{t("主机导入与导出", "Host Import & Export")}</span>
           </button>
-          <button type="button" className={`srow ${tab === "updates" ? "active" : ""}`} onClick={() => requestTab("updates")}>
+          <button type="button" className={`srow ${tab === "updates" ? "active" : ""}`} aria-current={tab === "updates" ? "page" : undefined} onClick={() => requestTab("updates")}>
             <Icon name="download" className="sm" /><span className="srow-label">{t("软件更新", "Software Update")}</span>
             {updateAvailable && <span className="update-dot" aria-hidden="true" />}
           </button>
@@ -147,27 +182,11 @@ export function SettingsSheet({
 
         {tab === "general" && (
           <div className="sys-pane-shell">
-            <div className="sys-pane">
-              <div className="sys-pane-head">
-                <h3>{t("通用与快捷键", "General & Shortcuts")}</h3>
-                <p className="footnote">
-                  {t(
-                    "调整语言、外观、系统通知、默认终端字号并查阅全局键盘快捷键。",
-                    "Adjust language, appearance, notifications, default terminal font size, and global keyboard shortcuts.",
-                  )}
-                </p>
-              </div>
-
-              <div className="inset-group">
+            <div className="sys-pane" inert={!!pendingAction}>
+              <div className="inset-group" role="group" aria-label={t("通用", "General")}>
                 <div className="inset-row">
                   <div className="inset-row-text">
                     <div>{t("界面语言", "Language")}</div>
-                    <div className="inset-sub">
-                      {t(
-                        "跟随系统语言自动切换，或手动固定为简体中文 / English",
-                        "Follow system language automatically, or switch manually between 简体中文 and English.",
-                      )}
-                    </div>
                   </div>
                   <div className="seg" role="radiogroup" aria-label={t("界面语言", "Language")}>
                     {(
@@ -196,8 +215,8 @@ export function SettingsSheet({
                     <div>{t("外观主题", "Appearance")}</div>
                     <div className="inset-sub">
                       {t(
-                        "跟随系统外观自动切换，或手动固定为浅色 / 暗色界面与终端配色",
-                        "Follow system appearance automatically, or force Light or Dark UI and terminal themes.",
+                        "同时应用于界面与终端配色",
+                        "Applies to both the interface and terminal colors",
                       )}
                     </div>
                   </div>
@@ -275,35 +294,32 @@ export function SettingsSheet({
                     <div>{t("交互终端字号", "Terminal font size")}</div>
                     <div className="inset-sub">
                       {t(
-                        "全局应用于所有交互终端标签页（也可在终端内按 {mod}+ / {mod}- 缩放）",
-                        "Applied to all interactive terminals (you can also zoom with {mod}+ / {mod}- inside a terminal).",
+                        "应用于所有终端。按 {mod}+ / {mod}- 缩放。",
+                        "Applies to all terminals. Zoom with {mod}+ / {mod}-.",
                         { mod },
                       )}
                     </div>
                   </div>
                   <div className="inline-actions">
-                    <button
-                      type="button"
-                      className="btn sm"
-                      disabled={termFontSize <= MIN_TERM_FONT_SIZE}
-                      onClick={() => adjustTermFontSize(termFontSize - 1)}
-                    >
-                      A-
-                    </button>
-                    <span
-                      className="mono num"
-                      style={{ minWidth: "36px", textAlign: "center" }}
-                    >
-                      {termFontSize}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      disabled={termFontSize >= MAX_TERM_FONT_SIZE}
-                      onClick={() => adjustTermFontSize(termFontSize + 1)}
-                    >
-                      A+
-                    </button>
+                    <div className="font-size-stepper" role="group" aria-label={t("交互终端字号", "Terminal font size")}>
+                      <button
+                        type="button"
+                        aria-label={t("减小字号", "Decrease font size")}
+                        disabled={termFontSize <= MIN_TERM_FONT_SIZE}
+                        onClick={() => adjustTermFontSize(termFontSize - 1)}
+                      >
+                        −
+                      </button>
+                      <output className="num">{termFontSize}</output>
+                      <button
+                        type="button"
+                        aria-label={t("增大字号", "Increase font size")}
+                        disabled={termFontSize >= MAX_TERM_FONT_SIZE}
+                        onClick={() => adjustTermFontSize(termFontSize + 1)}
+                      >
+                        +
+                      </button>
+                    </div>
                     <button
                       type="button"
                       className="link-btn subtle"
@@ -318,7 +334,8 @@ export function SettingsSheet({
 
               <OutputLogSettings />
 
-              <div className="inset-group">
+              <div className="inset-group" role="group" aria-label={t("快捷键", "Shortcuts")}>
+                <h3 className="settings-shortcuts-title">{t("快捷键", "Shortcuts")}</h3>
                 <div className="inset-row">
                   <span>{t("命令面板（快速跳转与操作）", "Command palette (quick jump & actions)")}</span>
                   <kbd>{isMac ? "⌘K" : "Ctrl+Shift+K"}</kbd>
@@ -390,20 +407,17 @@ export function SettingsSheet({
                 </div>
               )}
             </div>
-            <div className="sys-pane-foot">
-              <button type="button" className="btn" onClick={requestClose}>
-                {t("关闭", "Close")}
-              </button>
-            </div>
+            {footer}
           </div>
         )}
 
-        {tab === "ssh-import" && <div className="sys-pane-shell">
-          <div className="sys-pane"><SSHImport guardScope="settings" /></div>
-          <div className="sys-pane-foot"><button type="button" className="btn" disabled={scopeBusy} onClick={requestClose}>{t("关闭", "Close")}</button></div>
-        </div>}
+        {tab === "ssh-import" && (
+          <div className="sys-pane-shell">
+            <SSHImport guardScope="settings" inert={!!pendingAction} />
+            {footer}
+          </div>
+        )}
       </div>
-        {pendingAction && <div className="inset-block msg-warn" role="alert"><p>{t("尚有未提交的配置选择，是否放弃？", "You have uncommitted selections. Discard them?")}</p><div className="inline-actions"><button type="button" className="btn danger" onClick={confirmDiscard}>{t("放弃并继续", "Discard & continue")}</button><button type="button" className="btn" onClick={() => setPendingAction(null)}>{t("继续编辑", "Keep editing")}</button></div></div>}
     </Modal>
   );
 }
