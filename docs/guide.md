@@ -14,7 +14,7 @@
 
 For Intel Macs or ARM64 Linux, see [Build from source](build.md). To verify a manual download, compare its SHA-256 with `SHA256SUMS.txt` from the same release.
 
-Official builds check for updates daily by default. In **Settings → Software Update**, you can check manually or disable automatic checks. You decide when to download and install. Review changes to the Skill separately in **AI Setup**.
+Official builds check for updates daily by default. In **Settings → About**, you can see the installed version, check for updates manually, or disable automatic checks. You decide when to download and install. Review changes to the Skill separately in **AI Setup**.
 
 ## Connection checks
 

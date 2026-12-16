@@ -147,7 +147,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await settingsDlg.getByRole('button',{name:'保存保留设置',exact:true}).click();
   await settingsDlg.getByText('日志保留设置已保存。',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.outputFixture.policy.retention_days),14);
-  await settingsDlg.getByRole('button',{name:'关闭',exact:true}).click();
+  await settingsDlg.getByRole('button',{name:'关闭窗口',exact:true}).click();
   await settingsDlg.waitFor({state:'detached'});
   await choose('已删除主机历史');
   await content().getByText('PAGE-A-one',{exact:true}).waitFor();

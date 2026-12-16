@@ -152,6 +152,30 @@ const settleLayout=async page=>{
 (async()=>{let browser,page;try{
  for(let n=0;!ready&&n<100;n++){if(failure)throw failure;await delay(100)}assert.ok(ready,log);
  browser=await chromium.launch({headless:true,args:["--disable-gpu"],...(process.env.WINGSH_CHROME?{executablePath:process.env.WINGSH_CHROME}:{})});
+ // Source builds have no update feed, but all three GitHub actions stay available.
+ const offline=await browser.newPage({locale:'zh-CN',viewport:{width:1047,height:774}});
+ offline.setDefaultTimeout(8000);
+ try {
+   await offline.route('**/tests/fixtures/privacy-runtime.ts*',r=>r.fulfill({contentType:'application/javascript',body:runtime.replace("update_repository:'fixture/wingsh'","update_repository:''")}));
+   await offline.goto('http://127.0.0.1:5199');
+   await offline.getByRole('button',{name:'设置',exact:true}).click();
+   const settings=offline.getByRole('dialog');
+   const button=name=>settings.getByRole('button',{name,exact:true});
+   await button('关于').click();
+   await settings.getByRole('heading',{name:'WingSH',exact:true}).waitFor();
+   await settings.getByText('版本 1.0.1',{exact:true}).waitFor();
+   assert(await button('检查更新').isDisabled());
+   await offline.evaluate(()=>{window.open=()=>{throw Error('browser unavailable')}});
+   await button('更新日志').click();
+   await settings.getByRole('alert').getByText('https://github.com/recardo520/WingSH/releases').waitFor();
+   await offline.evaluate(()=>{window.open=url=>operationsFixture.opened=url});
+   for(const [name,suffix] of [['更新日志','/releases'],['问题反馈','/issues'],['点个 Star','']]){
+     await button(name).click();
+     assert.equal(await offline.evaluate(()=>operationsFixture.opened),'https://github.com/recardo520/WingSH'+suffix);
+   }
+   assert.equal(await settings.getByRole('alert').count(),0);
+   assert.equal(await offline.evaluate(()=>operationsFixture.calls.some(c=>c.method==='CheckForUpdate')),false);
+ }finally{await offline.close();}
  // Inputs and collapsed rows must never keep stale feedback or invisible mutation targets.
  for(const locale of ['zh-CN','en']){
    const probe=await browser.newPage({locale,viewport:{width:1280,height:900}});
@@ -1109,8 +1133,18 @@ const settleLayout=async page=>{
  await sizeControl.getByRole('button',{name:'减小字号'}).click();
  assert.equal(Number(await sizeControl.locator('output').innerText()),currentSize);
  await dialog.screenshot({path:path.join(output,'settings-general.png'),animations:'disabled'});
- await dialog.getByRole('button',{name:'软件更新',exact:true}).click();
+ await dialog.getByRole('button',{name:'快捷键',exact:true}).click();
+ await dialog.getByText('打开设置',{exact:true}).waitFor();
+ await dialog.getByRole('button',{name:'日志保留',exact:true}).click();
+ const days=dialog.getByLabel('保留天数',{exact:true});
+ await days.fill('14');
+ await dialog.getByRole('button',{name:'关于',exact:true}).click();
+ await dialog.getByRole('button',{name:'继续编辑'}).click();
+ assert.equal(await days.inputValue(),'14');
+ await days.fill('30');
+ await dialog.getByRole('button',{name:'关于',exact:true}).click();
  await dialog.getByText(/检查时已是最新版本/).waitFor();
+ assert.equal(await dialog.getByRole('button',{name:'更新日志',exact:true}).getAttribute('title'),'https://github.com/fixture/wingsh/releases');
  assert.equal(await page.evaluate(()=>operationsFixture.calls.filter(x=>x.method==='CheckForUpdate').length),1);
  await page.evaluate(()=>{
    operationsFixture.release={version:'1.1.0',notes:'改进连接稳定性。<b>纯文本</b>',ready:'',packages:[{name:'WingSH-1.1.0-macos-arm64.dmg',size:1048576}]};
@@ -1128,6 +1162,7 @@ const settleLayout=async page=>{
  await dialog.getByText('明天再提醒').waitFor();
  await updateButton('下载更新').click();
  await dialog.locator('progress[value="524288"]').waitFor();
+ await dialog.getByText('50%',{exact:true}).waitFor();
  await page.evaluate(()=>operationsFixture.downloadDone());
  await dialog.getByText(/签名或文件校验失败/).waitFor();
  assert.equal(await updateButton('安装更新').count(),0);
@@ -1138,7 +1173,9 @@ const settleLayout=async page=>{
  await updateButton('安装更新').click();
  assert.equal(await page.evaluate(()=>operationsFixture.calls.some(x=>x.method==='InstallUpdate')),false);
  assert.equal(await updateButton('检查更新').count(),0);
- await updateButton('取消').click();
+ assert.ok(await updateButton('取消').evaluate(el=>el===document.activeElement));
+ await page.keyboard.press('Enter');
+ assert.ok(await updateButton('安装更新').evaluate(el=>el===document.activeElement));
  await updateButton('安装更新').click();
  assert.equal(await page.evaluate(()=>operationsFixture.calls.some(x=>x.method==='InstallUpdate')),false);
  await dialog.screenshot({path:path.join(output,'updates.png')});
@@ -1146,8 +1183,8 @@ const settleLayout=async page=>{
  await dialog.getByText(/请先关闭活动终端/).waitFor();
  assert.equal(await page.evaluate(()=>operationsFixture.progress),null);
  await updateButton('跳过此版本').click();
- await dialog.getByRole('button',{name:'主机导入与导出',exact:true}).click();
- await dialog.getByRole('tab',{name:'SSH 配置',exact:true}).click();
+ await dialog.getByRole('button',{name:'导入与导出',exact:true}).click();
+ await dialog.getByRole('radio',{name:/SSH 配置文件/}).check();
  const previewCalls=()=>page.evaluate(()=>operationsFixture.calls.filter(c=>c.method==='SSHImportPreview').map(c=>c.args[0]));
  const configPath=dialog.locator('#ssh-import-path');
  const chooseConfig=dialog.getByRole('button',{name:'选择文件…',exact:true});
@@ -1190,9 +1227,9 @@ const settleLayout=async page=>{
  await settingsFooter.getByRole('button',{name:'放弃并关闭',exact:true}).waitFor();
  await page.keyboard.press('Escape');
  assert.equal(await dialog.count(),1,'repeated Escape discarded import selection');
- await settingsFooter.getByRole('button',{name:'关闭',exact:true}).waitFor();
+ await settingsFooter.waitFor({state:'hidden'});
  assert.equal(await importHost.isChecked(),true);
- await dialog.getByRole('button',{name:'通用与快捷键',exact:true}).click();
+ await dialog.getByRole('button',{name:'通用',exact:true}).click();
  await settingsFooter.getByRole('button',{name:'放弃并切换',exact:true}).waitFor();
  await dialog.getByRole('button',{name:'继续编辑',exact:true}).click();
  assert.equal(await importHost.isChecked(),true,'settings tab switch discarded SSH import draft');
@@ -1284,8 +1321,8 @@ const settleLayout=async page=>{
  // File approvals remain readable in the dark theme.
  await page.getByRole('button',{name:/^设置/}).first().click();
  dialog=page.getByRole('dialog',{name:'设置',exact:true});
- await dialog.getByRole('radio',{name:'暗色',exact:true}).click();
- await dialog.getByRole('button',{name:'关闭',exact:true}).click();
+ await dialog.getByRole('radio',{name:'暗色',exact:true}).check();
+ await dialog.getByRole('button',{name:'关闭窗口',exact:true}).click();
  await page.getByRole('button',{name:/^AI 待审批/}).click();
  await dock.getByLabel('文件 Diff 审阅').waitFor();
  await dock.getByText(/写入前会校验原文件是否被修改，并自动留存本地加密备份/).waitFor();

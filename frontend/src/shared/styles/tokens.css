@@ -2,47 +2,50 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Cool neutral surfaces, from terminal canvas to floating panels */
-  --bg-canvas: #101319;
-  --bg-rail: #14171e;
-  --bg-tabwell: #181b23;
-  --bg-sidebar: #191c24;
-  --bg-sheet: #20242e;
-  --bg-field: #14171e;
-  --bg-hover: rgba(189, 206, 244, 0.065);
-  --bg-sel: rgba(106, 161, 255, 0.155);
-  --bg-active-seg: #343b49;
-  --bg-popover: rgba(32, 36, 47, 0.98);
-  --bg-footer-bar: rgba(11, 14, 20, 0.22);
-  --bg-inset: rgba(255, 255, 255, 0.022);
-  --bg-btn: rgba(187, 205, 241, 0.065);
-  --bg-btn-hover: rgba(187, 205, 241, 0.12);
-  --bg-filter: #13161d;
-  --bg-filter-focus: #12151c;
-  --bg-seg: rgba(4, 8, 16, 0.32);
-  --bg-switch-off: rgba(255, 255, 255, 0.14);
-  --bg-kbd: rgba(255, 255, 255, 0.04);
-  --bg-list-pane: #171a22;
+  /* Neutral surfaces keep color for focus, links and status. */
+  --bg-canvas: #141415;
+  --bg-rail: #161617;
+  --bg-tabwell: #19191b;
+  --bg-sidebar: #1b1b1d;
+  --bg-sheet: #151516;
+  --bg-field: #242426;
+  --bg-hover: rgb(255 255 255 / 6%);
+  --bg-sel: rgb(128 155 255 / 14%);
+  --bg-active-seg: #38383b;
+  --bg-popover: rgb(32 32 34 / 98%);
+  --bg-footer-bar: rgb(255 255 255 / 2%);
+  --bg-inset: rgb(255 255 255 / 2.5%);
+  --bg-btn: #272729;
+  --bg-btn-hover: #323235;
+  --bg-primary: #eeeef0;
+  --bg-primary-hover: #ffffff;
+  --on-primary: #19191a;
+  --bg-disabled: #2a2a2d;
+  --ink-disabled: #8d8d95;
+  --bg-filter: #222224;
+  --bg-filter-focus: #28282b;
+  --bg-seg: #222224;
+  --bg-switch-off: #525257;
+  --bg-kbd: rgb(255 255 255 / 4%);
+  --bg-list-pane: #18181a;
 
-  /* Crisp hairlines & subtle optical specular */
-  --line: rgba(184, 201, 234, 0.105);
-  --line-strong: rgba(184, 201, 234, 0.21);
-  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --line: rgb(255 255 255 / 9%);
+  --line-strong: rgb(255 255 255 / 17%);
+  --specular: inset 0 1px 0 rgb(255 255 255 / 3%);
 
-  /* Text hierarchy */
-  --ink: #e4e8f1;
-  --ink-2: #c4cbd8;
-  --ink-3: #99a4b8;
-  --ink-4: #8793a9;
+  --ink: #ededee;
+  --ink-2: #c9c9ce;
+  --ink-3: #a2a2aa;
+  --ink-4: #96969f;
   --code-text: #d9dfe9;
   --code-comment: #909cb0;
 
   /* Disciplined semantic signals */
   --on-accent: #101827;
-  --accent: #91b7ff;
+  --accent: #99b2ff;
   --accent-hover: #a8c7ff;
-  --accent-soft: rgba(118, 168, 255, 0.14);
-  --accent-bd: rgba(129, 175, 255, 0.36);
+  --accent-soft: rgb(144 168 255 / 12%);
+  --accent-bd: rgb(144 168 255 / 36%);
 
   --live: #66d7ab;
   --live-soft: rgba(102, 215, 171, 0.11);
@@ -89,44 +92,48 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  /* Native macOS light surfaces */
   --bg-canvas: #ffffff;
-  --bg-rail: #f0f2f6;
-  --bg-tabwell: #f3f5f8;
-  --bg-sidebar: #f7f8fa;
+  --bg-rail: #f2f2f3;
+  --bg-tabwell: #f5f5f6;
+  --bg-sidebar: #f7f7f8;
   --bg-sheet: #ffffff;
-  --bg-field: #ffffff;
-  --bg-hover: rgba(15, 23, 42, 0.048);
-  --bg-sel: rgba(46, 106, 221, 0.10);
+  --bg-field: #f5f5f6;
+  --bg-hover: rgb(20 20 24 / 4.5%);
+  --bg-sel: rgb(66 94 200 / 9%);
   --bg-active-seg: #ffffff;
-  --bg-popover: rgba(255, 255, 255, 0.96);
-  --bg-footer-bar: rgba(15, 23, 42, 0.025);
-  --bg-inset: rgba(15, 23, 42, 0.024);
+  --bg-popover: rgb(255 255 255 / 98%);
+  --bg-footer-bar: rgb(20 20 24 / 2%);
+  --bg-inset: rgb(20 20 24 / 1.8%);
   --bg-btn: #ffffff;
-  --bg-btn-hover: #f3f4f6;
-  --bg-filter: #ffffff;
+  --bg-btn-hover: #f7f7f8;
+  --bg-primary: #242426;
+  --bg-primary-hover: #39393c;
+  --on-primary: #ffffff;
+  --bg-disabled: #ededee;
+  --ink-disabled: #818188;
+  --bg-filter: #f5f5f6;
   --bg-filter-focus: #ffffff;
-  --bg-seg: #e9ecf1;
-  --bg-switch-off: rgba(15, 23, 42, 0.16);
-  --bg-kbd: rgba(15, 23, 42, 0.045);
-  --bg-list-pane: #fafbfc;
+  --bg-seg: #f0f0f2;
+  --bg-switch-off: #c1c1c7;
+  --bg-kbd: rgb(20 20 24 / 4%);
+  --bg-list-pane: #fafafa;
 
-  --line: rgba(15, 23, 42, 0.085);
-  --line-strong: rgba(15, 23, 42, 0.15);
-  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --line: rgb(20 20 24 / 9%);
+  --line-strong: rgb(20 20 24 / 16%);
+  --specular: inset 0 1px 0 rgb(255 255 255 / 50%);
 
-  --ink: #171d27;
-  --ink-2: #354056;
-  --ink-3: #586478;
-  --ink-4: #606d81;
+  --ink: #202124;
+  --ink-2: #424247;
+  --ink-3: #686870;
+  --ink-4: #707078;
   --code-text: #1c2029;
   --code-comment: #687082;
 
   --on-accent: #ffffff;
-  --accent: #285dc4;
-  --accent-hover: #1d4eb0;
-  --accent-soft: rgba(37, 99, 235, 0.10);
-  --accent-bd: rgba(37, 99, 235, 0.28);
+  --accent: #3859cb;
+  --accent-hover: #2949b7;
+  --accent-soft: rgb(60 90 210 / 8%);
+  --accent-bd: rgb(60 90 210 / 28%);
 
   --live: #0c7659;
   --live-soft: rgba(21, 128, 61, 0.10);
@@ -145,7 +152,7 @@
   --shadow-sheet: 0 22px 56px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.06);
   --shadow-popover: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05);
   --shadow-toast: 0 8px 24px rgba(15, 23, 42, 0.12);
-  --shadow-seg: 0 1px 2px rgba(15, 23, 42, 0.10), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
-  --backdrop: rgba(15, 23, 42, 0.28);
+  --shadow-seg: 0 1px 2px rgb(0 0 0 / 8%), 0 0 0 0.5px rgb(0 0 0 / 4%);
+  --backdrop: rgb(20 20 24 / 24%);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23646d80' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }

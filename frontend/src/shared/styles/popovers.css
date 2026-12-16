@@ -115,9 +115,6 @@
   }
 }
 @media (max-width: 900px) {
-  .sys-settings {
-    grid-template-columns: 148px minmax(0, 1fr);
-  }
   .privacy-preview-grid {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -126,7 +126,7 @@ export function ActivityRail({
           className="rail-btn"
           aria-label={t("设置", "Settings")}
           title={updateAvailable ? t("有可用更新", "Update available") : t("设置 ({key})", "Settings ({key})", { key: isMac ? "⌘," : "Ctrl+," })}
-          onClick={() => onOpenSettings(updateAvailable ? "updates" : "general")}
+          onClick={() => onOpenSettings(updateAvailable ? "about" : "general")}
         >
           {updateAvailable && <span className="rail-dot live" aria-hidden="true" />}
           <Icon name="settings" /><span className="rail-label">{t("设置", "Settings")}</span>

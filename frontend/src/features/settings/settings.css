@@ -1,34 +1,188 @@
-/* ==================== MACOS SYSTEM SETTINGS DUAL-PANE ==================== */
+/* Settings has its own reading width, independent of the other large sheets. */
+.dialog-surface.settings-dialog {
+  --nav-width: clamp(164px, 20vw, 218px);
+  --page-gutter: clamp(32px, 6vw, 84px);
+  --text-body: 14px;
+  --text-small: 13px;
+  --control-sm: 32px;
+  --control: 36px;
+  width: min(1080px, 94vw);
+  height: min(748px, 92dvh);
+  border-radius: var(--r-lg);
+}
+.settings-dialog > .dialog-head {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 62px;
+  border: 0;
+  padding: 0 18px 0 26px;
+  pointer-events: none;
+  z-index: 1;
+}
+.settings-dialog .dialog-head h2 { font-size: var(--text-small); color: var(--ink-3); }
+.settings-dialog .dialog-head-actions { pointer-events: auto; }
+.settings-dialog .dialog-head-actions .tb-icon { width: 32px; height: 32px; }
+.settings-dialog > .modal-deferred-auth { margin: 56px 18px 0; }
+.settings-dialog .modal-deferred-auth + .sys-settings .sys-nav { padding-top: 12px; }
 .sys-settings {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-columns: var(--nav-width) minmax(0, 1fr);
   overflow: hidden;
 }
 .sys-nav {
-  border-right: 1px solid var(--line);
   background: var(--bg-sidebar);
-  padding: 12px 9px;
+  padding: 54px 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   overflow-y: auto;
 }
 .sys-nav > .srow {
-  flex: 0 0 36px;
-  height: 36px;
-  padding: 0 9px;
-  border-radius: var(--r-sm);
+  flex: none;
+  min-height: 38px;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: var(--r-md);
+  font-size: var(--text-body);
   color: var(--ink-2);
 }
-.sys-nav > .srow:hover {
-  background: var(--bg-hover);
+.sys-nav .srow-label { white-space: normal; line-height: 1.35; }
+.sys-nav > .srow:enabled:hover { background: var(--bg-hover); }
+.sys-nav > .srow[aria-current] { background: var(--bg-hover); color: var(--ink); font-weight: 500; }
+.sys-nav > .srow:disabled { cursor: progress; }
+.sys-settings .sys-pane-shell { position: relative; }
+.settings-page-title {
+  margin: 0;
+  padding: 36px max(54px, var(--page-gutter)) 26px var(--page-gutter);
+  font-size: 23px;
+  font-weight: 550;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
 }
-.sys-nav > .srow.active {
-  background: var(--bg-sel);
-  color: var(--accent);
-  font-weight: 600;
+.sys-pane.settings-content { padding: 0 var(--page-gutter) 32px; gap: 28px; }
+.settings-content h4, .settings-dialog .import-sources legend {
+  margin: 0 0 12px;
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--text-title);
+  font-weight: 500;
+}
+.settings-dialog .inset-group { border-radius: var(--r-lg); background: transparent; }
+.settings-content .inset-row { padding: 17px 18px; }
+.settings-content .inset-sub { font-size: var(--text-small); margin-top: 4px; }
+.settings-content .seg button { padding-inline: 13px; }
+.settings-dialog .output-log-settings-panel { padding: 20px; gap: 12px; }
+.output-log-settings-title { font-size: var(--text-title); font-weight: 550; }
+.output-log-settings-saved, .output-log-settings-desc { margin: 0; }
+.output-log-settings-panel .footnote { font-size: var(--text-small); line-height: 1.6; }
+.output-log-settings-panel fieldset { display: grid; border: 0; margin: 0; padding: 0; min-width: 0; }
+.output-log-settings-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-body);
+}
+.output-log-settings-panel input { width: 132px; min-height: var(--control); font-size: var(--text-body); }
+.output-log-settings-panel button { justify-self: end; margin-top: 20px; }
+.settings-themes, .import-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.settings-option {
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  font-size: var(--text-body);
+  font-weight: 500;
+  transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+}
+/* Keep the native radio as the full hit target and keyboard focus owner. */
+.settings-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.settings-option .option-check { visibility: hidden; color: var(--accent); stroke-width: 2.2; }
+.settings-option:has(:checked) .option-check { visibility: visible; }
+.settings-option:hover:not(:has(:disabled)) { background: var(--bg-hover); }
+.settings-option:has(:checked) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 38%, transparent);
+}
+.settings-option:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings-option:has(:disabled) { cursor: progress; }
+@media (forced-colors: active) {
+  .settings-option:has(:checked) { border-color: Highlight; }
+}
+/* Illustrate both palettes even when the application is using the other one. */
+.theme-preview {
+  grid-column: 1 / -1;
+  height: 64px;
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: var(--r-sm);
+  position: relative;
+  overflow: hidden;
+  background: #fafafa;
+}
+.theme-preview::before, .theme-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#8a92a5, #8a92a5) 7% 32% / 18% 5px,
+    linear-gradient(#96969f70, #96969f70) 7% 53% / 14% 4px,
+    linear-gradient(#96969f70, #96969f70) 7% 72% / 16% 4px,
+    linear-gradient(#96969f30, #96969f30) top / 100% 17%,
+    linear-gradient(#96969f22, #96969f22) left / 28% 100%,
+    linear-gradient(#8999c1, #8999c1) 48% 38% / 27% 4px,
+    linear-gradient(#96969f88, #96969f88) 60% 57% / 42% 4px,
+    linear-gradient(#96969f88, #96969f88) 44% 76% / 22% 4px;
+  background-repeat: no-repeat;
+}
+.theme-preview::after { background-color: #19191b; }
+.theme-preview.light::after { display: none; }
+.theme-preview.system::after { clip-path: inset(0 0 0 50%); }
+@media (max-height: 800px) {
+  .sys-pane.settings-content { gap: 23px; padding-bottom: 20px; }
+  .settings-content .inset-row { padding-block: 14px; }
+}
+@media (max-width: 900px) {
+  .dialog-surface.settings-dialog { --page-gutter: 24px; --nav-width: 155px; --text-small: 12px; }
+  .settings-content .seg button { padding-inline: 8px; }
+  .settings-content .inset-row { padding: 14px; }
+}
+@media (max-width: 740px) {
+  .dialog-surface.settings-dialog { --page-gutter: 18px; --text-body: 13px; }
+  .settings-dialog > .dialog-head { height: 44px; padding-inline: 18px 10px; background: var(--bg-sidebar); }
+  .sys-settings { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+  .sys-nav { flex-direction: row; overflow-x: auto; gap: 2px; padding: 44px 10px 8px; }
+  .sys-nav > .srow { padding: 6px 10px; min-height: 32px; }
+  .settings-page-title { padding: 18px var(--page-gutter); font-size: 20px; }
+  .settings-themes { gap: 6px; }
+  .settings-option { padding: 10px; gap: 6px; }
+  .theme-preview { height: 46px; }
+}
+@media (max-width: 480px) {
+  .settings-themes .settings-option { padding: 8px; gap: 4px; font-size: var(--text-small); }
+  .settings-dialog .theme-preview { width: 100%; }
+  .settings-content .seg { max-width: 100%; flex-wrap: wrap; }
 }
 .sys-pane-shell {
   flex: 1;
@@ -63,7 +217,11 @@
   flex-wrap: wrap;
 }
 .settings-footer {
-  padding-inline: 22px;
+  position: absolute;
+  inset: auto 0 0;
+  padding-inline: var(--page-gutter);
+  background: var(--bg-sheet);
+  box-shadow: var(--shadow-popover);
 }
 .settings-unsaved {
   display: inline-flex;
@@ -123,7 +281,7 @@
 .font-size-stepper button:disabled { opacity: 0.45; cursor: default; }
 .font-size-stepper button:hover:not(:disabled) { background: var(--bg-hover); }
 .font-size-stepper output { border-inline: 1px solid var(--line); font-size: 12px; }
-.settings-shortcuts-title { margin: 0; padding: 12px 13px 2px; font-size: 12.5px; font-weight: 600; }
+.settings-shortcuts .inset-row { padding-block: 14px; }
 .sys-pane .inset-group kbd {
   min-height: 21px;
   padding: 2px 7px;
@@ -395,28 +553,113 @@
 }
 
 .update-dot {
+  flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
 }
+.update-pane { overflow-wrap: anywhere; }
+.update-pane :is(.msg-error, .msg-warn) { margin: 0; }
+.update-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.update-heading img { flex: none; }
+.about-pane { padding: 32px var(--page-gutter); }
+.about-product {
+  text-align: center;
+  margin-block: auto;
+}
+.about-product img {
+  display: block;
+  margin: 0 auto 10px;
+  border-radius: 23%;
+  box-shadow: var(--shadow-seg);
+}
+.about-product h3 {
+  margin: 0 0 3px;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.about-product .footnote { user-select: text; }
+.about-pane:has(.update-release-title) {
+  padding-block: 14px;
+  gap: 10px;
+}
+.about-pane:has(.update-release-title) .about-product {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  column-gap: 12px;
+  text-align: left;
+}
+.about-pane:has(.update-release-title) .about-product img {
+  grid-row: 1 / 3;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.about-pane:has(.update-release-title) .about-product h3 { font-size: 18px; }
+.about-footer { text-align: center; margin-top: auto; }
+.about-footer .footnote { font-size: var(--text-caption); margin-top: 10px; }
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+}
+.about-links .btn:hover:not(:disabled) { color: var(--accent); }
+.about-star { color: var(--warn); fill: var(--warn-soft); }
+.about-links .msg-error { flex-basis: 100%; }
+.about-links .msg-error span { display: block; user-select: all; }
+@media (max-width: 700px) {
+  .about-links { column-gap: 6px; }
+  .about-links .btn { padding-inline: 5px; }
+}
+.update-pane .inset-block { padding: 12px 14px; }
+.update-pane strong { font-weight: 600; }
+.update-pane .inset-sub { font-size: var(--text-small); }
+.update-status,
+.update-verified,
+.update-release-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.update-status { flex-wrap: wrap; gap: 2px 10px; }
+.update-verified { color: var(--live); font-size: var(--text-small); }
+.update-checking { animation: update-spin 1s linear infinite; }
+@keyframes update-spin { to { transform: rotate(360deg); } }
+.update-release-title { color: var(--accent); }
 .update-notes {
-  max-height: 156px;
+  max-height: 8em;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--ink-2);
-  font-size: 12.5px;
-  line-height: 1.55;
+  font-size: var(--text-body);
+  line-height: 1.6;
+  user-select: text;
 }
+.update-download { margin-top: 7px; }
+.update-download .inset-sub { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .update-progress {
+  display: block;
   width: 100%;
-  accent-color: var(--accent);
+  height: 5px;
+  appearance: none;
+  border: 0;
+  border-radius: var(--r-xs);
+  overflow: hidden;
+  background: var(--line);
 }
-
-.update-confirm { overflow-wrap: anywhere; }
-.update-confirm p, .update-package h3 { margin: 0; }
-.update-package { display: flex; align-items: center; gap: 12px; }
-.update-package h3 { font-size: 15px; }
-.update-package > .icon { width: 38px; height: 38px; padding: 9px; background: var(--accent-soft); color: var(--accent); border-radius: var(--r-md); }
-.update-verified { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--live); border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.update-progress::-webkit-progress-bar { background: transparent; }
+.update-progress::-webkit-progress-value { background: var(--accent); }
+.update-progress::-moz-progress-bar { background: var(--accent); }
+.update-reminders { padding: 7px 8px; justify-content: flex-end; gap: 4px; }
+.update-reminders .inset-sub { margin: 0 auto 0 6px; }

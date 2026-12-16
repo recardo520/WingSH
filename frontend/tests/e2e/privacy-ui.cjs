@@ -52,7 +52,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const settingsDlg = page.getByRole('dialog', { name: '设置', exact: true });
     await settingsDlg.waitFor();
     assert.equal(await settingsDlg.getByRole('button', { name: '隐私防护', exact: true }).count(), 0);
-    await settingsDlg.getByRole('button', { name: '关闭', exact: true }).click();
+    await settingsDlg.getByRole('button', { name: '关闭窗口', exact: true }).click();
     await settingsDlg.waitFor({ state: 'hidden' });
     await openPrivacyDialog();
     await modeGroup().waitFor();

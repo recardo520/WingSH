@@ -1,10 +1,11 @@
 import type { ISearchOptions } from "@xterm/addon-search";
 
 export const DARK_XTERM_THEME = {
-  background: "#101319",
+  // Match --bg-canvas so the terminal and its padded frame form one surface.
+  background: "#141415",
   foreground: "#d9dfe9",
   cursor: "#a6c8ff",
-  cursorAccent: "#101319",
+  cursorAccent: "#141415",
   selectionBackground: "rgba(91, 156, 246, 0.30)",
   black: "#1b1d24",
   red: "#e56b6f",

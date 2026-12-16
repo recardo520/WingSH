@@ -1,10 +1,10 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import { Icon } from "../../shared/ui/Icon";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { authMethodLabel, desktopCall, errorText } from "../../api";
 import type { DesktopMethods } from "../../api/desktopContract";
 import { useCoreActions, useCoreDataStore, usePreferencesStore } from "../../app/state/coreStore";
-import { useDirtyGuard } from "../../app/state/stores/dirtyGuardStore";
+import { useDirtyGuard, useScopeBusy } from "../../app/state/stores/dirtyGuardStore";
 import { translateBackendText, useI18n, type Locale } from "../../shared/i18n";
 
 type BundlePreview = DesktopMethods["PreviewHostBundle"]["result"];
@@ -123,7 +123,9 @@ function HostChoices({ hosts, selected, onChange, label }: {
   </div>;
 }
 
-export function HostTransfer({ guardScope = "settings" }: { guardScope?: string } = {}) {
+export function HostTransfer({ guardScope, children }: { guardScope: string; children: ReactNode }) {
+  const [source, setSource] = useState<"bundle" | "ssh">("bundle");
+  const scopeBusy = useScopeBusy(guardScope);
   const { t, locale } = useI18n();
   const { refresh } = useCoreActions();
   const snapshot = useCoreDataStore(state => state.snapshot);
@@ -137,6 +139,7 @@ export function HostTransfer({ guardScope = "settings" }: { guardScope?: string 
   const [exportResult, setExportResult] = useState<ExportResult | null>(null);
   const [exportError, setExportError] = useState("");
   const [path, setPath] = useState("");
+  const pickerRef = useRef<HTMLButtonElement>(null);
   const [password, setPassword] = useState("");
   const [preview, setPreview] = useState<BundlePreview | null>(null);
   const [importIDs, setImportIDs] = useState<string[]>([]);
@@ -210,13 +213,21 @@ export function HostTransfer({ guardScope = "settings" }: { guardScope?: string 
     }
   };
 
+  const changeFile = (next: string) => {
+    if (next !== path) {
+      setPassword("");
+      setWorkspaceID(null);
+    }
+    setPath(next);
+    resetImport();
+  };
+
   const chooseFile = async () => {
     if (!begin()) return;
     try {
       const chosen = await desktopCall("PickSSHFile", "host_bundle", path);
       if (!chosen) return;
-      setPath(chosen);
-      resetImport();
+      changeFile(chosen);
     } catch (error) {
       setImportError(errorText(error));
     } finally {
@@ -278,74 +289,95 @@ export function HostTransfer({ guardScope = "settings" }: { guardScope?: string 
   };
 
   const fileLimit = t("每个文件最多 1,000 台主机（含跳板机），上限 32 MiB。", "Up to 1,000 hosts including jump hosts, 32 MiB per file.");
-  const picker = <button type="button" className="btn" onClick={() => void chooseFile()}>
-    <Icon name="folderOpen" />{t("选择 .wingsh…", "Choose .wingsh…")}
+  const picker = <button ref={pickerRef} type="button" className="btn" onClick={() => void chooseFile()}>
+    <Icon name="folderOpen" />{path ? t("更换文件…", "Change file…") : t("选择文件…", "Choose file…")}
   </button>;
 
   return <>
-    <Tabs.Content value="import" className="transfer-body ops-form host-transfer" aria-busy={busy}>
-      <fieldset className="host-transfer-fields" disabled={busy}>
-        <legend className="sr-only">{t("导入主机", "Import hosts")}</legend>
-        {importResult ? <div className="transfer-result">
-          <div role="status">
-            <span className="transfer-check"><Icon name="check" /></span>
-            <h3>{t("已导入 {count} 台主机", "Imported {count} hosts", { count: importResult.count })}</h3>
-            <p className="footnote">{t("已保存到主机库，未自动连接。", "Saved to your host library. No connections were opened.")}</p>
-            {importResult.warnings?.map((warning, index) => <p className="transfer-warning" key={index}>{bundleText(warning, locale)}</p>)}
-          </div>
-          {refreshError && <div className="transfer-recovery" role="alert">
-            <Icon name="info" />
-            <div>{bundleErrorText(refreshError, locale)} {t("无需再次导入。", "No need to import again.")}</div>
-            <button type="button" className="btn" onClick={() => void retryRefresh()}>
-              <Icon name="refresh" />{t("刷新主机列表", "Refresh host list")}
-            </button>
-          </div>}
-          <button type="button" className="btn plain" onClick={resetImport}>{t("继续导入", "Import another file")}</button>
-        </div> : preview ? <div className="host-transfer-preview">
-          <div className="transfer-row">
-            <button type="button" className="link-btn" onClick={resetImport}><Icon name="arrowLeft" />{t("修改文件或口令", "Edit file or passphrase")}</button>
-            {picker}
-          </div>
-          <p className="footnote">{t("共 {count} 台主机。所需跳板机即使未勾选也会自动导入。", "{count} hosts. Required jump hosts are imported even if unchecked.", { count: preview.hosts?.length ?? 0 })}</p>
-          <HostChoices hosts={preview.hosts ?? []} selected={importIDs} onChange={setImportIDs} label={t("选择导入主机", "Select hosts to import")} />
-          <div className="transfer-destination">
-            <div className="field">
-              <label htmlFor={`${id}-workspace`}>{t("目标项目", "Target project")}</label>
-              <select id={`${id}-workspace`} className="native-input" value={targetWorkspaceID} onChange={event => setWorkspaceID(event.target.value)}>
-                <option value="">{t("不分配项目", "Unassigned")}</option>
-                {workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
-              </select>
+    <Tabs.Content value="import" className="transfer-body ops-form host-transfer transfer-import" aria-busy={scopeBusy}>
+      <fieldset className="import-sources" disabled={scopeBusy}>
+        <legend>{t("导入来源", "Import from")}</legend>
+        <label className="settings-option">
+          <Icon name="lock" />
+          <Icon name="check" className="option-check" />
+          <input type="radio" name="import-source" checked={source === "bundle"} onChange={() => setSource("bundle")} />
+          <span>{t("WingSH 加密文件", "WingSH encrypted file")}</span>
+          <small>{t("导入 .wingsh 中的主机和凭据", "Import hosts and credentials from a .wingsh file")}</small>
+        </label>
+        <label className="settings-option">
+          <Icon name="terminal" />
+          <Icon name="check" className="option-check" />
+          <input type="radio" name="import-source" checked={source === "ssh"} onChange={() => setSource("ssh")} />
+          <span>{t("SSH 配置文件", "SSH config file")}</span>
+          <small>{t("从 ~/.ssh/config 导入或同步主机", "Import or sync hosts from ~/.ssh/config")}</small>
+        </label>
+      </fieldset>
+      {source === "ssh" ? children : <>
+        <fieldset className="host-transfer-fields" disabled={busy}>
+          <legend className="sr-only">{t("导入主机", "Import hosts")}</legend>
+          {importResult ? <div className="transfer-result">
+            <div role="status">
+              <span className="transfer-check"><Icon name="check" /></span>
+              <h3>{t("已导入 {count} 台主机", "Imported {count} hosts", { count: importResult.count })}</h3>
+              <p className="footnote">{t("已保存到主机库，未自动连接。", "Saved to your host library. No connections were opened.")}</p>
+              {importResult.warnings?.map((warning, index) => <p className="transfer-warning" key={index}>{bundleText(warning, locale)}</p>)}
             </div>
-            <button type="button" className="btn primary" disabled={!importIDs.length} onClick={() => void applyImport()}>{t("导入所选 {count} 台主机", "Import {count} selected hosts", { count: importIDs.length })}</button>
-          </div>
-        </div> : <div className="transfer-source">
-          <div className="transfer-intro">
-            <Icon name="lock" />
-            <div>
-              <h3>{t("从加密文件导入", "Import from an encrypted file")}</h3>
-              <p className="footnote">{fileLimit}</p>
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor={`${id}-path`}>{t("加密文件路径", "Encrypted file path")}</label>
-            <div className="input-with-btn">
-              <input id={`${id}-path`} className="native-input" value={path} placeholder={t("输入 .wingsh 文件路径", "Enter a .wingsh file path")} onChange={event => { setPath(event.target.value); resetImport(); }} />
+            {refreshError && <div className="transfer-recovery" role="alert">
+              <Icon name="info" />
+              <div>{bundleErrorText(refreshError, locale)} {t("无需再次导入。", "No need to import again.")}</div>
+              <button type="button" className="btn" onClick={() => void retryRefresh()}>
+                <Icon name="refresh" />{t("刷新主机列表", "Refresh host list")}
+              </button>
+            </div>}
+            <button type="button" className="btn plain" onClick={resetImport}>{t("继续导入", "Import another file")}</button>
+          </div> : preview ? <div className="host-transfer-preview">
+            <div className="transfer-row">
+              <button type="button" className="link-btn" onClick={resetImport}><Icon name="arrowLeft" />{t("修改文件或口令", "Edit file or passphrase")}</button>
               {picker}
             </div>
-          </div>
-          <div className="field">
-            <label htmlFor={`${id}-password`}>{t("解密口令", "Decryption passphrase")}</label>
-            <input id={`${id}-password`} className="native-input" type="password" autoComplete="off" aria-invalid={importPasswordTooLong} value={password} placeholder={t("输入导出时设置的口令", "Enter the passphrase used for export")} onChange={event => { setPassword(event.target.value); resetImport(); }} />
-            {importPasswordTooLong && <p className="msg-warn">{passwordLimitMessage}</p>}
-          </div>
-          <div className="transfer-next">
-            <p className="footnote">{t("预览隐藏凭据。导入只新增主机，不覆盖、不自动连接。", "Preview hides credentials. Import adds hosts without overwriting existing ones or connecting automatically.")}</p>
-            <button type="button" className="btn primary" disabled={!path.trim() || !importPasswordValid} onClick={() => void loadPreview()}>{t("解密并预览", "Decrypt & Preview")}<Icon name="arrowRight" /></button>
-          </div>
-        </div>}
-        {importError && <p className="msg-error" role="alert">{bundleErrorText(importError, locale)}</p>}
-      </fieldset>
-      {busy && <p className="footnote" role="status">{t("处理中…", "Working…")}</p>}
+            <p className="footnote">{t("共 {count} 台主机。所需跳板机即使未勾选也会自动导入。", "{count} hosts. Required jump hosts are imported even if unchecked.", { count: preview.hosts?.length ?? 0 })}</p>
+            <HostChoices hosts={preview.hosts ?? []} selected={importIDs} onChange={setImportIDs} label={t("选择导入主机", "Select hosts to import")} />
+            <div className="transfer-destination">
+              <div className="field">
+                <label htmlFor={`${id}-workspace`}>{t("目标项目", "Target project")}</label>
+                <select id={`${id}-workspace`} className="native-input" value={targetWorkspaceID} onChange={event => setWorkspaceID(event.target.value)}>
+                  <option value="">{t("不分配项目", "Unassigned")}</option>
+                  {workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+                </select>
+              </div>
+              <button type="button" className="btn primary" disabled={!importIDs.length} onClick={() => void applyImport()}>{t("导入所选 {count} 台主机", "Import {count} selected hosts", { count: importIDs.length })}</button>
+            </div>
+          </div> : <div className="transfer-source">
+            <div className="bundle-file">
+              <div className="bundle-file-info" role="status">
+                {path ? <>
+                  <Icon name="file" />
+                  <bdi title={path}>{path.split(/[\\/]/).pop()}</bdi>
+                </> : <span>{t("主机文件 (.wingsh)", "Host file (.wingsh)")}</span>}
+                <p className="footnote">{fileLimit}</p>
+              </div>
+              {picker}
+              {path && <button type="button" className="tb-icon"
+                aria-label={t("移除所选文件", "Remove selected file")}
+                title={t("移除所选文件", "Remove selected file")}
+                onClick={() => { changeFile(""); pickerRef.current?.focus(); }}>
+                <Icon name="close" />
+              </button>}
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-password`}>{t("解密口令", "Decryption passphrase")}</label>
+              <input id={`${id}-password`} className="native-input" type="password" autoComplete="off" disabled={!path} aria-invalid={importPasswordTooLong} value={password} placeholder={t("输入导出时设置的口令", "Enter the passphrase used for export")} onChange={event => { setPassword(event.target.value); resetImport(); }} />
+              {importPasswordTooLong && <p className="msg-warn">{passwordLimitMessage}</p>}
+            </div>
+            <div className="transfer-next">
+              <p className="footnote"><Icon name="shield" />{t("预览时隐藏凭据。仅新增主机，不覆盖、不自动连接。", "Preview hides credentials. Import adds hosts without overwriting existing ones or connecting automatically.")}</p>
+              <button type="button" className="btn primary" disabled={!path.trim() || !importPasswordValid} onClick={() => void loadPreview()}>{t("解密并预览", "Decrypt & Preview")}</button>
+            </div>
+          </div>}
+          {importError && <p className="msg-error" role="alert">{bundleErrorText(importError, locale)}</p>}
+        </fieldset>
+        {busy && <p className="footnote" role="status">{t("处理中…", "Working…")}</p>}
+      </>}
     </Tabs.Content>
     <Tabs.Content value="export" className="transfer-body ops-form host-transfer" aria-busy={busy}>
       <fieldset className="host-transfer-fields" disabled={busy}>

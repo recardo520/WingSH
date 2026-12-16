@@ -166,8 +166,8 @@ export function HostLibraryTab({
               </button>
             </div>
           )}
-          <button type="button" className="btn" data-tour="host-transfer" onClick={() => onOpenSettings("ssh-import")}>
-            {t("导入 / 导出", "Import / Export")}
+          <button type="button" className="btn" data-tour="host-transfer" onClick={() => onOpenSettings("transfer")}>
+            {t("导入与导出", "Import & Export")}
           </button>
           <button type="button" className="btn primary" data-tour="add-host" onClick={onAddHost}>
             <Icon name="serverPlus" />
@@ -228,7 +228,7 @@ export function HostLibraryTab({
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => onOpenSettings("ssh-import")}
+                  onClick={() => onOpenSettings("transfer")}
                 >
                   {t("导入主机", "Import hosts")}
                 </button>

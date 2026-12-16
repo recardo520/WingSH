@@ -109,7 +109,7 @@ pre,
   min-height: var(--control);
   padding: 0 12px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--bg-btn);
   color: var(--ink);
   font-size: var(--text-body);
@@ -121,7 +121,6 @@ pre,
 }
 .btn:hover:not(:disabled) {
   background: var(--bg-btn-hover);
-  border-color: var(--line-strong);
 }
 .btn:disabled {
   opacity: 0.42;
@@ -129,13 +128,16 @@ pre,
 }
 .btn.primary {
   border-color: transparent;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-  box-shadow: var(--shadow-seg);
+  background: var(--bg-primary);
+  color: var(--on-primary);
 }
 .btn.primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--bg-primary-hover);
+}
+.btn.primary:disabled {
+  background: var(--bg-disabled);
+  color: var(--ink-disabled);
+  opacity: 1;
 }
 .btn.danger {
   border-color: var(--danger-bd);
@@ -264,16 +266,16 @@ input[type="checkbox"].mac-switch-input::after {
   height: 16px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 16%);
   transition: transform 150ms var(--ease);
 }
 .mac-switch.on,
 input[type="checkbox"].mac-switch-input:checked {
-  background: var(--accent);
+  background: var(--bg-primary);
 }
 .mac-switch.on::after,
 input[type="checkbox"].mac-switch-input:checked::after {
-  background: var(--on-accent);
+  background: var(--on-primary);
   transform: translateX(14px);
 }
 .mac-switch:disabled,
@@ -312,12 +314,13 @@ input[type="checkbox"].mac-switch-input:disabled {
 .seg button:hover:not(:disabled) {
   color: var(--ink-2);
 }
+.seg button[data-state="active"],
 .seg button.active,
 .seg button[aria-checked="true"],
 .seg button[aria-pressed="true"] {
   background: var(--bg-active-seg);
   color: var(--ink);
-  font-weight: 550;
+  font-weight: 500;
   box-shadow: var(--shadow-seg);
 }
 .seg button:disabled {
@@ -433,7 +436,7 @@ kbd {
   min-height: var(--control);
   padding: 5px 10px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   background: var(--bg-field);
   color: var(--ink);
   font-size: var(--text-body);
@@ -444,7 +447,7 @@ kbd {
 @media (hover: hover) {
   .field :is(input:not([type="checkbox"]), select, textarea):where(:not(:disabled, :focus)):hover,
   .native-input:where(:not(:disabled, :focus)):hover {
-    border-color: var(--accent-bd);
+    border-color: var(--line-strong);
   }
 }
 .field input:not([type="checkbox"]):not([type="range"]),
@@ -484,6 +487,7 @@ input[type="number"].no-spin {
 .field textarea:focus,
 .native-input:focus {
   border-color: var(--accent);
+  background-color: var(--bg-sheet);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 .field input::placeholder,

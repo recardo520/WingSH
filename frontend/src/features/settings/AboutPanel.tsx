@@ -1,17 +1,66 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { openExternalURL } from "../../api";
 import { useUpdateStore } from "../../app/state/stores/updateStore";
+import appIcon from "../../shared/assets/wingsh-icon.svg";
 import { useI18n } from "../../shared/i18n";
 import { formatBytes } from "../../shared/lib/format";
 import { Icon } from "../../shared/ui/Icon";
 import { Switch } from "../../shared/ui/Switch";
 
-export function UpdatePanel({ close }: { close: () => void }) {
+function ProjectLinks({ repo }: { repo: string }) {
+  const { t } = useI18n();
+  const [failedURL, setFailedURL] = useState("");
+  const links = [
+    { path: "/releases", icon: "file", label: t("更新日志", "Release Notes") },
+    { path: "/issues", icon: "message", label: t("问题反馈", "Report an Issue") },
+    { path: "", icon: "star", label: t("点个 Star", "Star on GitHub") },
+  ] as const;
+
+  return (
+    <div className="about-links" role="group" aria-label={t("GitHub 项目链接", "GitHub project links")}>
+      {links.map(({ path, icon, label }) => {
+        const url = `https://github.com/${repo}${path}` as const;
+        return (
+          <button
+            key={path}
+            type="button"
+            className="btn sm plain"
+            title={url}
+            onClick={async () => {
+              setFailedURL("");
+              try {
+                await openExternalURL(url);
+              } catch {
+                setFailedURL(url);
+              }
+            }}
+          >
+            <Icon name={icon} className={icon === "star" ? "about-star" : ""} />
+            {label}
+          </button>
+        );
+      })}
+      {failedURL && (
+        <div className="msg-error" role="alert">
+          {t("无法打开浏览器，请复制链接手动访问。", "Couldn’t open the browser. Copy this link to open it manually.")}
+          <span>{failedURL}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AboutPanel() {
   const { t, locale } = useI18n();
   const s = useUpdateStore();
   const { info, busy, selected, error } = s;
   const [confirm, setConfirm] = useState("");
+  const restoreInstallFocus = useRef(false);
   const asset = info?.packages?.find((a) => a.name === selected);
   const ready = !!asset && info?.ready === selected;
+  const checking = busy === "check";
+  const upToDate = !checking && info && !info.version && s.checked === s.attempted;
+  const updateLabel = t("在线更新", "Online Updates");
   const autoLabel = t("自动检查更新", "Automatically check for updates");
   const errors: Record<string, string> = {
     UPDATE_UNCONFIGURED: t("此构建无法使用在线更新。", "Online updates are disabled for this build."),
@@ -49,21 +98,34 @@ export function UpdatePanel({ close }: { close: () => void }) {
         );
 
   if (ready && confirm === selected) {
-    return <div className="sys-pane-shell">
-      <div className="sys-pane update-confirm">
-        <div className="update-package">
-          <Icon name="download" />
+    return <div className="sys-pane-shell" key="install-confirmation">
+      <div className="sys-pane update-pane">
+        <div className="sys-pane-head update-heading">
+          <img src={appIcon} width="38" height="38" alt="" />
           <div>
-            <h3>WingSH {info.version}</h3>
-            <div className="footnote">{asset.name}</div>
+            <h3>{t("准备安装更新", "Ready to install")}</h3>
+            <p className="footnote num">WingSH {s.current} → {info.version}</p>
           </div>
         </div>
-        <div className="update-verified"><Icon name="check" />{t("校验通过", "Verified")} · {formatBytes(asset.size)}</div>
-        <p>{installHint}</p>
-        <p className="footnote">{t("升级后可在「AI 接入」中检查 Skill 更新。", "Check for Skill updates in AI Setup after upgrading.")}</p>
+        <div className="inset-group">
+          <div className="inset-row">
+            <div className="inset-row-text">
+              {asset.name}
+              <div className="inset-sub num">{formatBytes(asset.size)}</div>
+            </div>
+            <span className="update-verified"><Icon name="shield" />{t("校验通过", "Verified")}</span>
+          </div>
+          <div className="inset-block">
+            {installHint}
+            <p className="footnote">{t("升级后可在「AI 接入」中检查 Skill 更新。", "Check for Skill updates in AI Setup after upgrading.")}</p>
+          </div>
+        </div>
       </div>
       <div className="sys-pane-foot">
-        <button type="button" className="btn" disabled={!!busy} onClick={() => setConfirm("")}>{t("取消", "Cancel")}</button>
+        <button type="button" className="btn" autoFocus disabled={!!busy} onClick={() => {
+          restoreInstallFocus.current = true;
+          setConfirm("");
+        }}>{t("取消", "Cancel")}</button>
         <button type="button" className="btn primary" disabled={!!busy} onClick={() => {
           setConfirm("");
           void s.install();
@@ -74,40 +136,38 @@ export function UpdatePanel({ close }: { close: () => void }) {
 
   return (
     <div className="sys-pane-shell">
-      <div className="sys-pane">
-        <div className="sys-pane-head">
-          <h3>{t("软件更新", "Software Update")}</h3>
-          <p className="footnote">
-            {s.repo
-              ? `GitHub Releases · ${s.repo}`
-              : t(
-                  "此构建未配置更新源和验签公钥，无法在线检查。",
-                  "Online updates are unavailable. This build has no configured update source and verification key.",
-                )}
-          </p>
-        </div>
-        <div className="inset-group">
+      <div className="sys-pane update-pane about-pane">
+        <header className="about-product">
+          <img src={appIcon} width="72" height="72" alt="" />
+          <h3>WingSH</h3>
+          <p className="footnote num">{t("版本 {version}", "Version {version}", { version: s.current })}</p>
+        </header>
+        <div className="inset-group" role="group" aria-label={updateLabel}>
           <div className="inset-row">
-            <div className="inset-row-text">
-              <strong>WingSH {s.current}</strong>
-              <div className="inset-sub" role="status">
-                {busy === "check"
-                  ? t("正在检查…", "Checking…")
-                  : info && !info.version && s.checked === s.attempted
-                    ? t("检查时已是最新版本", "Up to date at last check")
-                    : t("当前版本", "Installed version")}
-                {s.checked > 0 && ` · ${t("上次检查成功", "Last checked")} ${new Date(s.checked).toLocaleString(locale)}`}
+            <div className="inset-row-text" role="status">
+              {upToDate ? (
+                <span className="update-verified"><Icon name="check" />{t("检查时已是最新版本", "Up to date at last check")}</span>
+              ) : checking ? t("正在检查…", "Checking…") : updateLabel}
+              <div className="inset-sub num">
+                {!s.repo
+                  ? t("此版本未启用在线更新，可在「更新日志」中下载新版。", "Online updates are disabled. Download updates from Release Notes.")
+                  : s.checked > 0
+                    ? t("上次检查成功 {time}", "Last checked {time}", {
+                        time: new Date(s.checked).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }),
+                      })
+                    : <>GitHub Releases · {s.repo}</>}
               </div>
             </div>
             <button
               type="button"
-              className="btn sm"
+              className={s.repo && !info?.version ? "btn primary sm" : "btn sm"}
               disabled={!s.repo || !!busy}
               onClick={() => {
                 setConfirm("");
                 void s.check();
               }}
             >
+              <Icon name="refresh" className={checking ? "sm update-checking" : "sm"} />
               {t("检查更新", "Check for Updates")}
             </button>
           </div>
@@ -142,14 +202,14 @@ export function UpdatePanel({ close }: { close: () => void }) {
               t("更新失败，请检查网络和发布文件。", "Update failed. Check the network and release assets.") + ` (${error})`}
           </div>
         )}
-        {info?.version && (
+        {info?.version && !checking && (
           <div className="inset-group">
             <div className="inset-block">
-              <strong>
-                {t("发现新版本", "Update available")} · WingSH {info.version}
+              <strong className="update-release-title" role="status">
+                <Icon name="download" />{t("发现新版本", "Update available")} · WingSH {info.version}
               </strong>
               {info.notes && (
-                <div className="update-notes" dir="auto">
+                <div className="update-notes" dir="auto" role="region" aria-label={t("更新说明", "Release notes")} tabIndex={0}>
                   {info.notes}
                 </div>
               )}
@@ -167,6 +227,7 @@ export function UpdatePanel({ close }: { close: () => void }) {
                   <div className="inset-row-text">
                     {(info.packages?.length ?? 0) > 1 ? (
                       <select
+                        className="native-input"
                         aria-label={t("安装包", "Package")}
                         disabled={!!busy}
                         value={selected}
@@ -182,18 +243,46 @@ export function UpdatePanel({ close }: { close: () => void }) {
                     ) : (
                       asset.name
                     )}
-                    <div className="inset-sub">
-                      {formatBytes(asset.size)} ·{" "}
-                      {ready ? t("校验通过", "Verified") : t("下载后校验 SHA-256", "SHA-256 verified after download")}
-                    </div>
+                    {busy === "download" ? (
+                      <div className="update-download">
+                        <progress
+                          className="update-progress"
+                          aria-label={t("下载进度", "Download progress")}
+                          max={asset.size}
+                          value={s.bytes}
+                        />
+                        <div className="inset-sub num">
+                          <span>{formatBytes(s.bytes)} / {formatBytes(asset.size)}</span>
+                          <span>{Math.min(100, Math.floor(s.bytes * 100 / asset.size))}%</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="inset-sub update-status num" role="status">
+                        <span>{formatBytes(asset.size)}</span>
+                        {ready ? (
+                          <span className="update-verified"><Icon name="shield" className="sm" />{t("校验通过", "Verified")}</span>
+                        ) : t("下载后校验 SHA-256", "SHA-256 verified after download")}
+                      </div>
+                    )}
                   </div>
                   {busy === "download" ? (
                     <button type="button" className="btn sm" onClick={s.cancel}>
                       {t("取消下载", "Cancel Download")}
                     </button>
                   ) : ready ? (
-                    <button type="button" className="btn primary sm" disabled={!!busy} onClick={() => setConfirm(selected)}>
-                      {t("安装更新", "Install Update")}
+                    <button
+                      type="button"
+                      className="btn primary sm"
+                      disabled={!!busy}
+                      ref={(button) => {
+                        if (button && restoreInstallFocus.current) {
+                          restoreInstallFocus.current = false;
+                          button.focus();
+                        }
+                      }}
+                      onClick={() => setConfirm(selected)}
+                    >
+                      {busy === "install" ? t("正在打开…", "Opening…") : t("安装更新", "Install Update")}
                     </button>
                   ) : (
                     <button type="button" className="btn primary sm" disabled={!!busy} onClick={() => void s.download()}>
@@ -206,20 +295,8 @@ export function UpdatePanel({ close }: { close: () => void }) {
                     {t("本地安装包校验失败，请重新下载。", "Cached package failed verification. Download it again.")}
                   </div>
                 )}
-                {busy === "download" ? (
-                  <div className="inset-block">
-                    <progress
-                      className="update-progress"
-                      aria-label={t("下载进度", "Download progress")}
-                      max={asset.size}
-                      value={s.bytes}
-                    />
-                    <span className="inset-sub">
-                      {formatBytes(s.bytes)} / {formatBytes(asset.size)}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="inset-row">
+                {busy !== "download" && (
+                  <div className="inset-row update-reminders">
                     {s.skipped === info.version || s.later === info.version ? (
                       <>
                         <span className="inset-sub">
@@ -262,11 +339,10 @@ export function UpdatePanel({ close }: { close: () => void }) {
             )}
           </div>
         )}
-      </div>
-      <div className="sys-pane-foot">
-        <button type="button" className="btn" onClick={close}>
-          {t("关闭", "Close")}
-        </button>
+        <footer className="about-footer">
+          <ProjectLinks repo={s.repo || "recardo520/WingSH"} />
+          <p className="footnote">© 2026 WingSH contributors · GPL-3.0-only</p>
+        </footer>
       </div>
     </div>
   );

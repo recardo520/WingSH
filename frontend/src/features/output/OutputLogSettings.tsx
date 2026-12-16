@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { desktopCall, errorText, type OutputLogPolicy } from "../../api";
+import { useDirtyGuard } from "../../app/state/stores/dirtyGuardStore";
 import { useI18n, message, useMessageState } from "../../shared/i18n";
 
 const MIB = 1048576;
@@ -39,6 +40,15 @@ export function OutputLogSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useMessageState();
   const [saved, setSaved] = useState(false);
+  const original = policy && toDraft(policy);
+  useDirtyGuard("log-retention", "settings", {
+    dirty: !!original && (
+      draft.retentionDays !== original.retentionDays ||
+      draft.maxMiB !== original.maxMiB ||
+      draft.maxRecordMiB !== original.maxRecordMiB
+    ),
+    busy: busy && !!policy,
+  });
 
   useEffect(() => {
     const onSync = (next: OutputLogPolicy) => {

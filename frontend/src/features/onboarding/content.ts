@@ -24,7 +24,7 @@ export const introSteps: readonly TourStep[] = [
   {
     id: "hosts", view: "library", target: "add-host",
     title: ["添加主机", "Add hosts"],
-    body: ["点击“添加主机”填写服务器连接信息，也可以通过“导入 / 导出”批量导入。SSH 密码和私钥保存在本机，无需提供给 AI。", "Click Add host to enter server connection details, or use Import / Export to import hosts in bulk. SSH passwords and private keys are stored locally and do not need to be shared with AI."],
+    body: ["点击“添加主机”填写服务器连接信息，也可以通过“导入与导出”批量导入。SSH 密码和私钥保存在本机，无需提供给 AI。", "Click Add host to enter server connection details, or use Import & Export to import hosts in bulk. SSH passwords and private keys are stored locally and do not need to be shared with AI."],
     note: ["查看引导不会连接服务器或修改配置。", "This tour does not connect to servers or change settings."],
   },
   {

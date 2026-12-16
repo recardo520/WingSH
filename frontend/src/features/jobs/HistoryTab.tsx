@@ -485,7 +485,7 @@ function UnifiedJobsView({
             <button
               type="button"
               className="btn sm"
-              onClick={() => onOpenSettings("general")}
+              onClick={() => onOpenSettings("logs")}
               title={t(
                 "前往通用设置调整输出日志与终端记录的保留天数及容量上限",
                 "Open general settings to configure retention days and storage limits for job output and terminal logs",
