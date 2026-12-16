@@ -44,8 +44,53 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 	return errors.New("untrusted release redirect")
 }
 
+const mirror = "https://wingsh-downloads.recardox.workers.dev/"
+
+type mirrorBody struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (b *mirrorBody) Close() error {
+	defer b.cancel()
+	return b.ReadCloser.Close()
+}
+
 func (c *Client) get(ctx context.Context, path string, maxSize int64) (io.ReadCloser, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://github.com/"+c.repo+"/releases/"+path, nil)
+	origin := "https://github.com/" + c.repo + "/releases/" + path
+	if c.repo != "recardo520/WingSH" {
+		return c.request(ctx, origin, maxSize)
+	}
+	// Limit the wait for mirror headers, not the time to stream a large installer.
+	attempt, cancel := context.WithCancel(ctx)
+	timer := time.AfterFunc(6*time.Second, cancel)
+	body, err := c.request(attempt, mirror+path, maxSize)
+	timedOut := !timer.Stop()
+	if !timedOut && err == nil {
+		return &mirrorBody{body, cancel}, nil
+	}
+	cancel()
+	if body != nil {
+		body.Close()
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if errors.Is(err, ErrInvalid) {
+		return nil, err
+	}
+	if timedOut {
+		err = fmt.Errorf("mirror: %w", context.DeadlineExceeded)
+	}
+	direct, directErr := c.request(ctx, origin, maxSize)
+	if directErr != nil {
+		return nil, errors.Join(err, directErr)
+	}
+	return direct, nil
+}
+
+func (c *Client) request(ctx context.Context, url string, maxSize int64) (io.ReadCloser, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -56,11 +101,11 @@ func (c *Client) get(ctx context.Context, path string, maxSize int64) (io.ReadCl
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, errors.New("GitHub request failed")
+		return nil, fmt.Errorf("%s request failed", req.URL.Host)
 	}
 	if resp.StatusCode != http.StatusOK {
 		resp.Body.Close()
-		return nil, fmt.Errorf("GitHub HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("%s HTTP %d", req.URL.Host, resp.StatusCode)
 	}
 	if resp.ContentLength > maxSize {
 		resp.Body.Close()

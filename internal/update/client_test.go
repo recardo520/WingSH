@@ -209,3 +209,71 @@ func TestRestrictRedirects(t *testing.T) {
 		}
 	}
 }
+
+func TestOfficialMirror(t *testing.T) {
+	key, m, pkg := release(t)
+	m.Repository = "recardo520/WingSH"
+	signed, err := m.Sign(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub := base64.StdEncoding.EncodeToString(key.Public().(ed25519.PublicKey))
+	c, err := New(m.Repository, pub, "1.0.0", filepath.Join(t.TempDir(), "updates"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	origin := "https://github.com/" + m.Repository + "/releases/"
+	a := m.Assets[0]
+	path := "download/v" + m.Version + "/" + a.Name
+	ctx := t.Context()
+	for _, mode := range []string{"hit", "offline", "quota", "tampered", "cancel"} {
+		t.Run(mode, func(t *testing.T) {
+			attempt, cancel := context.WithCancel(ctx)
+			defer cancel()
+			var requests []string
+			c.http.Transport = transport(func(r *http.Request) (*http.Response, error) {
+				url := r.URL.String()
+				requests = append(requests, url)
+				data, status := pkg, 200
+				switch url {
+				case mirror + "latest/download/" + ManifestName:
+					data = signed
+				case mirror + path:
+					switch mode {
+					case "offline":
+						return nil, errors.New("unreachable")
+					case "quota":
+						status = 429
+					case "tampered":
+						data = make([]byte, len(pkg))
+					case "cancel":
+						cancel()
+						return nil, context.Canceled
+					}
+				case origin + path:
+				default:
+					t.Fatal("unexpected URL", url)
+				}
+				return &http.Response{StatusCode: status, ContentLength: int64(len(data)), Body: io.NopCloser(bytes.NewReader(data))}, nil
+			})
+			got, err := c.Check(attempt, false)
+			if err != nil || got.Version != m.Version {
+				t.Fatal(got, err)
+			}
+			err = c.Download(attempt, m.Version, a, nil)
+			want := []string{mirror + "latest/download/" + ManifestName, mirror + path}
+			var wantErr error
+			switch mode {
+			case "offline", "quota":
+				want = append(want, origin+path)
+			case "tampered":
+				wantErr = ErrInvalid
+			case "cancel":
+				wantErr = context.Canceled
+			}
+			if !errors.Is(err, wantErr) || strings.Join(requests, " ") != strings.Join(want, " ") {
+				t.Fatalf("requests %v, err %v", requests, err)
+			}
+		})
+	}
+}

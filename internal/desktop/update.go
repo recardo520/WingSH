@@ -35,6 +35,7 @@ type updater struct {
 	stopped bool
 	info    UpdateInfo
 	pending string
+	finish  func(bool) error
 }
 
 func (u *updater) configure(dir string) {
@@ -157,23 +158,39 @@ func (s *Service) DownloadUpdate(ctx context.Context, name string) error {
 	return nil
 }
 
+func (u *updater) verifiedPath(name string) (string, error) {
+	a, err := u.selected(name)
+	if err != nil {
+		return "", err
+	}
+	path, err := u.client.VerifiedPath(a)
+	if err != nil {
+		u.info.Ready = ""
+		return "", updateError(errors.Join(update.ErrInvalid, err))
+	}
+	return path, nil
+}
+
+func (u *updater) discardPrepared() {
+	if u.finish != nil {
+		if err := u.finish(false); err != nil {
+			log.Print(err)
+		}
+		u.finish = nil
+	}
+}
+
 func (s *Service) InstallUpdate(name string) error {
 	u := &s.updates
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.client == nil {
-		return errors.New("UPDATE_UNCONFIGURED")
+	ctx, err := u.begin(context.Background())
+	if err != nil {
+		return err
 	}
-	if u.stopped || u.cancel != nil || u.pending != "" {
-		return errors.New("UPDATE_BUSY")
-	}
+	defer u.end()
 	if name == "" || name != u.info.Ready {
 		return errors.New("UPDATE_STALE")
 	}
-	s.mu.Lock()
-	uninstalling := s.uninstalling
-	s.mu.Unlock()
-	if uninstalling || s.core == nil {
+	if s.core == nil {
 		return errors.New("UPDATE_BUSY")
 	}
 	if s.core.ActiveCount() != 0 {
@@ -182,6 +199,33 @@ func (s *Service) InstallUpdate(name string) error {
 	app := application.Get()
 	if app == nil {
 		return errors.New("UPDATE_UNCONFIGURED")
+	}
+	// Mount and copy on the binding goroutine, never on the native quit thread.
+	var finish func(bool) error
+	if runtime.GOOS == "darwin" {
+		path, err := u.verifiedPath(name)
+		if err != nil {
+			return err
+		}
+		finish, err = prepareMacUpdate(ctx, path, u.info.Version, s.core.DataDirectory())
+		if err != nil {
+			return err
+		}
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	// RequestUninstall takes these locks in the same order.
+	s.mu.Lock()
+	uninstalling := s.uninstalling
+	s.mu.Unlock()
+	u.finish = finish
+	if u.stopped || uninstalling {
+		u.discardPrepared()
+		return errors.New("UPDATE_BUSY")
+	}
+	if s.core.ActiveCount() != 0 {
+		u.discardPrepared()
+		return errors.New("UPDATE_ACTIVE")
 	}
 	u.pending = name
 	// Quit may synchronously drain the binding that requested it.
@@ -198,15 +242,15 @@ func BeginPendingUpdate(s *Service) error {
 	if u.pending == "" {
 		return nil
 	}
-	a, err := u.selected(u.pending)
+	defer func() {
+		if !u.stopped {
+			u.discardPrepared()
+		}
+	}()
+	path, err := u.verifiedPath(u.pending)
 	u.pending = ""
 	if err != nil {
 		return err
-	}
-	path, err := u.client.VerifiedPath(a)
-	if err != nil {
-		u.info.Ready = ""
-		return updateError(errors.Join(update.ErrInvalid, err))
 	}
 	if s.core.ActiveCount() != 0 {
 		return errors.New("UPDATE_ACTIVE")
@@ -214,7 +258,11 @@ func BeginPendingUpdate(s *Service) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("/usr/bin/open", path)
+		if u.finish == nil {
+			return errors.New("UPDATE_STALE")
+		}
+		u.stopped = true
+		return nil
 	case "windows":
 		cmd = exec.Command(path, "/WAITPID="+strconv.Itoa(os.Getpid()))
 	case "linux":
@@ -227,13 +275,26 @@ func BeginPendingUpdate(s *Service) error {
 	default:
 		return errors.New("unsupported platform")
 	}
-	if runtime.GOOS == "darwin" {
-		err = cmd.Run()
-	} else if err = cmd.Start(); err == nil {
+	if err = cmd.Start(); err == nil {
 		err = cmd.Process.Release()
 	}
 	if err == nil {
 		u.stopped = true
 	}
 	return err
+}
+
+// FinishPendingUpdate runs once after native shutdown releases the instance
+// lock. A failed shutdown must never replace the application on disk.
+func FinishPendingUpdate(s *Service, shutdownErr error) error {
+	u := &s.updates
+	u.mu.Lock()
+	finish := u.finish
+	u.finish = nil
+	commit := shutdownErr == nil && u.stopped && u.pending == ""
+	u.mu.Unlock()
+	if finish == nil {
+		return nil
+	}
+	return errors.Join(shutdownErr, finish(commit))
 }

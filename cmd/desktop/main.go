@@ -266,8 +266,19 @@ func run(life *desktopLifetime) (runErr error) {
 		}()
 		return false
 	}, Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false}, OnShutdown: func() {
-		if err := life.shutdown(); err != nil {
+		shutdownErr := life.shutdown()
+		if shutdownErr != nil {
+			log.Print(shutdownErr)
+		}
+		if err := desktop.FinishPendingUpdate(service, shutdownErr); err != nil {
 			log.Print(err)
+			msg := "未能完成更新，请重新打开 WingSH。"
+			if service.Language() == "en" {
+				msg = "The update could not be completed. Please reopen WingSH."
+			}
+			if alertErr := platform.StartupError(msg + "\n" + err.Error()); alertErr != nil {
+				log.Print(alertErr)
+			}
 		}
 	}})
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{

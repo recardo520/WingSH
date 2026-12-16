@@ -1179,7 +1179,9 @@ const settleLayout=async page=>{
  await updateButton('安装更新').click();
  assert.equal(await page.evaluate(()=>operationsFixture.calls.some(x=>x.method==='InstallUpdate')),false);
  await dialog.screenshot({path:path.join(output,'updates.png')});
- await updateButton('退出并打开安装包').click();
+ await dialog.getByText(/在当前位置安装更新/).waitFor();
+ assert.equal(await updateButton('退出并打开安装包').count(),0);
+ await updateButton('立即更新并重启').click();
  await dialog.getByText(/请先关闭活动终端/).waitFor();
  assert.equal(await page.evaluate(()=>operationsFixture.progress),null);
  await updateButton('跳过此版本').click();

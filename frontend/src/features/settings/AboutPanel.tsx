@@ -73,6 +73,14 @@ export function AboutPanel() {
       "Signature or file verification failed. Installation blocked. Check again.",
     ),
     UPDATE_BUSY: t("另一项操作正在进行，请稍后重试。", "Another operation is in progress. Try again later."),
+    UPDATE_LOCATION: t(
+      "请从可写入的应用程序文件夹中运行 WingSH。若无法写入，请手动安装新版。",
+      "Run WingSH from a writable Applications folder, or install the new version manually.",
+    ),
+    UPDATE_PREPARE: t(
+      "无法准备更新，当前版本未更改。请检查磁盘空间和安装权限后重试。",
+      "Could not prepare the update. The current version is unchanged. Check disk space and permissions and try again.",
+    ),
     UPDATE_TIMEOUT: t("请求超时，请检查网络后重试。", "Request timed out. Check your connection and try again."),
     UPDATE_STORAGE: t(
       "无法读写更新文件，请检查磁盘空间和权限。",
@@ -82,10 +90,11 @@ export function AboutPanel() {
     UPDATE_STALE: t("安装包已失效，请重新检查更新。", "The package is no longer valid. Check for updates again."),
     UPDATE_CANCELLED: t("下载已取消。", "Download cancelled."),
   };
-  const installHint = selected.endsWith(".dmg")
+  const restart = selected.endsWith(".dmg");
+  const installHint = restart
     ? t(
-        "退出后将打开磁盘映像。请将 WingSH 拖到「应用程序」并替换旧版。",
-        "After WingSH quits, drag it from the disk image into Applications and replace the old version.",
+        "WingSH 将在当前位置安装更新，然后自动重新启动。",
+        "WingSH will install the update in place and restart automatically.",
       )
     : selected.endsWith(".AppImage")
       ? t(
@@ -129,7 +138,7 @@ export function AboutPanel() {
         <button type="button" className="btn primary" disabled={!!busy} onClick={() => {
           setConfirm("");
           void s.install();
-        }}>{t("退出并打开安装包", "Quit and Open Package")}</button>
+        }}>{restart ? t("立即更新并重启", "Update and Restart") : t("退出并打开安装包", "Quit and Open Package")}</button>
       </div>
     </div>;
   }
@@ -282,7 +291,7 @@ export function AboutPanel() {
                       }}
                       onClick={() => setConfirm(selected)}
                     >
-                      {busy === "install" ? t("正在打开…", "Opening…") : t("安装更新", "Install Update")}
+                      {busy === "install" ? t("正在准备更新…", "Preparing update…") : t("安装更新", "Install Update")}
                     </button>
                   ) : (
                     <button type="button" className="btn primary sm" disabled={!!busy} onClick={() => void s.download()}>

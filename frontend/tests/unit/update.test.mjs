@@ -76,3 +76,22 @@ test('daily checks respect failed attempts, disabled checks and missing configur
   }
   assert.deepEqual(calls, [false]);
 });
+
+test('installation keeps verified packages for busy sessions but clears invalid ones', async () => {
+  const name = 'WingSH-2.0.0-macos-arm64.dmg';
+  const calls = [];
+  const { get } = harness(async (method, asset) => {
+    if (method === 'CheckForUpdate') return { version: '2.0.0', packages: [{ name }], ready: name };
+    calls.push([method, asset]);
+    throw calls.length === 1 ? 'UPDATE_ACTIVE' : 'UPDATE_INVALID';
+  }, preferences());
+  get().initialize('1.0.0', 'fixture/repo');
+  await get().check();
+  await get().install();
+  assert.equal(get().info.ready, name);
+  await get().install();
+  assert.equal(get().info.ready, '');
+  assert.equal(get().info.damaged, true);
+  await get().install();
+  assert.deepEqual(calls, [['InstallUpdate', name], ['InstallUpdate', name]]);
+});

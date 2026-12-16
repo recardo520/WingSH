@@ -88,3 +88,24 @@ func TestUpdateAuthorization(t *testing.T) {
 		t.Fatal("check allowed after shutdown")
 	}
 }
+
+func TestFinishPendingUpdateRequiresCleanShutdown(t *testing.T) {
+	for _, shutdownErr := range []error{nil, errors.New("shutdown failed")} {
+		s := New(nil)
+		s.updates.stopped = true
+		calls := 0
+		s.updates.finish = func(commit bool) error {
+			calls++
+			if commit != (shutdownErr == nil) {
+				t.Fatalf("commit=%v after shutdown error %v", commit, shutdownErr)
+			}
+			return nil
+		}
+		if err := FinishPendingUpdate(s, shutdownErr); !errors.Is(err, shutdownErr) {
+			t.Fatal(err)
+		}
+		if err := FinishPendingUpdate(s, nil); err != nil || calls != 1 {
+			t.Fatalf("unexpected repeat: %v, calls=%d", err, calls)
+		}
+	}
+}

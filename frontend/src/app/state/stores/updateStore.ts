@@ -136,7 +136,12 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     try {
       await desktopCall("InstallUpdate", selected);
     } catch (e) {
-      set({ error: errorText(e) });
+      const error = errorText(e);
+      if (error === "UPDATE_INVALID" || error === "UPDATE_STALE") {
+        set({ error, info: { ...info, ready: "", damaged: error === "UPDATE_INVALID" } });
+      } else {
+        set({ error });
+      }
     } finally {
       set({ busy: "" });
     }

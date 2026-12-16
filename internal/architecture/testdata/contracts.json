@@ -281,6 +281,7 @@
   "desktop:func BeginPendingUninstall": "func BeginPendingUninstall(s *Service, parentPID int) error",
   "desktop:func BeginPendingUpdate": "func BeginPendingUpdate(s *Service) error",
   "desktop:func CancelPendingUninstall": "func CancelPendingUninstall(s *Service)",
+  "desktop:func FinishPendingUpdate": "func FinishPendingUpdate(s *Service, shutdownErr error) error",
   "desktop:func HandleWindowFilesDropped": "func HandleWindowFilesDropped(s *Service, windowName string, files []string, details *application.DropTargetDetails) (protocol.SFTPDropBatch, bool)",
   "desktop:func New": "func New(c *core.Core) *Service",
   "desktop:func Notify": "func Notify(s *Service, title, body string)",
