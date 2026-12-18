@@ -35,7 +35,7 @@ type flagSpec struct {
 	Repeatable bool   `json:"repeatable,omitempty"`
 }
 
-const jobFields = "job_id state recovery? job? output? output_error? evidence.file? evidence.exec?"
+const jobFields = "job_id state recovery? remote_exit_code? error.code? job? job.remote_exit_code? job.error.code? job.wait_timed_out? output? output_error? evidence.file? evidence.exec?"
 const secretFields = "host_id environment state? request_id? items[] scope? target_granted? wait_timed_out? recovery?"
 const screenFields = "state terminal screen? input? wait_timed_out? recovery?"
 
@@ -68,7 +68,7 @@ func commandSpecs() []commandSpec {
 		"--provision-purpose only with sudo and explicit user intent; secrets_saved_only means NOT executed")
 	add("jobs", "", "workspace", "items[] next_page_token? recovery?", "use --host and --idempotency-key to reconcile; empty does not permit retry")
 	add("job", "ID", "workspace", jobFields, "--timeout requires --wait (1ms–120s)", "--cancel excludes --wait, --timeout, --after, --raw", "cancel only on explicit request")
-	add("inspect", "(HOST | --hosts H1,H2) KIND", "host_policy", "[] host state job_id? idempotency_key? output? error_code? output_error? recovery? evidence? next_after? wait_timed_out?",
+	add("inspect", "(HOST | --hosts H1,H2) KIND", "host_policy", "[] host state job_id? remote_exit_code? idempotency_key? output? error_code? output_error? recovery? evidence? next_after? wait_timed_out?",
 		"kinds: "+strings.Join(protocol.InspectKinds, ", "), "--unit required only for service/logs; --limit 1–200 only for logs/processes", "--hosts max 20, excludes --connection; --parallel requires --hosts", "recover each host by its own key")
 	add("secrets request", "[HOST] --file MANIFEST [--wait [--timeout D]]", "secret_review", secretFields,
 		"metadata only: environment + items[1..32] with unique key ^[A-Z][A-Z0-9_]{0,63}$, type and purpose (1–240 bytes); no values", "types: text password token api_key private_key certificate file",
@@ -190,7 +190,7 @@ func (c *cli) describe(args []string) error {
 		result["global_flags"] = describeFlags(global)
 		result["result_notation"] = "selected JSON paths; ? optional, [] array; for array results paths are relative to each row"
 		result["global_constraints"] = []string{"--workspace excludes --all", "--ansi only for terminal open/attach/screen/send", "never pass raw secrets or leases"}
-		result["errors"] = map[string]string{"SESSION_REQUIRED": "use one stable --session per conversation", "PERMISSION_DENIED": "stop; check Desktop", "CAPABILITY_UNSUPPORTED": "check status and update; never replay", "REMOTE_STATE_UNKNOWN": "verify_remote", "OUTPUT_NOT_RETAINED": "report_unavailable", "CURSOR_EXPIRED": "use recovery.next_after if provided; disclose gap", "FILE_CONFLICT": "compare current file; keep hash guard"}
+		result["errors"] = map[string]string{"SESSION_REQUIRED": "use one stable --session per conversation", "PERMISSION_DENIED": "stop; check Desktop", "CAPABILITY_UNSUPPORTED": "check status and update; never replay", "REMOTE_EXIT_NONZERO": "remote command failed; inspect remote_exit_code and stderr, do not automatically retry", "REMOTE_STATE_UNKNOWN": "verify_remote", "OUTPUT_NOT_RETAINED": "report_unavailable", "CURSOR_EXPIRED": "use recovery.next_after if provided; disclose gap", "FILE_CONFLICT": "compare current file; keep hash guard"}
 		result["recovery"] = map[string]string{"path": "recovery (or each result row); JSON even on nonzero exit", "admission": "not_submitted | accepted | unknown; never replay uncertain work", "order": "wait_for then next_action; respect manual_required and stop on unknown actions", "error": "error.code; output_error is independent of execution"}
 	}
 	if c.json {

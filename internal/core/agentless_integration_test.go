@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -268,6 +269,32 @@ func TestAgentlessFileConflictAndMetadataRejection(t *testing.T) {
 	}
 }
 
+func TestAgentlessRemoteExitNonzero(t *testing.T) {
+	h := startSFTPLoopbackWithExec(t, "auto", 2, localAgentlessExec)
+	h.remote.Platform = runtime.GOOS + "/" + runtime.GOARCH
+	for _, code := range []int{17, 124, 255} {
+		t.Run(fmt.Sprint(code), func(t *testing.T) {
+			j, err := h.core.Start(protocol.StartParams{ConnectionID: h.connID, IdempotencyKey: fmt.Sprintf("exit-%d", code), Script: fmt.Sprintf("exit %d", code)}, "test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			done := waitJob(t, h.core, j.ID)
+			saved, err := h.core.db.JobContext(context.Background(), j.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, job := range []protocol.Job{done, saved} {
+				if job.State != "failed" || job.TerminationReason != "natural" || job.WaitTimedOut || job.RemoteExitCode == nil || *job.RemoteExitCode != code || job.ExecEvidence == nil || job.ExecEvidence.CommandExitCode == nil || *job.ExecEvidence.CommandExitCode != code {
+					t.Fatalf("invalid exit evidence: %+v", job)
+				}
+				if job.Error == nil || job.Error.Code != "REMOTE_EXIT_NONZERO" || job.Error.Retryable {
+					t.Fatalf("exit %d: expected non-retryable remote failure, got %+v", code, job.Error)
+				}
+			}
+		})
+	}
+}
+
 func TestAgentlessExecTimeoutRemainsUnknown(t *testing.T) {
 	h := startSFTPLoopbackWithExec(t, "auto", 2, func(command string, ch ssh.Channel) uint32 {
 		if strings.Contains(command, "systemd-run") {
@@ -282,7 +309,7 @@ func TestAgentlessExecTimeoutRemainsUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := waitJob(t, h.core, j.ID)
-	if done.State != "unknown" || done.ExecEvidence == nil || done.ExecEvidence.ProcessTreeCleared != nil {
+	if done.State != "unknown" || done.Error == nil || done.Error.Code != "REMOTE_STATE_UNKNOWN" || done.ExecEvidence == nil || done.ExecEvidence.ProcessTreeCleared != nil {
 		t.Fatal(done)
 	}
 }

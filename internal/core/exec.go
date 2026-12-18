@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -311,7 +312,13 @@ func (c *Core) finishExec(t *task, runErr error, reason string, mayHaveStarted b
 	if runErr != nil && next.State == "unknown" {
 		next.Error = c.secrets.safeError(protocol.Fail("REMOTE_STATE_UNKNOWN", runErr.Error()))
 	} else if runErr != nil && next.State == "failed" {
-		next.Error = c.secrets.safeError(asError(runErr))
+		// Classify only after resolving the command's status: systemd-run's
+		// own exit status is not evidence of the supervised command's exit.
+		failure := asError(runErr)
+		if reason == "natural" && next.RemoteExitCode != nil && *next.RemoteExitCode > 0 {
+			failure = protocol.Fail("REMOTE_EXIT_NONZERO", fmt.Sprintf("Remote command exited with status %d", *next.RemoteExitCode))
+		}
+		next.Error = c.secrets.safeError(failure)
 	}
 	c.mu.Unlock()
 	c.sealOutput(t, reason == "natural" && next.RemoteExitCode != nil)

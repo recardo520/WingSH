@@ -280,3 +280,27 @@ func TestAgentKeepsPayloadLanguage(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestRemoteExitNonzeroReceipt(t *testing.T) {
+	// 124 is also the CLI wait timeout. A completed job must be
+	// distinguishable without parsing stderr or relying on the process code.
+	code := 124
+	dir, _ := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
+		switch r.Method {
+		case "jobs.status", "jobs.wait":
+			return protocol.Job{ID: "job_exit", HostID: "host_a", State: "failed", RemoteExitCode: &code, TerminationReason: "natural", Error: protocol.Fail("REMOTE_EXIT_NONZERO", "Remote command exited with status 124")}, nil
+		case "jobs.output":
+			return protocol.OutputPage{Events: []protocol.OutputEvent{{Seq: 1, Stream: "stderr", Text: "预期失败"}}, LastSeq: 1, NextAfter: 1}, nil
+		}
+		return defaultRPC(r)
+	})
+	out, _ := invoke(t, dir, "", code, "job", "job_exit", "--wait", "--json")
+	var result jobResult
+	if err := json.Unmarshal([]byte(out), &result); err != nil {
+		t.Fatal(err)
+	}
+	j := result.Job
+	if j.State != "failed" || j.WaitTimedOut || j.RemoteExitCode == nil || *j.RemoteExitCode != code || j.Error == nil || j.Error.Code != "REMOTE_EXIT_NONZERO" || result.Recovery != nil || result.OutputError != nil || !strings.Contains(out, "预期失败") {
+		t.Fatal(out)
+	}
+}
