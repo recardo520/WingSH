@@ -60,7 +60,12 @@ export function JobScriptPanel({ model }: {
             </span>
           </div>
         ) : null}
-        {!detail.job.file_apply && (
+        {pendingApproval && Boolean(detail.secret_review?.missing?.length) && (
+          <p className="global-alert">{t("请在「AI 审批」中填写缺失的机密。", "Open AI Approvals to provide missing secrets.")}</p>
+        )}
+        {detail.execution.sudo_secret ? (
+          <div className="global-alert"><code>sudo · root · {detail.execution.sudo_environment} / {detail.execution.sudo_secret}</code></div>
+        ) : !detail.job.file_apply && (
           <div
             style={{
               padding: "7px 16px",
@@ -90,7 +95,7 @@ export function JobScriptPanel({ model }: {
             <span>{t("非交互执行", "Non-interactive")}</span>
           </div>
         )}
-        {pendingApproval && !detail.job.file_apply && (
+        {pendingApproval && !detail.job.file_apply && !detail.execution.sudo_secret && (
           <details
             className="disclosure"
             style={{ margin: "10px 16px 0" }}

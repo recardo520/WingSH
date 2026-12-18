@@ -1,4 +1,5 @@
-import { formatAICaller, jobName } from "../../api";
+import { jobName } from "../../api";
+import { AICaller } from "../../shell/AICaller";
 import { translateBackendText, useI18n, message } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
 import { EnvironmentList } from "../../shell/RightDock";
@@ -59,7 +60,7 @@ export function JobInfoPanel({ model }: {
           </div>
           <div>
             <dt>{t("调用方", "Caller")}</dt>
-            <dd>{formatAICaller(detail.job.caller)}</dd>
+            <dd><AICaller caller={detail.job.caller} /></dd>
           </div>
           <div>
             <dt>{t("提交时间", "Submitted")}</dt>

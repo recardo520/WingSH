@@ -1,3 +1,4 @@
+import { useNavigationStore } from "../app/state/tabsStore";
 import { jobFeedSummary, jobStatusTone } from "../features/jobs/jobFeedSummary";
 import { jobName } from "../api";
 import { dateBucketLabel } from "../shared/lib/timeGroups";
@@ -10,18 +11,17 @@ export function SidebarActivity({ model }: { model: Pick<SidebarTreeModel,
   | "hostWorkspaceName"
   | "mainView"
   | "selectedTaskJobId"
-  | "onOpenApprovalJob"
   | "openHostTasks"
   | "q"
 > }) {
   const { t } = useI18n();
+  const openApproval = useNavigationStore(s => s.openApproval);
   const {
     activityGroups,
     hostMap,
     hostWorkspaceName,
     mainView,
     selectedTaskJobId,
-    onOpenApprovalJob,
     openHostTasks,
     q,
   } = model;
@@ -42,7 +42,7 @@ export function SidebarActivity({ model }: { model: Pick<SidebarTreeModel,
                 className={`feed-item ${isActive ? "active" : ""}`}
                 onClick={() => {
                   if (j.state === "pending_approval") {
-                    onOpenApprovalJob(j.job_id);
+                    openApproval("job:" + j.job_id);
                   } else {
                     openHostTasks(j.host_id, j.job_id);
                   }

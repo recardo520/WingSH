@@ -125,18 +125,18 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
             else if (snapshot.authentication?.some((item) => item.connection_id === conn?.id)) openMfaForHost(host.id);
             else void connectHost(host, { autoOpenTerminal: false });
           }}>{t("完成连接认证", "Complete authentication")}</button>}
-          {currentJob.error.code === "FILE_CONFLICT" && currentJob.file_apply && !currentJob.file_apply.upload_id && host && <button type="button" className="btn sm" onClick={() => {
+          {currentJob.error.code === "FILE_CONFLICT" && currentJob.file_apply && !currentJob.file_apply.upload_id && !currentJob.file_apply.project_secret && host && <button type="button" className="btn sm" onClick={() => {
             if (readyConnection) setFileJobId(jobID);
             else void connectHost(host, { autoOpenTerminal: false });
           }}>{readyConnection ? t("读取当前文件", "Read current file") : t("连接以核对文件", "Connect to check file")}</button>}
         </div>}
         {currentJob.file_apply && <div className="job-result-line">
-          <code className="job-result-path" title={currentJob.file_apply.path}>{currentJob.file_apply.path}</code>
+          <code className="job-result-path" title={currentJob.file_apply.path}>{currentJob.file_apply.project_secret ? t("项目机密", "Project secrets") : currentJob.file_apply.path}</code>
           {currentJob.file_apply.upload_id ? <span className="mono">{formatBytes(currentJob.file_apply.size)}</span> : <>
             {(pendingApproval || (tab !== "script" && (tab !== "output" || !model.outputStrip))) && (
               <button type="button" className="link-btn" onClick={() => setTab("script")}>{t("查看变更", "View changes")}</button>
             )}
-            <button type="button" className="link-btn" onClick={() => setBackupJobId(jobID)}>{t("备份与回滚", "Backups & rollback")}</button>
+            {!currentJob.file_apply.project_secret && <button type="button" className="link-btn" onClick={() => setBackupJobId(jobID)}>{t("备份与回滚", "Backups & rollback")}</button>}
           </>}
         </div>}
         {currentJob.file_apply?.upload_id && <div className="job-result-line" role="status" aria-label={t("上传进度", "Upload progress")}>

@@ -16,7 +16,6 @@ export interface OverlayState {
   hostForm: HostFormState | null;
   workspaceSheet: WorkspaceSheetState | null;
   settingsTab: SettingsTab | null;
-  preferredApprovalJobId: string;
   newTabSignal: number;
   filterOpenSignal: number;
 
@@ -28,7 +27,6 @@ export interface OverlayState {
   closeWorkspaces: () => void;
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
-  setPreferredApprovalJobId: (jobId: string) => void;
   triggerNewTab: () => void;
   triggerFilterOpen: () => void;
   dismissQuickBlockingOverlays: () => void;
@@ -53,7 +51,6 @@ export const useOverlayStore = create<OverlayState>((set) => ({
   hostForm: null,
   workspaceSheet: null,
   settingsTab: null,
-  preferredApprovalJobId: "",
   newTabSignal: 0,
   filterOpenSignal: 0,
 
@@ -88,11 +85,6 @@ export const useOverlayStore = create<OverlayState>((set) => ({
 
   closeSettings: () =>
     set((s) => (s.settingsTab === null ? s : { settingsTab: null })),
-
-  setPreferredApprovalJobId: (jobId) =>
-    set((s) =>
-      s.preferredApprovalJobId === jobId ? s : { preferredApprovalJobId: jobId },
-    ),
 
   triggerNewTab: () => set((s) => ({ newTabSignal: s.newTabSignal + 1 })),
 

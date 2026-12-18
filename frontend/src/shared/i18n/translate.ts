@@ -105,6 +105,8 @@ const EXACT_BACKEND_MESSAGES: Record<string, string> = {
   "目标不在此 AI 会话获授权的项目内；跨项目访问须在 WingSH 桌面授权": "The target is outside this session’s authorized workspace. Authorize workspace access in WingSH.",
   "项目关联主机已变化，请重新读取": "Workspace hosts have changed. Read again.",
   "项目授权已变化，请重新读取": "Workspace authorization has changed. Read again.",
+  "请先在「AI 审批」处理待审批的机密写入申请": "Review pending secret writes in AI Approvals first.",
+  "请先在「隐私 → 项目机密」撤销主机授权或删除项目机密": "Revoke host access or delete the secrets in Privacy → Project secrets first.",
   "项目访问请求已达上限": "Too many workspace access requests.",
   "项目请求与 AI 会话身份不匹配": "Workspace access request does not match this AI session.",
 

@@ -166,7 +166,9 @@ export function JobActions({ model }: {
                   "Job history and scripts are encrypted and retained locally for 30 days",
                 )}
               >
-                {canApproveDirectly
+                {detail?.secret_review?.missing?.length
+                  ? t("请在 AI 审批中填写机密", "Provide secrets in AI Approvals")
+                  : canApproveDirectly
                   ? t("内容已就绪，点击批准即可执行", "Ready to run — click Approve to execute")
                   : tab !== "script"
                     ? t("请先查看命令内容后再批准", "Review the command content before approving")
@@ -177,7 +179,7 @@ export function JobActions({ model }: {
               </span>
             </div>
             <div className="inline-actions">
-              {requiresExplicitReview && (
+              {requiresExplicitReview && !detail?.secret_review?.missing?.length && (
                 <label className="footnote">
                   <input
                     type="checkbox"

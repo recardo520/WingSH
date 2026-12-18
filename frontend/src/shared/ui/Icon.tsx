@@ -32,6 +32,12 @@ const paths = {
       <path d="M18 14v6M15 17h6" />
     </>
   ),
+  sessionAccess: (
+    <path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21v-2q0-4 6-4h5M16 18l2 2 4-5" />
+  ),
+  secretKey: (
+    <path d="M14 14a6.3 6.3 0 1 0-4-4L3 17v4h4v-3h3v-2h2zM16 8h.1" />
+  ),
   approval: (
     <>
       <rect x="4" y="4" width="16" height="16" rx="2.5" />

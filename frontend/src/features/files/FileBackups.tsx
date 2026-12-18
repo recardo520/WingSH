@@ -687,6 +687,7 @@ export function FileBackupsModal({
                 const targetConnId = resolveConnId(targetHostId);
                 const isDeletedHost = deletedHostIds.has(targetHostId);
                 const changeId = item.spec.change_id;
+                const displayPath = item.spec.project_secret ? t("项目机密 · 加密备份", "Project secret · Encrypted backup") : item.spec.path;
                 const isChecked = selected.has(changeId);
                 const isConfirmRollback = confirmRollbackID === changeId;
                 const isConfirmDelete = confirmDeleteID === changeId;
@@ -707,7 +708,7 @@ export function FileBackupsModal({
                         <input
                           type="checkbox"
                           aria-label={t("选择备份 {path} {id}", "Select backup {path} {id}", {
-                            path: item.spec.path,
+                            path: displayPath,
                             id: changeId,
                           })}
                           checked={isChecked}
@@ -728,10 +729,10 @@ export function FileBackupsModal({
 
                       <div className="fb-row-body">
                         <div className="fb-row-primary">
-                          <span className="mono fb-path" title={item.spec.path}>
-                            {item.spec.path}
+                          <span className="mono fb-path" title={displayPath}>
+                            {displayPath}
                           </span>
-                          {!isDeletedHost && !targetConnId && (
+                          {!item.spec.project_secret && !isDeletedHost && !targetConnId && (
                             <span
                               className="fb-chip is-offline"
                               title={t(
@@ -769,18 +770,19 @@ export function FileBackupsModal({
                             {timeStr}
                           </span>
                           <span className="fb-dot" aria-hidden="true">·</span>
-                          <span className="num">
+                          {!item.spec.project_secret && <><span className="num">
                             {t("文件 {size}", "File {size}", {
                               size: formatBytes(item.spec.size),
                             })}
                           </span>
                           <span className="fb-dot" aria-hidden="true">·</span>
+                          </>}
                           <span className="num">
                             {t("备份占用 {size}", "Backup {size}", {
                               size: formatBytes(item.stored_bytes),
                             })}
                           </span>
-                          {!item.spec.binary && (
+                          {!item.spec.project_secret && !item.spec.binary && (
                             <>
                               <span className="fb-dot" aria-hidden="true">·</span>
                               <span>{t("文本", "Text")}</span>
@@ -790,7 +792,7 @@ export function FileBackupsModal({
                       </div>
 
                       <div className="fb-row-actions">
-                        {!isDeletedHost && !isConfirmRollback && (
+                        {!item.spec.project_secret && !isDeletedHost && !isConfirmRollback && (
                           <button
                             type="button"
                             className="btn sm"
@@ -838,7 +840,7 @@ export function FileBackupsModal({
                           {t(
                             "将覆盖服务器上的 {path}，恢复到此次变更之前的内容。请确认后再次点击回滚。",
                             "This will overwrite {path} on the server with its content before this change. Confirm to proceed.",
-                            { path: item.spec.path },
+                            { path: displayPath },
                           )}
                         </p>
                         <div className="inline-actions">

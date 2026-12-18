@@ -3,11 +3,11 @@ import {
   desktopCall,
   connectRequestMethodLabel,
   errorText,
-  formatAICaller,
   type ConnectRequestItem,
   type Host,
 } from "../api";
 import { Icon } from "../shared/ui/Icon";
+import { AICaller } from "./AICaller";
 import { tr, useI18n, message } from "../shared/i18n";
 import {
   useCoreActions,
@@ -126,7 +126,7 @@ export function ConnectRequestBanner() {
           >
             <Icon name="connect" className="sm" />
             <span className="global-alert-text" style={{ minWidth: "220px" }}>
-              <strong>{formatAICaller(req.caller)}</strong>{" "}
+              <strong><AICaller caller={req.caller} /></strong>{" "}
               {t("请求连接 ", "requested to connect to ")}
               <strong>
                 {jump ? `${jump.name} → ` : ""}

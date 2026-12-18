@@ -3,7 +3,7 @@ import { useCoreDataStore } from "./coreDataStore";
 import { usePreferencesStore } from "./preferencesStore";
 
 export type MainView = "session" | "library" | "history" | "privacy" | "ai-setup";
-export type PrivacySubtab = "stats" | "mappings" | "rules";
+export type PrivacySubtab = "stats" | "mappings" | "rules" | "secrets";
 export type DockMode = null | "inspector" | "approvals";
 
 export interface TaskCenterTarget {
@@ -34,7 +34,7 @@ function readLocation(): Partial<Pick<NavigationState, "mainView" | "privacySubt
     if (!value || typeof value !== "object") return {};
     return {
       mainView: ["session", "library", "history", "privacy", "ai-setup"].includes(value.mainView) ? value.mainView : "library",
-      privacySubtab: ["stats", "mappings", "rules"].includes(value.privacySubtab) ? value.privacySubtab : "stats",
+      privacySubtab: ["stats", "mappings", "rules", "secrets"].includes(value.privacySubtab) ? value.privacySubtab : "stats",
       selectedHostForLibrary: typeof value.selectedHostForLibrary === "string" ? value.selectedHostForLibrary : "",
       selectedTaskJobId: typeof value.selectedTaskJobId === "string" ? value.selectedTaskJobId : "",
     };
@@ -60,7 +60,9 @@ export interface NavigationState {
   mainView: MainView;
   privacySubtab: PrivacySubtab;
   dockMode: DockMode;
-  approvalsWide: boolean;
+  approvalKey: string;
+  openApproval: (key: string) => void;
+  closeApproval: () => void;
   selectedHostForLibrary: string;
   taskTarget: TaskCenterTarget | null;
   selectedTaskJobId: string;
@@ -69,7 +71,6 @@ export interface NavigationState {
   setPrivacySubtab: (subtab: PrivacySubtab) => void;
   setDockMode: (mode: DockMode) => void;
   toggleDock: (mode: "inspector" | "approvals") => void;
-  setApprovalsWide: (wide: boolean) => void;
   setSelectedHostForLibrary: (hostId: string) => void;
   setSelectedTaskJobId: (jobId: string) => void;
   clearTaskReturnHost: () => void;
@@ -103,7 +104,9 @@ export const useNavigationStore = create<NavigationState>((set) => ({
   mainView: "library",
   privacySubtab: "stats",
   dockMode: null,
-  approvalsWide: false,
+  approvalKey: "",
+  openApproval: (approvalKey) => set({ dockMode: "approvals", approvalKey }),
+  closeApproval: () => set({ approvalKey: "" }),
   selectedHostForLibrary: "",
   taskTarget: null,
   selectedTaskJobId: "",
@@ -116,13 +119,10 @@ export const useNavigationStore = create<NavigationState>((set) => ({
     set((s) => (s.privacySubtab === subtab ? s : { privacySubtab: subtab })),
 
   setDockMode: (mode) =>
-    set((s) => (s.dockMode === mode ? s : { dockMode: mode })),
+    set((s) => (s.dockMode === mode ? s : { dockMode: mode, approvalKey: "" })),
 
   toggleDock: (mode) =>
-    set((s) => ({ dockMode: s.dockMode === mode ? null : mode })),
-
-  setApprovalsWide: (wide) =>
-    set((s) => (s.approvalsWide === wide ? s : { approvalsWide: wide })),
+    set((s) => ({ dockMode: s.dockMode === mode ? null : mode, approvalKey: "" })),
 
   setSelectedHostForLibrary: (hostId) =>
     set((s) =>

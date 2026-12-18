@@ -153,7 +153,7 @@ export function GuidedTour({ sidebarOpen, setSidebar }: { sidebarOpen: boolean; 
   const [active, setActive] = useState<ActiveTour | null>(null);
   const activeRef = useRef<ActiveTour | null>(null);
   const running = Boolean(snapshot?.jobs.some(job => job.state === "running" || job.state === "queued"));
-  const attention = Boolean(snapshot && (snapshot.storage_error || snapshot.pending_approvals.length || snapshot.trust.length || snapshot.authentication?.length || snapshot.pending_workspace_requests?.length || snapshot.pending_connect_requests?.length || snapshot.pending_terminal_requests?.length));
+  const attention = Boolean(snapshot && (snapshot.storage_error || snapshot.pending_approvals.length || snapshot.project_secrets?.requests?.length || snapshot.trust.length || snapshot.authentication?.length || snapshot.pending_workspace_requests?.length || snapshot.pending_connect_requests?.length || snapshot.pending_terminal_requests?.length));
 
   useEffect(() => { if (online) void useOnboardingStore.getState().initialize(); }, [online]);
 

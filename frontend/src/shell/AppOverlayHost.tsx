@@ -135,10 +135,8 @@ export function DeferredAuthBannerProvider({
 
 export function AppOverlayHost({
   onToggleSidebar,
-  onOpenApprovalJob,
 }: {
   onToggleSidebar: () => void;
-  onOpenApprovalJob: (jobId?: string) => void;
 }) {
   const paletteOpen = useOverlayStore((s) => s.paletteOpen);
   const { t } = useI18n();
@@ -188,7 +186,6 @@ export function AppOverlayHost({
           onAddHost={handleAddHostFromPalette}
           onAddViaJump={handleAddViaJump}
           onOpenWorkspaces={openWorkspaces}
-          onOpenApprovalJob={onOpenApprovalJob}
           onToggleSidebar={onToggleSidebar}
         />
       )}

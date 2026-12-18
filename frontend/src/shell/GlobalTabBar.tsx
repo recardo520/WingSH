@@ -1,3 +1,4 @@
+import { useApprovalQueue } from "../app/state/approvalQueue";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { connectionForHost, isMac, type Host } from "../api";
@@ -61,7 +62,7 @@ export function GlobalTabBar({
   const { t } = useI18n();
   const storeNewTabSignal = useOverlayStore((s) => s.newTabSignal);
   const effectiveNewTabSignal = newTabSignal ?? storeNewTabSignal;
-  const pendingApprovals = useCoreDataStore((s) => s.snapshot?.pending_approvals);
+  const pendingApprovals = useApprovalQueue();
   const snapshotConnections = useCoreDataStore((s) => s.snapshot?.connections);
   const snapshotHosts = useCoreDataStore((s) => s.snapshot?.hosts);
   const snapshotWorkspaces = useCoreDataStore((s) => s.snapshot?.workspaces);
@@ -92,7 +93,7 @@ export function GlobalTabBar({
     }
   }, [effectiveNewTabSignal]);
 
-  const pendingCount = pendingApprovals?.length ?? 0;
+  const pendingCount = pendingApprovals.length;
   const connections = snapshotConnections ?? [];
   const allHosts = snapshotHosts ?? [];
   const workspaces = snapshotWorkspaces ?? [];
@@ -282,8 +283,8 @@ export function GlobalTabBar({
                 t.state === "ready" &&
                 (t.created_by_ai || t.read_allowed),
             );
-            const hostPending = (pendingApprovals ?? []).filter(
-              (j) => j.host_id === session.hostId,
+            const hostPending = pendingApprovals.filter(
+              (item) => item.hostId === session.hostId,
             ).length;
             const isActive =
               mainView === "session" && session.id === activeSessionId;
@@ -347,7 +348,7 @@ export function GlobalTabBar({
                   </span>
                 ) : null)}
                 {hostPending > 0 && (isActive || !hasAiInput) && (
-                  <span className="gtab-ai num" title={t("{n} 个待审批任务", "{n} pending approvals", { n: hostPending })}>
+                  <span className="gtab-ai num" title={t("{n} 个待审批", "{n} pending approvals", { n: hostPending })}>
                     {t("{n}待审", "{n} pending", { n: hostPending })}
                   </span>
                 )}

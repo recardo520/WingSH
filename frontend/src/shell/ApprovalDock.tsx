@@ -1,504 +1,388 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import * as Popover from "@radix-ui/react-popover";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { desktopCall } from "../api";
+import { useApprovalQueue, type Approval } from "../app/state/approvalQueue";
+import { useCoreDataStore } from "../app/state/coreStore";
 import {
-  desktopCall,
-  errorText,
-  formatAICaller,
-  isMac,
-  jobName,
-  type Detail,
-} from "../api";
-import { FileDiff } from "../features/files/FileDiff";
-import { EnvironmentList, RiskList, ScriptCode } from "../features/jobs/ScriptCode";
-import { hasOpenModal } from "../shared/ui/Modal";
-import { Icon } from "../shared/ui/Icon";
-import { tr, useI18n, message } from "../shared/i18n";
-import {
-  useActiveWorkspace,
-  useCoreActions,
-  useCoreDataStore,
-  useFeedbackStore,
-} from "../app/state/coreStore";
+  jobSummary,
+  useApprovalHistory,
+  type ApprovalSummary,
+  type Receipt,
+} from "../app/state/stores/approvalHistory";
 import { useNavigationStore } from "../app/state/tabsStore";
+import { formatDateLocale, useI18n } from "../shared/i18n";
+import { EmptyState } from "../shared/ui/EmptyState";
+import { Icon } from "../shared/ui/Icon";
+import { hasOpenModal, Modal } from "../shared/ui/Modal";
+import { AICaller } from "./AICaller";
+import { SecretApproval, WorkspaceApproval } from "./AccessApprovals";
+import { ApprovalCountdown } from "./ApprovalCountdown";
+import { JobApproval } from "./JobApproval";
+import { useDecision } from "./useDecision";
 
-function formatRemaining(expiresAt?: string, nowMs = Date.now()) {
-  if (!expiresAt) return "";
-  const target = Date.parse(expiresAt);
-  if (Number.isNaN(target) || target <= 0) return "";
-  const sec = Math.max(0, Math.ceil((target - nowMs) / 1000));
-  if (sec === 0) return tr("即将过期", "Expiring");
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  const clock = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  return tr("剩余 {clock}", "{clock} left", { clock });
+function useMessageText(row: ApprovalSummary) {
+  const { t } = useI18n();
+  switch (row.category) {
+    case "workspace":
+      return {
+        category: t("会话授权", "Session access"),
+        title: row.project
+          ? t("申请访问「{name}」", "Access “{name}”", { name: row.project })
+          : t("申请访问项目", "Request workspace access"),
+        action: row.project ? t("查看详情", "View details") : t("选择项目", "Choose workspace"),
+      };
+    case "secret":
+      if (!row.host) return {
+        category: t("创建机密", "Create secrets"),
+        title: t("申请创建 {n} 项机密", row.count === 1 ? "Create {n} secret" : "Create {n} secrets", { n: row.count }),
+        action: t("填写并审阅", "Review secrets"),
+      };
+      return {
+        category: t("机密写入审批", "Review secret writes"),
+        title: t("申请写入 {n} 项机密", row.count === 1 ? "Write {n} secret" : "Write {n} secrets", { n: row.count }),
+        action: t("填写并审阅", "Review secrets"),
+      };
+    case "file":
+      return {
+        category: t("文件修改", "File change"),
+        title: t("申请修改文件", "File change request"),
+        action: t("查看变更", "Review changes"),
+      };
+    case "command":
+      return {
+        category: t("命令执行", "Execution"),
+        title: t("申请执行命令", "Command request"),
+        action: t("审阅命令", "Review command"),
+      };
+  }
 }
 
-export function ApprovalDock({ preferredJobId }: { preferredJobId?: string }) {
-  const { t, isEn } = useI18n();
-  const pendingApprovals = useCoreDataStore((s) => s.snapshot?.pending_approvals);
-  const hostMap = useCoreDataStore((s) => s.hostMap);
-  const activeWorkspace = useActiveWorkspace();
-  const { action } = useCoreActions();
-  const busyKeys = useFeedbackStore((s) => s.busyKeys);
-  const pushToast = useFeedbackStore((s) => s.pushToast);
-  const isBusy = (key: string) => busyKeys.has(key);
-  const setDockMode = useNavigationStore((s) => s.setDockMode);
-  const approvalsWide = useNavigationStore((s) => s.approvalsWide);
-  const setApprovalsWide = useNavigationStore((s) => s.setApprovalsWide);
-  const openHostTasks = useNavigationStore((s) => s.openHostTasks);
+function MessageContent({ row }: { row: ApprovalSummary }) {
+  const { t } = useI18n();
+  return (
+    <dl className="approval-facts">
+      <dt>{t("发起方", "Caller")}</dt>
+      <dd><AICaller caller={row.caller} /></dd>
+      {row.category === "workspace" && (
+        <>
+          <dt>{t("会话", "Session")}</dt>
+          <dd>{row.session}</dd>
+          <dt>{t("目录", "Directory")}</dt>
+          <dd><code title={row.directory}>{row.directory}</code></dd>
+        </>
+      )}
+      {row.category === "secret" && (
+        <>
+          <dt>{t("项目", "Project")}</dt><dd>{row.project}</dd>
+          <dt>{t("环境", "Environment")}</dt><dd>{row.environment}</dd>
+        </>
+      )}
+      {row.host && (
+        <>
+          <dt>{t("主机", "Host")}</dt>
+          <dd className="approval-host">
+            {row.host}
+            {row.production && <span className="approval-prod">{t("生产主机", "Production")}</span>}
+          </dd>
+        </>
+      )}
+      {row.jobTitle && (
+        <>
+          <dt>{t("任务", "Job")}</dt><dd>{row.jobTitle}</dd>
+        </>
+      )}
+      {row.path && (
+        <>
+          <dt>{t("文件", "File")}</dt><dd><code title={row.path}>{row.path}</code></dd>
+        </>
+      )}
+    </dl>
+  );
+}
 
-  const pending = pendingApprovals ?? [];
-  const [selectedJobId, setSelectedJobId] = useState(preferredJobId ?? "");
-  const [loadedDetail, setDetail] = useState<Detail | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadErr, setLoadErr] = useState("");
-  const [shownEnv, setShownEnv] = useState<Set<string>>(() => new Set());
-  const [reviewedDigest, setReviewedDigest] = useState("");
-  const [nowMs, setNowMs] = useState(() => Date.now());
+const icons = { workspace: "sessionAccess", secret: "secretKey", command: "terminal", file: "file" } as const;
 
-  useEffect(() => {
-    if (preferredJobId) setSelectedJobId(preferredJobId);
-  }, [preferredJobId]);
+function MessageRow({
+  row,
+  time,
+  children,
+  exitRef,
+}: {
+  row: ApprovalSummary;
+  time?: ReactNode;
+  children?: ReactNode;
+  exitRef?: React.Ref<HTMLLIElement>;
+}) {
+  const { title } = useMessageText(row);
+  return (
+    <li className="approval-message" ref={exitRef} inert={Boolean(exitRef)}>
+      <div className="approval-heading">
+        <Icon name={icons[row.category]} />
+        <strong>{title}</strong>
+        {time}
+      </div>
+      <MessageContent row={row} />
+      <div className="approval-links">{children}</div>
+    </li>
+  );
+}
 
-  const currentJob = useMemo(() => {
-    if (!pending.length) return undefined;
-    return pending.find((j) => j.job_id === selectedJobId) ?? pending[0];
-  }, [pending, selectedJobId]);
+// Only a completed receipt can leave an animated row. Never retain a live
+// request, its form or its event handlers after removal from the queue.
+function PendingMessages({ pending, selected }: { pending: Approval[]; selected: string }) {
+  const receipt = useApprovalHistory((s) => s[0]);
+  const [keys, setKeys] = useState(() => pending.map((item) => item.key));
+  const exiting = useRef<HTMLLIElement>(null);
+  const index = receipt && keys.length === pending.length + 1 ? keys.indexOf(receipt.key) : -1;
 
-  // Only expose detail when it strictly matches the currently selected job ID.
-  const detail =
-    currentJob && loadedDetail?.job.job_id === currentJob.job_id
-      ? loadedDetail
-      : null;
-
-  const currentIndex = currentJob
-    ? pending.findIndex((j) => j.job_id === currentJob.job_id)
-    : -1;
-
-  useEffect(() => {
-    setDetail(null);
-    setReviewedDigest("");
-    setLoadErr("");
-    setShownEnv(new Set());
-    if (!currentJob) {
-      setLoading(false);
+  useLayoutEffect(() => {
+    const next = pending.map((item) => item.key);
+    const row = exiting.current;
+    if (!row || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setKeys(next);
       return;
     }
-    let alive = true;
-    const targetJobId = currentJob.job_id;
-    setLoading(true);
-    void desktopCall("Details", targetJobId)
-      .then((d) => {
-        if (alive && d.job.job_id === targetJobId) setDetail(d);
-      })
-      .catch((e) => {
-        if (alive) setLoadErr(errorText(e));
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+    const animation = row.animate([
+      { height: row.offsetHeight + "px" },
+      { height: "0", opacity: 0, paddingBlock: "0", borderWidth: "0" },
+    ], { duration: 180, easing: getComputedStyle(row).getPropertyValue("--ease"), fill: "forwards" });
+    animation.onfinish = () => setKeys(next);
     return () => {
-      alive = false;
+      animation.onfinish = null;
+      animation.cancel();
     };
-  }, [currentJob?.job_id, currentJob?.execution_digest]);
+  }, [pending]);
 
-  const digestReady = Boolean(
-    currentJob &&
-      detail &&
-      !loading &&
-      detail.job.job_id === currentJob.job_id &&
-      (!currentJob.execution_digest ||
-        detail.job.execution_digest === currentJob.execution_digest),
-  );
+  const rows = pending.map((item) => (
+    <RequestMessage key={item.key} item={item} active={selected === item.key} />
+  ));
+  if (index >= 0 && receipt) {
+    rows.splice(index, 0, <MessageRow key={receipt.key} row={receipt} exitRef={exiting} />);
+  }
+  return <ul className="approval-messages">{rows}</ul>;
+}
 
+function ReviewButton({ label, open, busy, onOpen }: {
+  label: string;
+  open: boolean;
+  busy?: boolean;
+  onOpen: () => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!currentJob?.approval_expires_at) return;
-    setNowMs(Date.now());
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [currentJob?.approval_expires_at]);
-
-  const targetHost = currentJob ? hostMap.get(currentJob.host_id) : undefined;
-  const requiresExplicitReview = Boolean(
-    targetHost?.production ||
-      detail?.risks?.some((r) => r.level === "high"),
-  );
-  const reviewSatisfied =
-    !requiresExplicitReview ||
-    (digestReady &&
-      Boolean(detail) &&
-      reviewedDigest === `${currentJob?.job_id}:${detail?.job.execution_digest}`);
-
-  const decide = (allow: boolean) => {
-    if (
-      !currentJob ||
-      !detail ||
-      loading ||
-      detail.job.job_id !== currentJob.job_id ||
-      isBusy(`job:${currentJob.job_id}`) ||
-      (allow && !reviewSatisfied)
-    ) {
-      return;
+    // Approval dialogs can open from the palette too, outside a Radix trigger.
+    if (wasOpen.current && !open && !hasOpenModal() && document.activeElement === document.body) {
+      button.current?.focus();
     }
-    const jid = currentJob.job_id;
-    const digest = detail.job.execution_digest;
-    const title = `${targetHost?.name ?? currentJob.host_id} · ${jobName(currentJob)}`;
-    setReviewedDigest("");
-    void action(`job:${jid}`, async () => {
-      await desktopCall("Approve", jid, digest, allow);
-      pushToast(
-        allow
-          ? message("已批准：{title}", "Approved: {title}", { title })
-          : message("已拒绝：{title}", "Rejected: {title}", { title }),
-        allow ? "ok" : "warn",
-      );
-    });
-  };
+    wasOpen.current = open;
+  }, [open]);
 
-  // Keep the listener stable while countdowns update the rest of the dock.
-  const shortcutRef = useRef({ decide, currentJob, detail, loading });
-  shortcutRef.current = { decide, currentJob, detail, loading };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (
-        e.repeat ||
-        e.isComposing ||
-        e.keyCode === 229 ||
-        e.defaultPrevented ||
-        hasOpenModal()
-      ) {
-        return;
-      }
-      const target = e.target as HTMLElement | null;
-      if (
-        target?.closest(".xterm") ||
-        (target?.tagName === "INPUT" &&
-          (target as HTMLInputElement).type !== "checkbox") ||
-        target?.tagName === "TEXTAREA" ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      const current = shortcutRef.current;
-      if (!current.currentJob || !current.detail || current.loading) return;
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        !e.altKey &&
-        (e.key === "Enter" || e.key === "Backspace")
-      ) {
-        e.preventDefault();
-        current.decide(e.key === "Enter");
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="btn sm approval-more"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      disabled={busy}
+      onClick={onOpen}
+    >
+      {label}
+      <Icon name="chevron" />
+    </button>
+  );
+}
 
-  if (!pending.length) {
-    return (
-      <>
-        <div className="dock-head">
-          <span className="dock-title">{t("AI 审批", "AI Approvals")}</span>
-          <button
-            type="button"
-            className="tb-icon"
-            aria-label={t("关闭审批面板", "Close approvals panel")}
-            onClick={() => setDockMode(null)}
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-        <div className="empty-state">
-          <span className="empty-icon">
-            <Icon name="approval" />
-          </span>
-          <h2>{t("暂无待审批命令", "No pending approvals")}</h2>
-          <p>
-            {t(
-              "AI 申请执行命令时会在此侧栏提醒，可与当前终端并行审阅与批准。",
-              "AI execution requests appear here so you can review and approve them alongside your terminal.",
-            )}
-          </p>
-        </div>
-      </>
+function RequestMessage({ item, active }: { item: Approval; active: boolean }) {
+  const { t } = useI18n();
+  const open = useNavigationStore((s) => s.openApproval);
+  const close = useNavigationStore((s) => s.closeApproval);
+  const workspaces = useCoreDataStore((s) => s.snapshot?.workspaces);
+  const host = useCoreDataStore((s) => (item.hostId ? s.hostMap.get(item.hostId) : undefined));
+  const access = item.kind === "workspace" ? item.request : undefined;
+  const suggested = access && workspaces?.find((w) => w.id === access.suggested_workspace_id);
+  const summary: ApprovalSummary =
+    item.kind === "workspace"
+      ? {
+          category: "workspace",
+          key: item.key,
+          caller: item.request.caller,
+          project: suggested?.name,
+          session: item.request.session_id,
+          directory: item.request.directory,
+        }
+      : item.kind === "secret"
+        ? {
+            category: "secret",
+            key: item.key,
+            caller: item.request.caller,
+            project: workspaces?.find((w) => w.id === item.request.workspace)?.name ?? item.request.workspace,
+            environment: item.request.environment,
+            count: item.request.items?.length ?? 0,
+            host: host?.name ?? item.request.host,
+            production: host?.production,
+          }
+        : jobSummary(item.request, host);
+  const state = useDecision(summary);
+  const { category, action } = useMessageText(summary);
+  const { expiresAt } = item;
+
+  function respond(workspaceId?: string) {
+    if (!access || !(Date.parse(access.expires_at) > Date.now())) return;
+    const target = workspaces?.find((w) => w.id === workspaceId);
+    if (workspaceId !== undefined && !target) return;
+    void state.decide(
+      target ? "allow" : "reject",
+      () => desktopCall("RespondWorkspaceAccess", access.id, target?.id ?? "", Boolean(target)),
+      undefined,
+      target?.name,
     );
   }
 
-  const jumpHost = targetHost?.jump_host_id
-    ? hostMap.get(targetHost.jump_host_id)
-    : undefined;
-  const remaining = formatRemaining(currentJob?.approval_expires_at, nowMs);
-  const busy = currentJob ? isBusy(`job:${currentJob.job_id}`) : false;
+  return (
+    <MessageRow row={summary} time={<ApprovalCountdown expiresAt={expiresAt} />}>
+      <ReviewButton label={action} open={active} busy={state.busy} onOpen={() => open(item.key)} />
+      {access && (
+        <>
+          <button type="button" className="btn sm danger" disabled={state.busy} onClick={() => respond()}>
+            {t("拒绝", "Reject")}
+          </button>
+          {suggested && (
+            <button
+              type="button"
+              className="btn sm primary"
+              disabled={state.busy}
+              title={t("授权访问「{name}」", "Allow access to “{name}”", { name: suggested.name })}
+              onClick={() => respond(suggested.id)}
+            >
+              {t("同意", "Allow")}
+            </button>
+          )}
+        </>
+      )}
+      {!active && state.error && <div role="alert">{state.error}</div>}
+      {active &&
+        (item.kind === "job" ? (
+          <JobApproval currentJob={item.request} state={state} close={close} />
+        ) : (
+          <Modal
+            fadeOnClose
+            title={category}
+            close={close}
+            busy={state.busy}
+            className={`approval-detail ${item.kind}-approval`}
+            titleBadge={<ApprovalCountdown expiresAt={expiresAt} />}
+          >
+            {item.kind === "workspace" ? (
+              <WorkspaceApproval request={item.request} respond={respond} state={state} />
+            ) : (
+              <SecretApproval request={item.request} state={state} />
+            )}
+          </Modal>
+        ))}
+    </MessageRow>
+  );
+}
+
+function HandledMessage({ row }: { row: Receipt }) {
+  const { t } = useI18n();
+  const { category, title } = useMessageText(row);
+  const [open, setOpen] = useState(false);
+  const date = new Date(row.at);
+  const result =
+    row.outcome === "reject"
+      ? t("已拒绝", "Rejected")
+      : row.outcome === "save"
+        ? t("仅保存", "Saved only")
+        : row.category === "secret"
+          ? t("已允许写入", "Writes allowed")
+          : t("已同意", "Approved");
+  return (
+    <MessageRow
+      row={row}
+      time={
+        <time title={date.toLocaleString(formatDateLocale())}>
+          {date.toLocaleTimeString(formatDateLocale(), { hour: "2-digit", minute: "2-digit", hour12: false })}
+        </time>
+      }
+    >
+      <span className={`approval-result ${row.outcome}`}>{result}</span>
+      <ReviewButton label={t("查看详情", "View details")} open={open} onOpen={() => setOpen(true)} />
+      {open && (
+        <Modal fadeOnClose title={category} close={() => setOpen(false)} className="approval-detail">
+          <div className="dialog-body access-review">
+            <h3>{title}</h3>
+            <MessageContent row={row} />
+            <div className="approval-receipt">
+              {result} · {date.toLocaleString(formatDateLocale())}
+            </div>
+          </div>
+        </Modal>
+      )}
+    </MessageRow>
+  );
+}
+
+export function ApprovalDock() {
+  const { t } = useI18n();
+  const pending = useApprovalQueue();
+  const history = useApprovalHistory();
+  const selected = useNavigationStore((s) => s.approvalKey);
+  const close = useNavigationStore((s) => s.closeApproval);
+  const setDockMode = useNavigationStore((s) => s.setDockMode);
+  const [handled, setHandled] = useState(false);
+
+  useEffect(() => {
+    if (!selected) return;
+    if (!pending.some((item) => item.key === selected)) close();
+    else setHandled(false);
+  }, [selected, pending, close]);
 
   return (
     <>
       <div className="dock-head">
-        <span className="dock-title">
-          {t("AI 审批", "AI Approvals")}{" "}
-          <span className="num muted" style={{ fontWeight: 400 }}>
-            {currentIndex + 1}/{pending.length}
-          </span>
-        </span>
-        <div style={{ display: "flex", gap: "2px" }}>
-          <button
-            type="button"
-            className="tb-icon"
-            aria-label={approvalsWide ? t("还原抽屉宽度", "Restore drawer width") : t("展宽审阅长脚本", "Widen drawer for long scripts")}
-            title={approvalsWide ? t("还原抽屉宽度", "Restore drawer width") : t("展宽审阅长脚本", "Widen drawer for long scripts")}
-            onClick={() => setApprovalsWide(!approvalsWide)}
-          >
-            <Icon name="expand" />
-          </button>
-          <button
-            type="button"
-            className="tb-icon"
-            aria-label={t("收起审批面板", "Collapse approvals panel")}
-            title={t("收起 (Esc)", "Collapse (Esc)")}
-            onClick={() => setDockMode(null)}
-          >
-            <Icon name="close" />
-          </button>
-        </div>
+        <span className="dock-title">{t("AI 审批", "AI Approvals")}</span>
+        <button
+          type="button"
+          className="tb-icon"
+          aria-label={t("收起审批面板", "Collapse approvals panel")}
+          title={t("收起 (Esc)", "Collapse (Esc)")}
+          onClick={() => setDockMode(null)}
+        >
+          <Icon name="close" />
+        </button>
       </div>
-
-      {pending.length > 1 && (
-        <div className="appr-queue" role="tablist" aria-label={t("待审批队列", "Pending approvals queue")}>
-          {pending.map((j) => {
-            const h = hostMap.get(j.host_id);
-            const active = j.job_id === currentJob?.job_id;
-            return (
-              <button
-                key={j.job_id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={`appr-qtab ${active ? "active" : ""}`}
-                title={[jobName(j), h?.name ?? j.host_id, j.file_apply?.path].filter(Boolean).join(" · ")}
-                onClick={() => setSelectedJobId(j.job_id)}
-              >
-                {h?.production && <span className="prod-dot" />}
-                <span className="appr-qtab-text">
-                  <span className="appr-qtab-name">{jobName(j)}</span>
-                  <span className="appr-qtab-host">{h?.name ?? j.host_id}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="dock-scroll">
-        {currentJob && (
-          <div className="appr-meta">
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "baseline",
-                gap: "8px",
-              }}
-            >
-              <span className="appr-title">{jobName(currentJob)}</span>
-              {remaining && (
-                <span
-                  className="mono num"
-                  style={{ fontSize: "11.5px", color: "var(--warn)", flex: "none" }}
-                >
-                  {remaining}
-                </span>
-              )}
-            </div>
-            <div className="appr-sub">
-              <span style={{ color: "var(--ink)" }}>
-                {jumpHost ? `${jumpHost.name} → ` : ""}
-                {targetHost?.name ?? currentJob.host_id}
-              </span>
-              {targetHost?.production && (
-                <span style={{ color: "var(--danger)", fontWeight: 600 }}>
-                  {t("生产", "Prod")}
-                </span>
-              )}
-              {activeWorkspace &&
-                !activeWorkspace.host_ids.includes(currentJob.host_id) && (
-                  <span style={{ color: "var(--warn)", fontSize: "11px" }}>
-                    {t("其他项目", "Other workspace")}
-                  </span>
-                )}
-              <span className="muted">·</span>
-              <span>{formatAICaller(currentJob.caller)}</span>
-              {detail?.restored_aliases ? (
-                <>
-                  <span className="muted">·</span>
-                  <span style={{ color: "var(--live)" }}>
-                    {t("已还原 {n} 处代号", "Restored {n} aliases", { n: detail.restored_aliases })}
-                    {detail.source_host_ids?.length
-                      ? t("（来源：{hosts}）", " (from: {hosts})", {
-                          hosts: detail.source_host_ids
-                            .map((id) => hostMap.get(id)?.name ?? id)
-                            .join(isEn ? ", " : "、"),
-                        })
-                      : ""}
-                  </span>
-                </>
-              ) : null}
-            </div>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "8px",
-                flexWrap: "wrap",
-              }}
-            >
-              {!currentJob.file_apply && (
-                <code
-                  className="mono"
-                  style={{ fontSize: "11px", color: "var(--ink-3)" }}
-                >
-                  {detail?.execution.interpreter || t("读取中…", "Loading…")} ·{" "}
-                  {detail?.execution.cwd || "—"} ·{" "}
-                  {t("限时 {timeout}", "Timeout {timeout}", {
-                    timeout: detail?.execution.run_timeout_ms
-                      ? `${detail.execution.run_timeout_ms / 1000}s`
-                      : "—",
-                  })}
-                  {t(" · 非交互执行", " · Non-interactive")}
-                </code>
-              )}
-              <button
-                type="button"
-                className="link-btn subtle"
-                style={{ fontSize: "11.5px" }}
-                onClick={() => openHostTasks(currentJob.host_id, currentJob.job_id)}
-              >
-                {t("在任务与回放打开", "Open in Jobs & Replay")}
-              </button>
-            </div>
+      <div className="approval-switch">
+        <button type="button" aria-pressed={!handled} onClick={() => setHandled(false)}>
+          {t("待处理", "Pending")} <span className="num">{pending.length}</span>
+        </button>
+        <button type="button" aria-pressed={handled} onClick={() => setHandled(true)}>
+          {t("已处理", "Handled")}
+        </button>
+      </div>
+      <div key={handled ? "history" : "pending"} className="dock-scroll approval-inbox">
+        {handled && (
+          <div className="approval-retention">
+            {t("仅显示本次打开应用后处理的最近 100 项。", "Last 100 decisions since the app opened.")}
           </div>
         )}
-
-        {loadErr && (
-          <p className="msg-error" style={{ margin: "12px" }}>
-            {loadErr}
-          </p>
+        {handled ? (
+          <ul className="approval-messages">
+            {history.map((row) => <HandledMessage key={row.key} row={row} />)}
+          </ul>
+        ) : (
+          <PendingMessages pending={pending} selected={selected} />
         )}
-        {(loading || (!detail && !loadErr)) && (
-          <p className="footnote" style={{ padding: "16px" }}>
-            {t("正在加载命令内容与参数…", "Loading script and parameters…")}
-          </p>
-        )}
-        {detail && (
-          <>
-            {!detail.job.file_apply && <RiskList risks={detail.risks} />}
-            {detail.job.file_apply ? (
-              <FileDiff detail={detail} />
-            ) : (
-              <ScriptCode script={detail.script} risks={detail.risks} />
-            )}
-            {!detail.job.file_apply && (
-              <div className="insp-sec">
-                <div className="insp-label">
-                  <span>{t("环境变量（默认遮盖）", "Environment variables (masked)")}</span>
-                  <span>
-                    {t("{n} 项覆盖", "{n} overrides", {
-                      n: detail.job.env_overrides?.length ?? 0,
-                    })}
-                  </span>
-                </div>
-                <EnvironmentList
-                  env={detail.execution.env}
-                  overrides={detail.job.env_overrides}
-                  shown={shownEnv}
-                  toggle={(name) =>
-                    setShownEnv((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(name)) next.delete(name);
-                      else next.add(name);
-                      return next;
-                    })
-                  }
-                />
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      {requiresExplicitReview && (
-        <label className="appr-review footnote">
-          <input
-            type="checkbox"
-            checked={Boolean(
-              digestReady &&
-                detail &&
-                reviewedDigest ===
-                  `${currentJob?.job_id}:${detail.job.execution_digest}`,
-            )}
-            disabled={!digestReady || busy}
-            onChange={(e) =>
-              setReviewedDigest(
-                e.target.checked && digestReady && detail
-                  ? `${currentJob?.job_id}:${detail.job.execution_digest}`
-                  : "",
-              )
+        {!(handled ? history : pending).length && (
+          <EmptyState
+            icon="approval"
+            title={
+              handled
+                ? t("暂无已处理的申请", "No decisions yet")
+                : t("没有待处理的申请", "No pending approvals")
             }
-          />{" "}
-          {t("我已审阅此项请求的目标和完整内容", "I have reviewed the target and full content of this request")}
-        </label>
-      )}
-      <div className="dock-foot">
-        <Popover.Root>
-          <Popover.Trigger asChild>
-            <button
-              type="button"
-              className="link-btn subtle"
-              style={{ fontSize: "11.5px" }}
-            >
-              {t("执行说明", "Execution info")}
-            </button>
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content
-              side="top"
-              align="start"
-              sideOffset={6}
-              collisionPadding={8}
-              className="popover-menu radix-popover-surface"
-              style={{ maxWidth: "300px", padding: "10px 12px" }}
-            >
-              <div className="popover-head" style={{ padding: "0 0 6px" }}>
-                {t("审批与留存说明", "Approval & retention")}
-              </div>
-              <p className="footnote" style={{ margin: 0, lineHeight: 1.55 }}>
-                {t(
-                  "批准后将严格按上方展示的内容执行；若中途断线导致远端状态未知，请先人工核实后再决定是否重试。执行记录在本机加密保留 30 天。",
-                  "Approved jobs execute strictly as shown above. If a disconnect leaves remote state unknown, verify manually before retrying. Execution records are encrypted locally for 30 days.",
-                )}
-              </p>
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
-        <div style={{ display: "flex", gap: "7px" }}>
-          <button
-            type="button"
-            className="btn danger"
-            disabled={busy || !digestReady}
-            title={t("拒绝 ({key})", "Reject ({key})", { key: isMac ? "⌘⌫" : "Ctrl Backspace" })}
-            onClick={() => decide(false)}
-          >
-            {t("拒绝", "Reject")}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !digestReady || !reviewSatisfied}
-            title={t("批准并执行 ({key})", "Approve & run ({key})", { key: isMac ? "⌘↵" : "Ctrl Enter" })}
-            onClick={() => decide(true)}
-          >
-            {busy ? t("处理中…", "Working…") : `${t("批准执行", "Approve & run")}${isMac ? " ⌘↵" : ""}`}
-          </button>
-        </div>
+          />
+        )}
       </div>
     </>
   );

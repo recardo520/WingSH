@@ -43,7 +43,7 @@ import { RightDock } from "./RightDock";
 import { SidebarTree } from "./SidebarTree";
 import { StatusFooter } from "./StatusFooter";
 import { TerminalAttachBanner } from "./TerminalAttachBanner";
-import { WorkspaceAccessBanner } from "./WorkspaceAccessBanner";
+import { SecretLockBanner } from "../features/privacy/ProjectSecrets";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 
 function readStoredWidth(
@@ -80,7 +80,6 @@ export function AppShell() {
   const { t } = useI18n();
   const hostMap = useCoreDataStore((s) => s.hostMap);
   const mainView = useNavigationStore((s) => s.mainView);
-  const setDockMode = useNavigationStore((s) => s.setDockMode);
   const openLibrary = useNavigationStore((s) => s.openLibrary);
   const activeSessionId = useSessionsStore((s) => s.activeSessionId);
   const mountedSessions = useMountedSessions();
@@ -120,14 +119,6 @@ export function AppShell() {
       useOverlayStore.getState().openWorkspaces(mode, workspaceId);
     },
     [],
-  );
-
-  const openApprovalJob = useCallback(
-    (jobId?: string) => {
-      if (jobId) useOverlayStore.getState().setPreferredApprovalJobId(jobId);
-      setDockMode("approvals");
-    },
-    [setDockMode],
   );
 
   const openPalette = useCallback(() => {
@@ -223,7 +214,6 @@ export function AppShell() {
           onEditHost={openEditHost}
           onOpenHostInspector={openHostInspector}
           onOpenWorkspaces={openWorkspaces}
-          onOpenApprovalJob={openApprovalJob}
           onStartResize={startSidebarResize}
           resizing={resizingSidebar}
         />
@@ -237,7 +227,7 @@ export function AppShell() {
           />
 
           <AppGlobalAlerts />
-          <WorkspaceAccessBanner />
+          <SecretLockBanner />
           <ConnectRequestBanner />
           <TerminalAttachBanner />
 
@@ -331,7 +321,6 @@ export function AppShell() {
 
         <AppOverlayHost
           onToggleSidebar={toggleSidebar}
-          onOpenApprovalJob={openApprovalJob}
         />
         <SFTPDropConfirmModal />
         <GuidedTour sidebarOpen={sidebarOpen} setSidebar={setSidebarOpen} />

@@ -1,5 +1,4 @@
 import { EnvironmentList, RiskList, ScriptCode } from "../features/jobs/ScriptCode";
-import { useOverlayStore } from "../app/state/stores/overlayStore";
 import { useNavigationStore } from "../app/state/tabsStore";
 import { ApprovalDock } from "./ApprovalDock";
 import { SessionInspector } from "./InspectorDock";
@@ -7,22 +6,15 @@ import { useI18n } from "../shared/i18n";
 
 export { EnvironmentList, RiskList, ScriptCode };
 
-export function RightDock({
-  preferredApprovalJobId,
-}: {
-  preferredApprovalJobId?: string;
-}) {
+export function RightDock() {
   const { t } = useI18n();
-  const storePreferredJobId = useOverlayStore((s) => s.preferredApprovalJobId);
-  const effectivePreferredJobId = preferredApprovalJobId ?? storePreferredJobId;
   const dockMode = useNavigationStore((s) => s.dockMode);
-  const approvalsWide = useNavigationStore((s) => s.approvalsWide);
 
   const paneClass =
     dockMode === "inspector"
       ? "dock-pane open-inspector"
       : dockMode === "approvals"
-        ? `dock-pane open-approvals ${approvalsWide ? "wide" : ""}`
+        ? "dock-pane open-approvals"
         : "dock-pane";
 
   return (
@@ -36,7 +28,7 @@ export function RightDock({
       aria-hidden={!dockMode}
     >
       {dockMode === "approvals" ? (
-        <ApprovalDock preferredJobId={effectivePreferredJobId} />
+        <ApprovalDock />
       ) : dockMode === "inspector" ? (
         <SessionInspector />
       ) : null}

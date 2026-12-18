@@ -23,7 +23,6 @@ export interface SidebarTreeProps {
   onEditHost: (host: Host) => void;
   onOpenHostInspector: (host: Host) => void;
   onOpenWorkspaces: (mode: "new" | "edit", workspaceId?: string) => void;
-  onOpenApprovalJob: (jobId?: string) => void;
   onStartResize: (e: React.MouseEvent) => void;
   resizing: boolean;
 }

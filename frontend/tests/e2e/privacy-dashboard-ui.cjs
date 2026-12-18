@@ -136,10 +136,60 @@ export const Call = {
   ByName: async (full, ...args) => {
     const method = full.split('.').at(-1);
  if (method === 'SetLanguage') return;
+    if (method === 'DecideProjectSecrets') {
+      state.decisionCount = (state.decisionCount ?? 0) + 1;
+      const { id, action, values, files, environment, key, type, purpose, version } = args[0];
+      if (id === 'local-only') {
+        if (action !== 'save' || values.OPS_PASS !== 'synthetic-local' || files[0] !== 'OPS_CERT') throw Error('invalid local save');
+        state.projectSecrets.requests = [];
+        return;
+      }
+      if (action === 'create') {
+        if (id !== 'w1' || key !== 'STAGE_KEY' || environment !== 'stage-1' || purpose !== '测试用途') throw Error('invalid create');
+        if (type === 'file' && !values && files?.[0] === key) throw Error('未选择文件');
+        if (type !== 'text' || files || values?.[key] !== 'synthetic-stage') throw Error('invalid text');
+        state.projectSecrets.entries.push({id:'entry2',workspace:id,environment,key,type,purpose,version:1});
+        return;
+      }
+      if (id === 'entry2') {
+        const entry = state.projectSecrets.entries.find(e => e.id === id);
+        if (version !== entry.version || files || (action !== 'replace' && values)) throw Error('invalid decision');
+        if (action === 'replace' && values?.STAGE_KEY === 'synthetic-new') entry.version++;
+        else if (action === 'policy') entry.policy = args[0].policy;
+        else if (action === 'revoke') entry.locations = [];
+        else if (action === 'delete') state.projectSecrets.entries = state.projectSecrets.entries.filter(e => e.id !== id);
+        else throw Error('invalid edit');
+        return;
+      }
+      if (id !== 'sreq-test' || action !== 'allow' || values.SHOP_KEY !== 'synthetic-example' || files[0] !== 'SHOP_CERT') throw Error('invalid secret decision');
+      if (state.failApproval) throw Error('授权失败');
+      state.projectSecrets = {locked: false, entries: [{id:'entry1',workspace:'w1',environment:'production',key:'SHOP_KEY',type:'text',purpose:'测试',version:1}]};
+      return;
+    }
+    if (method === 'PickSSHFile' && args[0] === 'secret_bundle') return '/tmp/synthetic.wingsh';
+    if (method === 'ExportSecretBundle') {
+      const [workspace, env, selected, password] = args;
+      if (workspace !== 'w1' || env !== 'production' || selected.length !== 1 || selected[0].id !== 'entry1' || selected[0].version !== 1 || password !== 'test-passphrase') throw Error('invalid export');
+      return selected.length;
+    }
+    if (method === 'PreviewSecretBundle') {
+      if (args[0] !== '/tmp/synthetic.wingsh' || args[1] !== 'test-passphrase') throw Error('invalid preview');
+      return {digest:'sealed-id',workspace:'源项目',environment:'production',items:[
+        {key:'SHOP_KEY',type:'text',purpose:'测试'},
+        {key:'SHOP_CERT',type:'file',purpose:'证书'},
+      ]};
+    }
+    if (method === 'ImportSecretBundle') {
+      const [path, password, digest, workspace, env, selected] = args;
+      if (path !== '/tmp/synthetic.wingsh' || password !== 'test-passphrase' || digest !== 'sealed-id' || workspace !== 'w1' || env !== 'production' || selected.length !== 2 || selected[0].id !== 'entry1' || selected[0].version !== 1 || selected[1].key !== 'SHOP_CERT' || selected[1].id) throw Error('invalid import');
+      return selected.length;
+    }
     state.calls.push({ method, args });
     if (method === 'Snapshot') {
       return {
         snapshot: {
+          project_secrets: structuredClone(state.projectSecrets),
+          pending_workspace_requests: structuredClone(state.workspaceRequests),
           privacy: {
             mode: state.mode ?? 'rules+model',
             scope: 'production',
@@ -267,7 +317,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
         ? { executablePath: process.env.WINGSH_CHROME }
         : {}),
     });
-    const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1280, height: 860 } });
+    const page = await browser.newPage({ locale: 'zh-CN', colorScheme: 'dark', viewport: { width: 1280, height: 860 } });
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -307,6 +357,211 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.getByRole('tab', { name: '防护总览', exact: true }).click();
     const cockpit = page.locator('.pv-cockpit:not([hidden])');
     await cockpit.waitFor();
+    await page.evaluate(() => {
+      const fixture = window.privacyDashFixture;
+      fixture.failApproval = true;
+      fixture.projectSecrets = {locked: false, requests: [{
+        id:'sreq-test', caller:'codex', workspace:'w1', environment:'production', host:'h1',
+        items:[
+          {key:'SHOP_KEY',type:'text',purpose:'接口密钥',target:{kind:'env',path:'/srv/shop/.env',field:'TOKEN'}},
+          {key:'SHOP_CERT',type:'file',purpose:'支付证书',target:{kind:'file',path:'/srv/shop/pay.pem'}},
+        ],
+      }]};
+      fixture.emit();
+    });
+    const approvals = page.getByRole('complementary', {name: 'AI 审批抽屉'});
+    const secretDialog = page.getByRole('dialog',{name:'机密写入审批',exact:true});
+    const secretInput = secretDialog.getByLabel('SHOP_KEY', {exact:true});
+    const secretReview = approvals.getByRole('button',{name:'填写并审阅'});
+    await secretReview.waitFor();
+    assert.equal(await page.locator('.project-secret-card').count(),0,'incoming secret request opened a form');
+    await page.getByRole('button',{name:'AI 待审批（1）',exact:true}).waitFor();
+    await page.getByRole('tab', {name:'项目机密'}).click();
+    assert.equal(await page.locator('.project-secrets .project-secret-card, .project-secrets input[type=password]').count(), 0);
+    await secretReview.click();
+    await secretInput.waitFor();
+    const applicant = page.locator('.project-secret-card .ai-caller');
+    await page.locator('.project-secret-card').getByText('生产主机', {exact:false}).waitFor();
+    assert.equal(await applicant.textContent(), 'Codex');
+    await applicant.locator('img').waitFor();
+    assert.equal(await applicant.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)), true);
+    for (const [caller, label] of [['unspecified', '未知调用方'], ['claude-code', 'Claude Code'], ['cursor', 'Cursor'], ['opencode', 'OpenCode'], ['antigravity', 'Antigravity'], ['codex', 'Codex']]) {
+      await page.evaluate(caller => {
+        const fixture = window.privacyDashFixture;
+        fixture.projectSecrets.requests[0].caller = caller;
+        fixture.emit();
+      }, caller);
+      await applicant.filter({ hasText: label }).waitFor();
+    }
+    assert.equal(await secretInput.getAttribute('type'), 'password');
+    await secretInput.fill('discard-on-switch');
+    await page.evaluate(() => {
+      const f = window.privacyDashFixture;
+      f.workspaceRequests = [{id:'sreq-test',session_id:'test-session',caller:'codex',directory:'/projects/shop',expires_at:new Date(Date.now()+120000).toISOString()}];
+      f.emit();
+    });
+    await page.locator('[aria-label="AI 待审批（2）"]').waitFor({state:'attached'});
+    assert.equal(await secretInput.inputValue(),'discard-on-switch','arrival interrupted an open form');
+    await secretInput.press('Control+Enter');
+    await secretInput.press('Enter');
+    assert.equal(await page.evaluate(()=>window.privacyDashFixture.decisionCount ?? 0),0);
+    await page.keyboard.press('Escape');
+    await secretDialog.waitFor({state:'detached'});
+    assert.equal(await secretInput.count(),0);
+    assert.ok(await secretReview.evaluate(el=>el===document.activeElement),'Escape should return focus to the review button');
+    await approvals.screenshot({path:path.join(output,'approval-inbox.png')});
+    await approvals.getByRole('button',{name:'选择项目'}).click();
+    await page.getByRole('dialog',{name:'会话授权'}).getByRole('combobox').waitFor();
+    await page.keyboard.press('Escape');
+    await secretReview.click();
+    assert.equal(await secretInput.inputValue(),'','switching requests retained secret input');
+    await page.evaluate(()=>{const f=window.privacyDashFixture; f.workspaceRequests=[]; f.emit()});
+    await page.locator('[aria-label="AI 待审批（1）"]').waitFor({state:'attached'});
+    assert.equal(await secretDialog.evaluate(el=>el.offsetWidth),780);
+    assert.ok(await secretInput.evaluate(el=>el.offsetWidth===el.closest('.access-item').clientWidth));
+    await secretDialog.screenshot({path:path.join(output,'secret-approval.png')});
+    assert.equal(await secretDialog.locator('.dialog-body').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+    await page.setViewportSize({width:480,height:630});
+    const body = secretDialog.locator('.dialog-body');
+    const secretFooter = secretDialog.locator('.dialog-foot');
+    const footerY = await secretFooter.evaluate(el=>el.offsetTop);
+    await body.evaluate(el=>{el.scrollTop=el.scrollHeight});
+    assert.ok(await body.evaluate(el=>el.scrollTop>0 && el.scrollWidth<=el.clientWidth));
+    assert.equal(await secretFooter.evaluate(el=>el.offsetTop),footerY);
+    const note = secretDialog.locator('.access-note');
+    assert.ok(await note.evaluate(el=>el.getBoundingClientRect().bottom<=el.closest('[role=dialog]').querySelector('.dialog-foot').getBoundingClientRect().top));
+    await secretDialog.screenshot({path:path.join(output,'secret-approval-narrow.png')});
+    await page.setViewportSize({width:1280,height:860});
+    await secretInput.fill('synthetic-example');
+    await secretDialog.getByRole('button', {name:'保存并允许写入'}).click();
+    await page.getByRole('alert').filter({hasText:'授权失败'}).waitFor();
+    assert.equal(await secretInput.inputValue(), 'synthetic-example');
+    await page.evaluate(() => { window.privacyDashFixture.failApproval = false; });
+    await page.getByRole('button', {name:'保存并允许写入'}).click();
+    await approvals.getByText('没有待处理的申请').waitFor();
+    await approvals.getByRole('button',{name:'已处理'}).click();
+    await approvals.getByText('已允许写入').waitFor();
+    assert.equal(await approvals.getByRole('listitem').count(),1);
+    await approvals.getByRole('button',{name:'查看详情'}).click();
+    await secretDialog.getByText(/已允许写入/).waitFor();
+    assert.equal(await secretDialog.locator('input').count(),0);
+    assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('synthetic-example') || document.body.innerText.includes('synthetic-example')), false);
+    await page.keyboard.press('Escape');
+    await approvals.getByRole('button',{name:'收起审批面板'}).click();
+    await page.getByRole('button', {name:'SHOP_KEY 的操作'}).waitFor();
+    assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('synthetic-example') || document.body.innerText.includes('synthetic-example')), false);
+    await page.getByRole('button',{name:'导出',exact:true}).click();
+    const exportDialog = page.getByRole('dialog',{name:'导出项目机密'});
+    await exportDialog.getByRole('button',{name:'全选',exact:true}).click();
+    await exportDialog.getByLabel('加密口令').fill('test-passphrase');
+    await exportDialog.getByLabel('确认口令').fill('wrong-password');
+    await exportDialog.getByRole('button',{name:'导出加密文件…'}).click();
+    await exportDialog.getByText('两次输入的口令不一致。').waitFor();
+    await exportDialog.getByLabel('确认口令').fill('test-passphrase');
+    await exportDialog.getByRole('button',{name:'导出加密文件…'}).click();
+    await page.getByText('已加密导出 1 项机密。').waitFor();
+    await page.getByRole('button',{name:'导入',exact:true}).click();
+    const importDialog = page.getByRole('dialog',{name:'导入项目机密'});
+    await importDialog.getByRole('button',{name:'选择 .wingsh 文件'}).click();
+    await importDialog.getByText('synthetic.wingsh').waitFor();
+    await importDialog.getByLabel('解密口令').fill('test-passphrase');
+    await importDialog.getByRole('button',{name:'解密预览'}).click();
+    const conflict = importDialog.getByRole('checkbox',{name:'SHOP_KEY'});
+    await conflict.waitFor();
+    assert.equal(await conflict.isChecked(),false);
+    assert.equal(await importDialog.getByRole('checkbox',{name:'SHOP_CERT'}).isChecked(),true);
+    await conflict.check();
+    await importDialog.getByLabel('目标环境').fill('staging');
+    await importDialog.getByLabel('目标环境').fill('production');
+    assert.equal(await conflict.isChecked(),false);
+    await conflict.check();
+    await importDialog.getByRole('button',{name:'导入并覆盖 1 项'}).click();
+    await page.getByText('已导入 2 项机密，部署前需重新授权。').waitFor();
+    assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('test-passphrase') || document.body.innerText.includes('test-passphrase')),false);
+
+    const secrets = page.locator('.project-secrets');
+    await page.evaluate(() => {
+      const f=window.privacyDashFixture;
+      f.projectSecrets.requests=[{id:'local-only',caller:'codex',workspace:'w1',environment:'test',host:'',
+        items:[{key:'OPS_PASS',type:'password',purpose:'local password'},{key:'OPS_CERT',type:'certificate',purpose:'certificate'}]}];
+      f.emit();
+    });
+    await approvals.getByRole('button',{name:/^待处理/}).click();
+    await secretReview.click();
+    const localDialog=page.getByRole('dialog',{name:'创建机密',exact:true});
+    await localDialog.getByLabel('OPS_PASS',{exact:true}).fill('synthetic-local');
+    assert.equal(await localDialog.getByText(/目标主机|写入文件|允许写入/).count(),0);
+    await localDialog.getByRole('button',{name:'填写并保存'}).click();
+    await localDialog.waitFor({state:'detached'});
+    await approvals.getByRole('button',{name:'收起审批面板'}).click();
+    const addSecret = secrets.getByRole('button', {name:'新增机密'});
+    const editor = page.locator('.secret-editor');
+    await addSecret.click();
+    const environment = editor.getByLabel('环境名');
+    assert.equal(await environment.inputValue(), 'production');
+    await environment.fill('stage-1');
+    await editor.getByLabel('键名').fill('STAGE_KEY');
+    await editor.getByLabel('用途').fill('测试用途');
+    const value = editor.getByLabel('机密内容');
+    assert.equal(await value.getAttribute('type'), 'password');
+    await value.fill('synthetic-stage');
+    await page.keyboard.press('Escape');
+    await editor.getByRole('button', {name:'继续编辑'}).click();
+    assert.equal(await value.inputValue(), 'synthetic-stage');
+    assert.equal(await value.evaluate(input => input === document.activeElement), true);
+    const kind = editor.getByRole('combobox', {name:'类型'});
+    await kind.selectOption('file');
+    assert.equal(await value.isVisible(), false);
+    await editor.getByRole('button', {name:'选择文件并保存'}).click();
+    await editor.getByRole('alert').filter({hasText:'未选择文件'}).waitFor();
+    await kind.selectOption('text');
+    assert.equal(await value.inputValue(), 'synthetic-stage');
+    await editor.getByRole('button', {name:'保存机密'}).click();
+    const actions = secrets.getByRole('button', {name:'STAGE_KEY 的操作'});
+    await actions.waitFor();
+    assert.equal(await secrets.getByLabel('环境').inputValue(), 'stage-1');
+    assert.equal(await secrets.getByText('SHOP_KEY').count(), 0);
+    await page.evaluate(() => {
+      const f = window.privacyDashFixture;
+      f.projectSecrets.entries.find(e => e.id === 'entry2').locations = [
+        {host:'h1', target:{kind:'env',path:'/srv/staging/.env',field:'TOKEN'}},
+      ];
+      f.emit();
+    });
+    await secrets.getByRole('button', {name:'已授权 · 1'}).click();
+    await secrets.getByText('/srv/staging/.env → TOKEN').waitFor();
+    await page.setViewportSize({width:600, height:560});
+    assert.equal(await secrets.locator('table').evaluate(table =>
+      table.scrollWidth <= table.clientWidth && table.rows[0].cells[4].getBoundingClientRect().right === table.getBoundingClientRect().right
+    ), true);
+    await page.setViewportSize({width:1280, height:860});
+    const editSecret = async name => {
+      await actions.click();
+      await page.locator('.popover-menu').getByRole('button', {name, exact:true}).click();
+      await editor.waitFor();
+    };
+    await editSecret('审批策略');
+    await editor.getByLabel('AI 使用策略').selectOption('confirm');
+    await editor.getByRole('button',{name:'保存策略'}).click();
+    await secrets.getByRole('button',{name:'始终审批'}).waitFor();
+    await editSecret('替换');
+    await editor.getByLabel('新机密内容').fill('synthetic-new');
+    await editor.getByRole('button', {name:'替换机密'}).click();
+    await secrets.getByText('v2', {exact:true}).waitFor();
+    await editSecret('撤销授权');
+    await editor.getByRole('button', {name:'撤销授权'}).click();
+    await secrets.getByText('未授权', {exact:true}).waitFor();
+    await editSecret('删除');
+    await editor.getByRole('button', {name:'删除机密'}).click();
+    await secrets.getByRole('button', {name:'SHOP_KEY 的操作'}).waitFor();
+    await addSecret.click();
+    await editor.getByLabel('键名').fill('DISCARD_ME');
+    await editor.getByRole('button', {name:'取消'}).click();
+    await editor.getByRole('button', {name:'放弃更改'}).click();
+    await editor.waitFor({state:'detached'});
+    assert.equal(await addSecret.evaluate(button => button === document.activeElement), true);
+    assert.equal(await page.evaluate(() => /synthetic-(stage|new)/.test(JSON.stringify(localStorage) + document.body.innerText)), false);
+    await page.getByRole('tab', {name:'防护总览',exact:true}).click();
 
     assert.equal(await cockpit.locator('.pv-work-status').count(),0);
     assert.equal(await cockpit.locator('.pv-engine-details').count(),0);
@@ -561,8 +816,9 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
       window.privacyDashFixture.generation++;
       window.privacyDashFixture.eventSeq++;
       window.privacyDashFixture.emit();
-      document.documentElement.dataset.theme = 'light';
     });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.locator('html[data-theme=light]').waitFor();
     await cockpit.getByText('1,482').waitFor();
     // The current mode must not erase model contributions from earlier in the window.
     await statsDetails.getByText('仅使用规则，模型未启用').waitFor();
@@ -571,7 +827,8 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.screenshot({ path: path.join(output, '04-cockpit-light-1280.png') });
 
     await page.setViewportSize({ width: 860, height: 780 });
-    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.locator('html[data-theme=dark]').waitFor();
     await delay(120);
     assert.equal(
       await cockpit.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),

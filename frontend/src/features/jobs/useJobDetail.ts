@@ -1,3 +1,4 @@
+import { jobSummary, recordApproval, useApprovalHistory } from "../../app/state/stores/approvalHistory";
 import {
   useCallback,
   useEffect,
@@ -399,11 +400,11 @@ export function useJobDetail({
         detail.job.execution_digest === currentJob.execution_digest),
   );
   const requiresExplicitReview = Boolean(
-    host?.production ||
+    host?.production || detail?.secret_review?.new_scope || detail?.execution.sudo_secret ||
       detail?.risks?.some((r) => r.level === "high"),
   );
   const canApproveDirectly =
-    detailReady &&
+    detailReady && !detail?.secret_review?.missing?.length && (!detail?.job.file_apply?.project_secret || Boolean(detail.secret_review)) &&
     (!requiresExplicitReview
       ? tab === "script"
       : reviewedScripts.has(`${jobID}:${detail?.job.execution_digest}`));
@@ -420,6 +421,7 @@ export function useJobDetail({
     setReviewedScripts(new Set());
     void action(`job:${jobID}`, async () => {
       await desktopCall("Approve", jobID, detail.job.execution_digest, allow);
+      recordApproval(jobSummary(detail.job, hostMap.get(detail.job.host_id)), allow ? "allow" : "reject");
       if (allow) setTab("output");
       pushToast(
         allow
@@ -443,6 +445,7 @@ export function useJobDetail({
             ? message("已取消归档", "Job unarchived")
             : message("已归档任务记录", "Job archived"),
       );
+      if (purge) useApprovalHistory.setState(rows => rows.filter(r => r.key !== "job:" + currentJob.job_id), true);
       setConfirmPurge(false);
       await onHistoryChanged(purge);
     } catch (err) {

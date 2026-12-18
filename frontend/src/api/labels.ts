@@ -24,16 +24,22 @@ function isEnLocale(): boolean {
 export function formatAICaller(caller?: string): string {
   const en = isEnLocale();
   const raw = (caller ?? "").trim();
-  if (!raw) return en ? "AI Assistant" : "AI 助手";
   switch (raw.toLowerCase()) {
+    case "":
     case "unspecified":
-      return en ? "AI Assistant" : "AI 助手";
+      return en ? "Unknown caller" : "未知调用方";
     case "codex":
       return "Codex";
     case "claude":
     case "claude-code":
     case "claude_code":
       return "Claude Code";
+    case "cursor":
+      return "Cursor";
+    case "opencode":
+      return "OpenCode";
+    case "antigravity":
+      return "Antigravity";
     case "desktop":
       return en ? "WingSH Desktop" : "WingSH 桌面端";
     case "cli":
@@ -273,6 +279,7 @@ export const labels: Record<string, string> = new Proxy(labelsZh, {
 
 const terminationLabelsZh: Record<string, string> = {
   natural: "自然退出",
+  secrets_saved_only: "机密已保存，未执行",
   user: "用户取消",
   timeout: "运行超时",
   permission_revoked: "权限已撤销",
@@ -290,6 +297,7 @@ const terminationLabelsZh: Record<string, string> = {
 
 const terminationLabelsEn: Record<string, string> = {
   natural: "Normal exit",
+  secrets_saved_only: "Secrets saved, job not run",
   user: "Cancelled by user",
   timeout: "Timed out",
   permission_revoked: "Permission revoked",

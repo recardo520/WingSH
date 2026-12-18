@@ -7,6 +7,7 @@ import {
   type PrivacyDashboard,
   type PrivacyWindow,
 } from "../../api";
+import { ProjectSecrets } from "./ProjectSecrets";
 import { PrivacyPanel } from "./PrivacyPanel";
 import {
   clearScopeGuards,
@@ -322,11 +323,18 @@ export function PrivacyCockpit({ visible }: { visible: boolean }) {
             >
               {t("规则与模型", "Rules & model")}
             </button>
+            <button type="button" role="tab"
+              aria-selected={privacySubtab === "secrets"}
+              className={privacySubtab === "secrets" ? "active" : ""}
+              onClick={() => requestSubtab("secrets")}>
+              {t("项目机密", "Project secrets")}
+            </button>
           </div>
         </div>
       </header>
 
       <div className="pv-body">
+        {visible && privacySubtab === "secrets" && <ProjectSecrets />}
         {privacySubtab === "stats" && (
           <div className="pv-stats-stack">
             {dashboard &&

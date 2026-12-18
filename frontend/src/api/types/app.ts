@@ -5,6 +5,7 @@ import type { TerminalAttachRequestItem } from "./terminal";
 import type { protocol_WorkspaceAccessRequest } from "../desktopContract";
 
 export interface Snapshot {
+  project_secrets?: import("../desktopContract").core_SecretOverview;
   pending_workspace_requests?: WorkspaceAccessRequest[];
   pending_connect_requests?: ConnectRequestItem[];
   pending_terminal_requests?: TerminalAttachRequestItem[];

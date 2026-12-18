@@ -1,3 +1,4 @@
+import { useApprovalQueue } from "../app/state/approvalQueue";
 import { jobFeedSummary } from "../features/jobs/jobFeedSummary";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -37,11 +38,12 @@ export function useSidebarTree({
   onEditHost,
   onOpenHostInspector,
   onOpenWorkspaces,
-  onOpenApprovalJob,
   onStartResize,
   resizing,
 }: SidebarTreeProps) {
   const { t } = useI18n();
+  const pending = useApprovalQueue();
+  const openApproval = useNavigationStore(s => s.openApproval);
   const snapshot = useCoreDataStore((s) => s.snapshot);
   const terminals = useCoreDataStore((s) => s.terminals);
   const hostMap = useCoreDataStore((s) => s.hostMap);
@@ -120,11 +122,11 @@ export function useSidebarTree({
 
   const pendingByHost = useMemo(() => {
     const map = new Map<string, number>();
-    for (const j of snapshot?.pending_approvals ?? []) {
-      map.set(j.host_id, (map.get(j.host_id) ?? 0) + 1);
+    for (const { hostId } of pending) {
+      if (hostId) map.set(hostId, (map.get(hostId) ?? 0) + 1);
     }
     return map;
-  }, [snapshot?.pending_approvals]);
+  }, [pending]);
 
   const terminalsByHost = useMemo(() => {
     const map = new Map<string, TerminalView[]>();
@@ -142,19 +144,19 @@ export function useSidebarTree({
     const seen = new Set<string>();
     const inScope = (hostId: string) => !activeWorkspaceId || Boolean(activeWorkspace?.host_ids.includes(hostId));
 
-    for (const j of snapshot?.pending_approvals ?? []) {
-      if (!inScope(j.host_id) || seen.has(j.job_id)) continue;
-      seen.add(j.job_id);
-      const h = hostMap.get(j.host_id);
+    for (const item of pending) {
+      if (item.hostId && !inScope(item.hostId)) continue;
+      if (item.kind === "job") seen.add(item.request.job_id);
+      const who = formatAICaller(item.request.caller);
       list.push({
-        id: `appr:${j.job_id}`,
-        title: jobName(j),
-        tag: h?.name ?? hostWorkspaceName.get(j.host_id) ?? "",
+        id: "appr:" + item.key,
+        title: item.title,
+        tag: item.kind === "workspace" ? who : item.subtitle,
         dot: "pending_approval",
-        summary: t("{who} 申请执行 · 等待人工审批", "{who} requested execution · Awaiting approval", {
-          who: formatAICaller(j.caller),
-        }),
-        run: () => onOpenApprovalJob(j.job_id),
+        summary: item.kind === "job"
+          ? t("{who} 申请执行 · 等待人工审批", "{who} requested execution · Awaiting approval", { who })
+          : item.kind === "workspace" ? item.request.session_id : who,
+        run: () => openApproval(item.key),
       });
     }
 
@@ -218,7 +220,8 @@ export function useSidebarTree({
     t,
     activeWorkspace,
     activeWorkspaceId,
-    snapshot?.pending_approvals,
+    pending,
+    openApproval,
     snapshot?.connections,
     snapshot?.trust,
     snapshot?.authentication,
@@ -227,7 +230,6 @@ export function useSidebarTree({
     hostMap,
     hostWorkspaceName,
     getTerminalLabel,
-    onOpenApprovalJob,
     openTrustForHost,
     openMfaForHost,
     connectHost,
@@ -347,7 +349,6 @@ export function useSidebarTree({
     onEditHost,
     onOpenHostInspector,
     onOpenWorkspaces,
-    onOpenApprovalJob,
     onStartResize,
     resizing,
     snapshot,

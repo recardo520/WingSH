@@ -35,6 +35,12 @@ export const Call={ByName:async(full,...args)=>{
  if(method==='TerminalOpen'){const term={id:'t-'+args[0].connection_id,host_id:f.connections.find(c=>c.id===args[0].connection_id).host_id,connection_id:args[0].connection_id,state:'ready',input_owner:'human',read_allowed:false,created_by_ai:false,created_at:new Date().toISOString()};f.terminals.push(term);return clone(term);}
  if(method==='TerminalRead'){if(args[0].format!=='screen')return new Promise(()=>{});return {terminal:clone(f.terminals.find(t=>t.id===args[0].id)),screen:{columns:100,rows:30,lines:['fixture output'],ansi:'fixture output',applied_through_seq:0,screen_epoch:1,cursor_x:0,cursor_y:0}};}
  if(method==='TerminalResize')return;
+ if(method==='Details' && args[0]==='j-sudo')return {job:clone(f.jobs.find(j=>j.job_id==='j-sudo')),execution:{sudo_secret:'OPS_PASSWORD',sudo_environment:'test',env:[]},script:'sudo -u root -- /usr/bin/systemctl restart demo',secret_review:{new_scope:true,missing:[{key:'OPS_PASSWORD',type:'password',purpose:'service restart'}]}};
+ if(method==='DecideProjectSecrets'){
+   const d=args[0];
+   if(d.id!=='j-sudo'||d.action!=='job_remember'||d.digest!=='sudo-digest'||d.values.OPS_PASSWORD!=='synthetic-sudo')throw Error('invalid use decision');
+   f.jobs.find(j=>j.job_id===d.id).state='queued';return;
+ }
  if(method==='Details'){return {job:clone(f.jobs.find(j=>j.job_id===args[0])),script:'printf fixture',execution:{cwd:'/tmp',interpreter:'/bin/sh',env:[],run_timeout_ms:10000,},delivered_through_seq:0};}
  if(method==='Output')return {events:[],next_after:0,has_more:false};
  if(method==='Approve'){f.jobs.find(j=>j.job_id===args[0]).state='queued';return;}
@@ -121,10 +127,28 @@ let log='',ready=false;server.stdout.on('data',b=>{log+=b;ready ||= b.toString()
  // New pending approval auto-opens the approval drawer; non-prod low-risk command approves directly without checkbox friction.
  await page.evaluate(()=>{const f=window.auditFixture;f.jobs=[{job_id:'j-approve',host_id:'h1',connection_id:'c-h1',name:'审查审批任务',state:'pending_approval',execution_digest:'fixture-digest',created_at:new Date().toISOString(),updated_at:new Date().toISOString(),approval_expires_at:new Date(Date.now()+600000).toISOString()}];f.emit()});
  const dock=page.getByRole('complementary',{name:'AI 审批抽屉'});
- // The drawer renders before the asynchronous job detail and digest are ready.
- await dock.getByRole('button',{name:/批准执行/,disabled:false}).waitFor();
+ await dock.getByRole('button',{name:'审阅命令'}).waitFor();
+ await page.keyboard.press('Meta+Enter');
+ assert.equal(await page.evaluate(()=>window.auditFixture.calls.filter(c=>c.method==='Approve').length),0,'inbox shortcut approved without review');
+ await dock.getByRole('button',{name:'审阅命令'}).click();
+ await page.getByRole('dialog',{name:'任务审批'}).getByRole('button',{name:/批准执行/,disabled:false}).waitFor();
  await page.keyboard.press('Meta+Enter');
  await page.waitForFunction(()=>window.auditFixture.calls.filter(c=>c.method==='Approve').length===1);
+ // Missing credentials and a scoped command share one review. Neither
+ // saving nor a repeat grant is implied by simply opening the dialog.
+ await page.evaluate(()=>{const f=window.auditFixture;f.jobs.push({...f.jobs[0],job_id:'j-sudo',name:'sudo · OPS_PASSWORD',state:'pending_approval',execution_digest:'sudo-digest'});f.emit()});
+ await dock.getByRole('button',{name:'审阅命令'}).click();
+ const sudo=page.getByRole('dialog',{name:'任务审批'});
+ await sudo.getByRole('button',{name:'仅保存'}).waitFor();
+ const scopeChoice=sudo.getByLabel(/记住此使用范围/);
+ assert.equal(await scopeChoice.isChecked(),false);
+ assert.equal(await sudo.getByRole('button',{name:/批准执行/}).isDisabled(),true);
+ await sudo.getByLabel('OPS_PASSWORD',{exact:true}).fill('synthetic-sudo');
+ await scopeChoice.check();
+ await sudo.getByLabel('我已审阅此项请求的目标和完整内容').check();
+ await sudo.getByRole('button',{name:/批准执行/}).click();
+ await sudo.waitFor({state:'detached'});
+ assert.equal(await page.evaluate(()=>window.auditFixture.calls.filter(c=>c.method==='DecideProjectSecrets').length),1);
  // Unified task center owns the shortcut when approving on the script tab.
  await page.getByRole('button',{name:/^(?:收起|关闭)审批面板$/}).click();
  await page.evaluate(()=>{const f=window.auditFixture;f.jobs.push({...f.jobs[0],job_id:'j-stream',name:'任务流审批',state:'pending_approval',execution_digest:'stream-digest'});f.emit()});

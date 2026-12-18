@@ -1,10 +1,10 @@
+import { useApprovalQueue } from "../app/state/approvalQueue";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   connectionForHost,
   connectionLabel,
   formatAICaller,
-  jobName,
   terminalControlStatus,
   type Host,
   type TerminalView,
@@ -43,16 +43,16 @@ export function CommandPalette({
   onAddHost,
   onAddViaJump,
   onOpenWorkspaces,
-  onOpenApprovalJob,
   onToggleSidebar,
 }: {
   close: () => void;
   onAddHost: () => void;
   onAddViaJump: (jumpHost: Host) => void;
   onOpenWorkspaces: (mode: "new" | "edit", workspaceId?: string) => void;
-  onOpenApprovalJob: (jobId?: string) => void;
   onToggleSidebar: () => void;
 }) {
+  const pending = useApprovalQueue();
+  const openApproval = useNavigationStore(s => s.openApproval);
   const snapshot = useCoreDataStore((s) => s.snapshot);
   const terminals = useCoreDataStore((s) => s.terminals);
   const hostMap = useCoreDataStore((s) => s.hostMap);
@@ -88,22 +88,21 @@ export function CommandPalette({
     const commands: PaletteCommand[] = [];
     const hosts = snapshot?.hosts ?? [];
     const connections = snapshot?.connections ?? [];
-    const pending = snapshot?.pending_approvals ?? [];
 
-    for (const j of pending) {
-      const h = hostMap.get(j.host_id);
+    for (const item of pending) {
+      const caller = formatAICaller(item.request.caller);
       commands.push({
-        id: `approval:${j.job_id}`,
-        group: t("待审批任务", "Pending approvals"),
-        title: jobName(j),
-        subtitle: `${h?.name ?? j.host_id} · ${formatAICaller(j.caller)}`,
+        id: "approval:" + item.key,
+        group: t("待审批", "Pending approvals"),
+        title: item.title,
+        subtitle: item.kind === "workspace" ? item.subtitle : item.subtitle + " · " + caller,
         badge: t("待审批", "Pending"),
         badgeTone: "warn",
         icon: "approval",
-        keywords: `${jobName(j)} ${j.idempotency_key} ${j.caller} ${h?.name ?? ""} 审批 pending approval`,
+        keywords: `${item.kind === "job" ? item.request.idempotency_key : item.kind} ${item.request.caller} 审批 pending approval`,
         run: () => {
           close();
-          onOpenApprovalJob(j.job_id);
+          openApproval(item.key);
         },
       });
     }
@@ -349,13 +348,13 @@ export function CommandPalette({
         group: t("面板与导航", "Navigation"),
         title: t("打开 AI 审批抽屉", "Open AI approvals drawer"),
         subtitle: pending.length
-          ? t("{n} 个任务等待审批", "{n} pending approvals", { n: pending.length })
-          : t("在右侧打开 AI 命令审批抽屉", "Open the AI command approval drawer on the right"),
+          ? t("{n} 项申请待审批", "{n} pending approvals", { n: pending.length })
+          : t("在右侧打开 AI 审批抽屉", "Open the AI approval drawer on the right"),
         icon: "approval",
         keywords: "审批 待审批 approvals dock",
         run: () => {
           close();
-          onOpenApprovalJob();
+          setDockMode("approvals");
         },
       },
       {
@@ -523,6 +522,8 @@ export function CommandPalette({
     languageMode,
     setLanguageMode,
     snapshot,
+    pending,
+    openApproval,
     terminals,
     hostMap,
     activeWorkspaceId,
@@ -532,7 +533,6 @@ export function CommandPalette({
     activeHost,
     query,
     close,
-    onOpenApprovalJob,
     focusOrOpenHost,
     focusTerminal,
     getTerminalLabel,
@@ -597,8 +597,8 @@ export function CommandPalette({
         <Icon name="search" />
         <input
           ref={inputRef}
-          aria-label={t("搜索主机、待审批任务或命令", "Search hosts, pending approvals, or commands")}
-          placeholder={t("跳转到主机、待审批任务或执行操作…", "Jump to a host, approval, or run a command…")}
+          aria-label={t("搜索主机、待审批事项或命令", "Search hosts, pending approvals, or commands")}
+          placeholder={t("跳转到主机、待审批事项或执行操作…", "Jump to a host, approval, or run a command…")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {

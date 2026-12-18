@@ -7,6 +7,7 @@ import {
   useFeedbackStore,
   useTerminalNamesStore,
 } from "./coreStore";
+import { useApprovalQueue } from "./approvalQueue";
 import { useNavigationStore } from "./stores/navigationStore";
 import { useSessionsStore, type HostSessionTab } from "./stores/sessionsStore";
 
@@ -27,9 +28,7 @@ export function useCoreEventBridge({
 }): void {
   const hasSnapshot = useCoreDataStore((s) => s.snapshot !== null);
   const hosts = useCoreDataStore((s) => s.snapshot?.hosts);
-  const pendingApprovals = useCoreDataStore(
-    (s) => s.snapshot?.pending_approvals,
-  );
+  const pendingApprovals = useApprovalQueue();
   const terminals = useCoreDataStore((s) => s.terminals);
   const terminalsComplete = useCoreDataStore((s) => s.terminalsComplete);
   const loaded = useCoreDataStore((s) => s.loaded);
@@ -49,29 +48,17 @@ export function useCoreEventBridge({
 
   const prevControlModeRef = useRef<Map<string, string>>(new Map());
   const initializedTerminalsRef = useRef(false);
-  const seenApprovalIdsRef = useRef<Set<string>>(new Set());
-  const initializedApprovalsRef = useRef(false);
+  const previousApprovals = useRef<Set<string> | null>(null);
 
-  // Auto-open the approval drawer when a new pending AI approval arrives during runtime.
   useEffect(() => {
     if (!hasSnapshot) return;
-    const pending = pendingApprovals ?? [];
-    if (!initializedApprovalsRef.current) {
-      initializedApprovalsRef.current = true;
-      for (const j of pending) seenApprovalIdsRef.current.add(j.job_id);
-      return;
-    }
-    let newlyArrived = 0;
-    for (const j of pending) {
-      if (!seenApprovalIdsRef.current.has(j.job_id)) {
-        seenApprovalIdsRef.current.add(j.job_id);
-        newlyArrived++;
-      }
-    }
-    seenApprovalIdsRef.current = new Set(pending.map(j => j.job_id));
-    if (newlyArrived > 0) {
-      useNavigationStore.getState().setDockMode("approvals");
-    }
+    const previous = previousApprovals.current;
+    previousApprovals.current = new Set(pendingApprovals.map(item => item.key));
+    if (!previous) return;
+    const arrived = pendingApprovals.find(item => !previous.has(item.key));
+    const nav = useNavigationStore.getState();
+    // Arrivals reveal the inbox, never a modal or an implicit approval target.
+    if (arrived && nav.dockMode !== "approvals") nav.setDockMode("approvals");
   }, [hasSnapshot, pendingApprovals]);
 
   // Only prune saved custom names once a complete, non-truncated terminal list has loaded.

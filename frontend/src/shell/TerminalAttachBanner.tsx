@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import {
   desktopCall,
   errorText,
-  formatAICaller,
   type TerminalAttachRequestItem,
 } from "../api";
 import { Icon } from "../shared/ui/Icon";
+import { AICaller } from "./AICaller";
 import { tr, useI18n, message } from "../shared/i18n";
 import {
   useCoreActions,
@@ -100,7 +100,6 @@ export function TerminalAttachBanner() {
         const left = formatLeft(req.expires_at, nowMs);
         const busy = busyId === req.request_id;
         const itemErr = errById[req.request_id];
-        const who = formatAICaller(req.caller);
 
         return (
           <div
@@ -111,7 +110,7 @@ export function TerminalAttachBanner() {
           >
             <Icon name="terminal" className="sm" />
             <span className="global-alert-text" style={{ minWidth: "220px" }}>
-              <strong>{who}</strong> {t("请求接管 ", "requested control of ")}
+              <strong><AICaller caller={req.caller} /></strong> {t("请求接管 ", "requested control of ")}
               <strong>
                 {t("{host} 终端 #{num}", "{host} terminal #{num}", { host: hostName, num })}
               </strong>

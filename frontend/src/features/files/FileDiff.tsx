@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { diffLines } from "diff";
+import { useCoreDataStore } from "../../app/state/coreStore";
 import { type Detail } from "../../api";
 import { useI18n } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
@@ -223,8 +224,22 @@ export function UnifiedDiffView({
 
 export function FileDiff({ detail }: { detail: Detail }) {
   const { t } = useI18n();
+  const workspace = useCoreDataStore(s => s.snapshot?.workspaces.find(w => w.id === detail.secret_review?.workspace)?.name);
   const file = detail.job.file_apply;
   if (!file) return null;
+  if (file.project_secret) {
+    const review = detail.secret_review;
+    return <section className="insp-sec">
+      <strong>{t("项目机密写入", "Project secret write")}</strong>
+      {review ? <>
+        <p>{workspace ?? review.workspace} / {review.environment} · {review.overwrite ? t("更新已有文件", "Update existing file") : t("新建文件", "Create file")} · {review.mode.toString(8).padStart(4, "0")}</p>
+        <code style={{ overflowWrap: "anywhere" }}>{review.path}</code>
+        {review.overwrite && review.whole_file && <strong>{t("将替换整个文件", "Replaces the entire file")}</strong>}
+        {review.fields?.map(field => <p key={field}><code>{field}</code></p>)}
+        <p className="footnote">{t("仅显示键名，不展示文件内容。", "Keys only. File contents are hidden.")}</p>
+      </> : <p role="alert">{t("无法加载机密变更，请勿批准。", "Secret review unavailable. Do not approve.")}</p>}
+    </section>;
+  }
   const beforeHashLabel = t("原 SHA-256：{hash}", "Before SHA-256: {hash}", {
     hash: file.before_sha256 || t("文件不存在", "File does not exist"),
   });

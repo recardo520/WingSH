@@ -21,6 +21,7 @@ export function Modal({
   size = "md",
   className = "",
   hideBanner = false,
+  fadeOnClose = false,
 }: {
   title: string;
   titleBadge?: ReactNode;
@@ -31,16 +32,34 @@ export function Modal({
   size?: "sm" | "md" | "lg";
   className?: string;
   hideBanner?: boolean;
+  fadeOnClose?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const banner = useContext(ModalBannerContext);
   const { t } = useI18n();
 
+  // Only animate explicit dismissal. A parent can still remove an expired or
+  // completed request immediately, without waiting for an animation.
+  function dismiss() {
+    if (busy) return;
+    const dialog = ref.current;
+    if (!fadeOnClose || !dialog || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      close();
+      return;
+    }
+    if (dialog.inert) return;
+    dialog.inert = true;
+    const fade = dialog.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: "forwards" });
+    fade.onfinish = () => {
+      if (dialog.isConnected) close();
+    };
+  }
+
   return (
     <Dialog.Root
       open
       onOpenChange={(next) => {
-        if (!next && !busy) close();
+        if (!next) dismiss();
       }}
     >
       <Dialog.Portal container={typeof document !== "undefined" ? document.body : undefined}>
@@ -81,13 +100,13 @@ export function Modal({
               // Radix handles Escape during document capture, before this bubbling event.
               if (e.defaultPrevented) return;
               e.preventDefault();
-              if (!busy) close();
+              dismiss();
             }
           }}
           onEscapeKeyDown={(e) => {
             e.preventDefault();
             if (e.isComposing || e.keyCode === 229) return;
-            if (!busy) close();
+            dismiss();
           }}
         >
           <div className="dialog-head">
@@ -104,7 +123,7 @@ export function Modal({
                 className="tb-icon"
                 aria-label={t("关闭窗口", "Close dialog")}
                 disabled={busy}
-                onClick={close}
+                onClick={dismiss}
               >
                 <Icon name="close" />
               </button>
