@@ -19,10 +19,11 @@
   align-items: center;
   gap: 10px;
   padding: 12px 18px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-faint);
   font-size: 13px;
   color: var(--ink-2);
   cursor: pointer;
+  transition: background-color 120ms var(--ease);
 }
 .lib-row > * {
   min-width: 0;
@@ -33,7 +34,7 @@
   font-size: var(--text-small);
   font-weight: 500;
   color: var(--ink-3);
-  background: var(--bg-list-pane);
+  background: var(--bg-table-head);
   cursor: default;
   position: sticky;
   top: 0;
@@ -44,7 +45,8 @@
 }
 .lib-row.selected {
   background: var(--bg-sel);
-  box-shadow: inset 2px 0 var(--accent);
+  box-shadow: inset var(--selection-width) 0 var(--highlight);
+  border-bottom-color: transparent;
 }
 .lib-cell-main {
   display: grid;
@@ -52,8 +54,7 @@
   gap: 3px 12px;
   text-align: left;
 }
-.lib-host-icon { grid-row: 1 / 3; align-self: center; color: var(--ink-3); }
-.lib-row.selected .lib-host-icon { color: var(--accent); }
+.lib-host-icon { grid-row: 1 / 3; align-self: center; color: var(--ink-3); stroke-width: 1.6; }
 .lib-cell-main > span { grid-column: 2; }
 .lib-host-title, .lib-host-meta { display: flex; min-width: 0; align-items: center; gap: 8px; }
 .lib-production {
@@ -70,7 +71,9 @@
 .lib-host-meta > span { max-width: 100%; }
 .lib-host-meta > span + span { padding-left: 8px; border-left: 1px solid var(--line-strong); }
 .lib-row .lib-col-jump, .lib-inline-route { white-space: normal; overflow-wrap: anywhere; }
-.lib-policy, .lib-row:not(.head) .lib-col-jump { font-size: 12px; color: var(--ink-2); }
+.lib-policy, .lib-row:not(.head) .lib-col-jump { font-size: var(--text-small); color: var(--ink-3); }
+.lib-row.selected :is(.lib-host-icon, .lib-host-meta, .lib-inline-route, .lib-policy, .lib-col-jump) { color: var(--ink-selected); }
+.lib-row .state-text.ready { color: var(--host-ready); }
 .lib-inline-route { display: none; }
 .lib-row-select {
   width: 100%;
@@ -87,13 +90,14 @@
   border-radius: 4px;
 }
 .lib-cell-name {
-  font-weight: 600;
+  font-weight: 530;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
 }
+.lib-row.selected .lib-cell-name { font-weight: 620; }
 .host-library { container-type: inline-size; }
 @container (max-width: 760px) {
   .host-library .page-head { gap: 7px; padding-inline: 12px; }
@@ -118,6 +122,7 @@
   font-size: 12px;
 }
 .lib-scope .link-btn { font-size: 12px; white-space: nowrap; }
+.lib-scope .link-btn:not(:hover) { color: var(--scope-link); }
 .lib-project > span {
   max-width: 160px;
   overflow: hidden;
@@ -132,19 +137,22 @@
   display: block;
   font-size: var(--text-small);
   overflow: hidden;
-  color: var(--ink-3);
+  letter-spacing: -0.02em;
   text-overflow: ellipsis;
 }
 .lib-row-select:focus-visible .lib-address { white-space: normal; overflow-wrap: anywhere; }
 .lib-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lib-actions .btn:not(.primary) {
   border-color: transparent;
-  background: var(--accent-soft);
+  background: transparent;
+  color: var(--ink-2);
+}
+.lib-row:is(.selected, :hover, :focus-within) .lib-actions .btn:not(.primary, :disabled) {
   color: var(--accent);
 }
+.lib-row.selected .lib-actions .btn:not(.primary, :disabled) { color: var(--accent-selected); }
 .lib-actions .btn:not(.primary):hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--accent-soft);
 }
 .lib-row .state-text { white-space: normal; overflow-wrap: anywhere; }
 .lib-row > :is(:nth-child(2), :nth-child(4)) { white-space: normal; overflow-wrap: anywhere; }

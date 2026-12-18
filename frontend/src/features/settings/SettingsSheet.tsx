@@ -19,12 +19,13 @@ import {
 } from "../../app/state/stores/dirtyGuardStore";
 import { SSHImport } from "../hosts/SSHImport";
 import { showUpdate, useUpdateStore } from "../../app/state/stores/updateStore";
+import { AppearancePanel } from "./AppearancePanel";
 import { AboutPanel } from "./AboutPanel";
 import { useOnboardingStore } from "../onboarding/onboardingStore";
 import type { TourKind } from "../onboarding/content";
 import { OutputLogSettings } from "../output/OutputLogSettings";
 
-export type SettingsTab = "general" | "shortcuts" | "logs" | "transfer" | "about";
+export type SettingsTab = "general" | "appearance" | "shortcuts" | "logs" | "transfer" | "about";
 
 export function SettingsSheet({
   initialTab = "general",
@@ -41,8 +42,6 @@ export function SettingsSheet({
   const { enableNotifications } = useCoreActions();
   const termFontSize = usePreferencesStore((s) => s.termFontSize);
   const adjustTermFontSize = usePreferencesStore((s) => s.adjustTermFontSize);
-  const themeMode = usePreferencesStore((s) => s.themeMode);
-  const setThemeMode = usePreferencesStore((s) => s.setThemeMode);
   const { t, locale, languageMode, setLanguageMode } = useI18n();
 
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -150,6 +149,7 @@ export function SettingsSheet({
 
   const sections = {
     general: t("通用", "General"),
+    appearance: t("外观", "Appearance"),
     shortcuts: t("快捷键", "Shortcuts"),
     logs: t("日志保留", "Log Retention"),
     transfer: t("导入与导出", "Import & Export"),
@@ -180,24 +180,8 @@ export function SettingsSheet({
             {tab !== "transfer" && <h3 className="settings-page-title">{sections[tab]}</h3>}
             {tab === "transfer" ? <SSHImport guardScope="settings" inert={!!pendingAction} /> : (
               <div className="sys-pane settings-content" inert={!!pendingAction}>
+                {tab === "appearance" && <AppearancePanel />}
                 {tab === "general" && <>
-                  <section>
-                    <h4>{t("外观主题", "Appearance")}</h4>
-                    <div className="settings-themes" role="radiogroup" aria-label={t("外观主题", "Appearance")}>
-                      {([
-                        ["system", t("跟随系统", "System")],
-                        ["light", t("浅色", "Light")],
-                        ["dark", t("暗色", "Dark")],
-                      ] as const).map(([val, label]) => (
-                        <label className="settings-option" key={val}>
-                          <span className={"theme-preview " + val} aria-hidden="true" />
-                          <span>{label}</span>
-                          <Icon name="check" className="option-check" />
-                          <input type="radio" name="theme" checked={themeMode === val} onChange={() => setThemeMode(val)} />
-                        </label>
-                      ))}
-                    </div>
-                  </section>
                   <section>
                     <h4>{t("界面与终端", "Interface & Terminal")}</h4>
                     <div className="inset-group">

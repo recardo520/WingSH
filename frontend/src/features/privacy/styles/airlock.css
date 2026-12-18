@@ -1,5 +1,5 @@
 .pv-stage {
-  --pv-blue: #72a7ff;
+  --pv-blue: var(--accent);
   container-type: inline-size;
   background: var(--pv-stage-bg);
   border: 1px solid var(--line-strong);
@@ -10,9 +10,6 @@
   flex-direction: column;
   gap: 10px;
   overflow: hidden;
-}
-:root[data-theme="light"] .pv-stage {
-  --pv-blue: #235fdb;
 }
 .pv-stage-head, .pv-stage-foot {
   display: flex;
@@ -34,7 +31,32 @@
   background: var(--bg-inset);
   border: 1px solid var(--line-strong);
 }
+/* Light sources need their own palette. Text accents are too dark for glass and glow. */
+:root[data-theme="light"] .pv-airlock-track {
+  --beam-cyan: #14b9d6;
+  --beam-blue: #418df7;
+  --beam-violet: color-mix(in srgb, #a584ff 82%, var(--accent));
+  --beam-mint: #15b79d;
+  --glass-ice: #a3edff;
+  --glass-face: #effaff;
+  --glass-lilac: #dccfff;
+  --mark-top: #148de8;
+  --mark-base: #3453ca;
+  --sheen-opacity: .82;
+  --glow: rgb(72 157 255 / 24%);
+}
 .pv-airlock-track {
+  --beam-cyan: #65e6ff;
+  --beam-blue: #89baff;
+  --beam-violet: #c0a0ff;
+  --beam-mint: #5ee0bd;
+  --glass-ice: #54bbdf;
+  --glass-face: #254a79;
+  --glass-lilac: #8676d5;
+  --mark-top: white;
+  --mark-base: #d5f3ff;
+  --sheen-opacity: .27;
+  --glow: rgb(87 174 255 / 32%);
   --anchor: clamp(55px, 10cqw, 95px);
   --device: 39px;
   --bird: clamp(32px, 7.5cqw, 56px);
@@ -54,12 +76,12 @@
 .pv-lane, .pv-route {
   position: absolute;
   inset: calc(var(--level) - var(--offset)) var(--port) auto;
-  color: var(--pv-blue);
+  color: var(--beam-blue);
   --rise: calc(-1 * var(--bend));
 }
 .pv-lane-out, .pv-from-right {
   top: calc(var(--level) + var(--offset));
-  color: var(--pv-emerald);
+  color: var(--beam-mint);
   --rise: var(--bend);
 }
 .pv-lane-out { transform: rotate(180deg); }
@@ -102,7 +124,7 @@
   position: absolute;
   inset: auto calc(-1 * var(--lead)) -9px;
   height: calc(var(--bend) + 18px);
-  filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px currentColor);
+  filter: drop-shadow(0 0 3px currentColor);
   mask-image: linear-gradient(90deg, transparent 12%, #0004 28%, #000b 39%, #000 43% 45%, transparent 47%);
   mask-size: 50% 100%;
 }
@@ -113,6 +135,7 @@
   color: color-mix(in srgb, currentColor 50%, white);
 }
 :root[data-theme="light"] .pv-stream .pv-arc { color: inherit; }
+:root[data-theme="light"] .pv-stream { filter: drop-shadow(0 0 2px currentColor); }
 .pv-stream .pv-entry { left: var(--lead); }
 .pv-stream .pv-exit { right: var(--lead); }
 .pv-stream svg { stroke-width: 2; }
@@ -173,15 +196,27 @@
 .pv-engine { left: 50%; }
 .pv-engine strong { font-size: 15px; letter-spacing: -.55px; }
 .pv-engine b { color: var(--pv-blue); font-weight: inherit; }
-/* A stationary glass prism. Only its front facet lights up during inspection. */
+/* Keep the mark still while the rim catches light from the two lanes. */
 .pv-prism {
   top: var(--level);
   width: var(--prism);
-  filter: drop-shadow(0 4px 7px #515de52e);
+  filter: drop-shadow(0 3px 5px var(--glow));
 }
-.pv-monogram { stroke: #eefaff; }
-:root[data-theme="light"] .pv-monogram { stroke: #263ca1; }
-.pv-facet { fill: var(--pv-cyan); opacity: .06; }
+.pv-facet { fill: var(--beam-cyan); opacity: .06; }
+.pv-rim {
+  stroke-dasharray: 32 148;
+  filter: drop-shadow(0 0 2px var(--beam-cyan));
+}
+.pv-stage.is-armed .pv-rest .pv-rim { animation: pvRim 4s linear infinite; }
+.pv-stage.is-armed .pv-rest .pv-facet { animation: pvShimmer 4s ease-in-out infinite; }
+@keyframes pvRim {
+  from { stroke-dashoffset: 0; opacity: .95; }
+  to { stroke-dashoffset: -180; opacity: .95; }
+}
+@keyframes pvShimmer {
+  0%, 50%, 100% { opacity: .04; }
+  25%, 75% { opacity: .24; }
+}
 .pv-stage.is-paused .pv-prism, .pv-stage.is-paused .pv-lark { filter: grayscale(1); opacity: .58; }
 .pv-stage.is-armed .pv-cursor { animation: pvBlink .85s ease-in-out infinite alternate; }
 .pv-stage.is-armed .pv-led { animation: pvBlink 1.7s ease-in-out infinite alternate; }
@@ -212,7 +247,7 @@
 .pv-stage.is-armed .pv-folded-wing { animation: pvStretch 8s ease-in-out infinite; }
 .pv-stage.is-armed .pv-tail { animation: pvTailFlick 8s ease-in-out infinite; }
 .pv-stage.is-armed .pv-eye { animation: pvWink 8s ease-in-out infinite; }
-.pv-stage.is-armed .pv-rest .pv-sheen { animation: pvGlint 8s ease-in-out infinite; }
+.pv-stage.is-armed .pv-rest .pv-sheen { animation: pvGlint 4s ease-in-out infinite; }
 @keyframes pvSettle { from { opacity: 0; } }
 @keyframes pvLook {
   0%, 30%, 59%, 82%, 100% { transform: none; }
@@ -239,13 +274,13 @@
   8.5%, 44.5%, 69.5% { transform: scaleY(.16); }
 }
 @keyframes pvGlint {
-  0%, 27% { transform: translateX(0); opacity: 0; }
-  37% { opacity: .36; }
-  49%, 100% { transform: translateX(104px); opacity: 0; }
+  0% { transform: translateX(0); opacity: 0; }
+  22% { opacity: var(--sheen-opacity); }
+  45%, 100% { transform: translateX(112px); opacity: 0; }
 }
 
 /* All layers share a clock: characters → bird → light → bird → characters. */
-.pv-packet { --duration: 2.4s; --verdict: var(--pv-emerald); }
+.pv-packet { --duration: 2.4s; --verdict: var(--beam-mint); }
 .pv-packet .pv-flight { animation: pvPass var(--duration) linear both; }
 /* With linear travel, each half of the SVG arc is a smoothstep in Y. */
 .pv-packet .pv-heading {
@@ -257,6 +292,15 @@
   26%, 74% { translate: 0 var(--rise); }
 }
 .pv-packet .pv-facet { fill: var(--verdict); animation: pvInspect var(--duration) both; }
+.pv-packet .pv-scan {
+  filter: drop-shadow(0 0 2px var(--verdict));
+  animation: pvScan var(--duration) linear both;
+}
+@keyframes pvScan {
+  0%, 39% { transform: translateY(11px); opacity: 0; }
+  45%, 57% { opacity: .95; }
+  62%, 100% { transform: translateY(66px); opacity: 0; }
+}
 .pv-code {
   position: absolute;
   top: -9px;
@@ -265,6 +309,8 @@
   animation: pvGather var(--duration) both;
 }
 .pv-from-right .pv-code { scale: -1 1; }
+.pv-source { color: var(--pv-blue); }
+.pv-from-right .pv-source { color: var(--pv-emerald); }
 .pv-result { left: 100%; color: var(--pv-emerald); animation-direction: reverse; }
 @keyframes pvGather {
   0% { opacity: 0; transform: translateX(-10px); letter-spacing: 6px; }
@@ -291,7 +337,7 @@
   overflow: visible;
   fill: none;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 3px #599aff91);
+  filter: drop-shadow(0 0 3px var(--glow));
 }
 .pv-refraction path { vector-effect: non-scaling-stroke; stroke-width: 2; }
 .pv-incident, .pv-rays path {
@@ -309,7 +355,7 @@
 }
 @keyframes pvInspect {
   0%, 38%, 82%, 100% { opacity: .06; }
-  46%, 63% { opacity: .72; filter: drop-shadow(0 0 7px var(--verdict)); }
+  46%, 63% { opacity: .32; filter: drop-shadow(0 0 7px var(--verdict)); }
 }
 .pv-packet[data-flight="reject"] { --verdict: var(--danger); }
 .pv-packet[data-flight="reject"] .pv-flight { animation-name: pvStop; }

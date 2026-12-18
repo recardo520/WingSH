@@ -106,6 +106,7 @@ export interface DesktopMethods {
   SetApprovalGrant: { args: [arg0: string, arg1: number]; result: core_ApprovalGrant };
   SetInspectionGrant: { args: [arg0: string, arg1: (Array<string> | null), arg2: number]; result: core_ApprovalGrant };
   SetLanguage: { args: [arg0: string]; result: void };
+  SetTitleBarTheme: { args: [arg0: boolean, arg1: string, arg2: string]; result: void };
   SkillSetupPrompt: { args: [arg0: string]; result: string };
   Snapshot: { args: []; result: desktop_SnapshotResponse };
   SnapshotDomains: { args: [arg0: core_SnapshotDomains]; result: desktop_SnapshotResponse };

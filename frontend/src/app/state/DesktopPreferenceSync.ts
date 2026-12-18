@@ -1,12 +1,18 @@
-import { useEffect, useRef } from "react";
-import { desktopCall, errorText } from "../../api";
-import { detectSystemLocale, syncDocumentLocale, useI18nStore } from "../../shared/i18n";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { desktopCall, errorText, isWindows } from "../../api";
+import { applyTheme } from "../../shared/theme/applyTheme";
+import { getTheme } from "../../shared/theme/registry";
+import { message, detectSystemLocale, syncDocumentLocale, useI18nStore } from "../../shared/i18n";
 import { useFeedbackStore } from "./stores/feedbackStore";
 import { usePreferencesStore } from "./stores/preferencesStore";
 
 export function ThemeSyncEffect() {
   const resolvedTheme = usePreferencesStore((s) => s.resolvedTheme);
+  const themeId = usePreferencesStore((s) => s.themeId);
+  const themeSaveFailed = usePreferencesStore((s) => s.themeSaveFailed);
+  const systemTheme = usePreferencesStore((s) => s.systemTheme);
   const setSystemTheme = usePreferencesStore((s) => s.setSystemTheme);
+  const titleBarQueue = useRef(Promise.resolve());
 
   useEffect(() => {
     if (
@@ -23,10 +29,42 @@ export function ThemeSyncEffect() {
     return () => mq.removeEventListener("change", onChange);
   }, [setSystemTheme]);
 
+  useLayoutEffect(() => {
+    applyTheme({ themeId, resolvedTheme });
+  }, [themeId, resolvedTheme]);
+
   useEffect(() => {
-    document.documentElement.dataset.theme = resolvedTheme;
-    document.documentElement.style.colorScheme = resolvedTheme;
-  }, [resolvedTheme]);
+    if (themeSaveFailed) {
+      useFeedbackStore.getState().pushToast(message(
+        "外观已更改，但无法保存。重启后可能恢复原设置。",
+        "Appearance changed but could not be saved. It may revert on restart.",
+      ), "warn");
+    }
+  }, [themeSaveFailed, themeId, resolvedTheme]);
+
+  useEffect(() => {
+    if (!isWindows) return;
+    // Wails reapplies the OS theme on system changes, even in manual mode.
+    const contrast = window.matchMedia("(forced-colors: active)");
+    let active = true;
+    const syncTitleBar = () => {
+      titleBarQueue.current = titleBarQueue.current.then(async () => {
+        if (!active) return;
+        try {
+          const palette = getTheme(themeId)[resolvedTheme];
+          await desktopCall("SetTitleBarTheme", resolvedTheme === "dark", palette.tabwell, palette.ink);
+        } catch (error) {
+          console.warn("Could not sync the Windows title bar", errorText(error));
+        }
+      });
+    };
+    syncTitleBar();
+    contrast.addEventListener("change", syncTitleBar);
+    return () => {
+      active = false;
+      contrast.removeEventListener("change", syncTitleBar);
+    };
+  }, [themeId, resolvedTheme, systemTheme]);
 
   return null;
 }

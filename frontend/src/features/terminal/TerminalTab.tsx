@@ -43,7 +43,6 @@ export const TerminalTab = memo(function TerminalTab({
   const pushToast = useFeedbackStore((s) => s.pushToast);
   const termFontSize = usePreferencesStore((s) => s.termFontSize);
   const adjustTermFontSize = usePreferencesStore((s) => s.adjustTermFontSize);
-  const resolvedTheme = usePreferencesStore((s) => s.resolvedTheme);
   const updateTerminalDims = useTerminalRuntimeStore((s) => s.updateTerminalDims);
   const confirmClose = useSessionsStore(
     (s) => s.confirmCloseTerminalId === terminal.id,
@@ -63,7 +62,6 @@ export const TerminalTab = memo(function TerminalTab({
       visible={visible}
       tabNumber={terminal.number ?? 0}
       fontSize={termFontSize}
-      resolvedTheme={resolvedTheme}
       hasReadyConn={hasReadyConn}
       confirmClose={confirmClose}
       busy={termBusy}
@@ -117,7 +115,6 @@ function TerminalViewport({
   visible,
   tabNumber,
   fontSize,
-  resolvedTheme,
   hasReadyConn,
   confirmClose,
   busy,
@@ -141,7 +138,6 @@ function TerminalViewport({
   visible: boolean;
   tabNumber: number;
   fontSize: number;
-  resolvedTheme: "light" | "dark";
   hasReadyConn: boolean;
   confirmClose: boolean;
   busy: boolean;
@@ -179,7 +175,6 @@ function TerminalViewport({
     terminal,
     visible,
     fontSize,
-    resolvedTheme,
     onAdjustFont,
     onResync,
     onRefresh,

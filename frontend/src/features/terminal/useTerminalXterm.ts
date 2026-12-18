@@ -16,12 +16,7 @@ import {
   type TerminalRuntimeHandle,
 } from "../../app/state/coreStore";
 import { message, backendMessage, useMessageState, type DisplayMessage } from "../../shared/i18n";
-import {
-  DARK_SEARCH_DECORATIONS,
-  DARK_XTERM_THEME,
-  LIGHT_SEARCH_DECORATIONS,
-  LIGHT_XTERM_THEME,
-} from "./terminalTheme";
+import { useTerminalTheme } from "./useTerminalTheme";
 import {
   clamp,
   MAX_QUEUED_WRITE_BYTES,
@@ -34,7 +29,6 @@ export interface UseTerminalXtermOptions {
   terminal: TerminalView;
   visible: boolean;
   fontSize: number;
-  resolvedTheme: "light" | "dark";
   onAdjustFont: (next: number) => void;
   onResync: () => void;
   onRefresh: () => Promise<unknown>;
@@ -66,7 +60,6 @@ export function useTerminalXterm({
   terminal,
   visible,
   fontSize,
-  resolvedTheme,
   onAdjustFont,
   onResync,
   onRefresh,
@@ -88,8 +81,6 @@ export function useTerminalXterm({
   const mountedRef = useRef(true);
   const fontSizeRef = useRef(fontSize);
   fontSizeRef.current = fontSize;
-  const themeRef = useRef(resolvedTheme);
-  themeRef.current = resolvedTheme;
 
   const onRefreshRef = useRef(onRefresh);
   const onCopyRef = useRef(onCopy);
@@ -127,6 +118,9 @@ export function useTerminalXterm({
     index: number;
     count: number;
   } | null>(null);
+  const themeRef = useTerminalTheme(
+    termRef, searchRef, searchOpen && searchResult?.count ? searchQuery : "", searchCase,
+  );
 
   const openSearch = useCallback(() => {
     setSearchOpen(true);
@@ -160,10 +154,7 @@ export function useTerminalXterm({
       const opts: ISearchOptions = {
         caseSensitive,
         incremental,
-        decorations:
-          themeRef.current === "light"
-            ? LIGHT_SEARCH_DECORATIONS
-            : DARK_SEARCH_DECORATIONS,
+        decorations: themeRef.current.decorations,
       };
       if (direction === "next") addon.findNext(query, opts);
       else addon.findPrevious(query, opts);
@@ -384,8 +375,8 @@ export function useTerminalXterm({
       fontWeightBold: "600",
       fontFamily:
         '"SF Mono", Menlo, "JetBrains Mono", Monaco, "Cascadia Mono", Consolas, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace',
-      theme:
-        themeRef.current === "light" ? LIGHT_XTERM_THEME : DARK_XTERM_THEME,
+      theme: themeRef.current.theme,
+      minimumContrastRatio: themeRef.current.minimumContrastRatio,
     });
     const fit = new FitAddon();
     const unicode11 = new Unicode11Addon();
@@ -581,13 +572,6 @@ export function useTerminalXterm({
     });
     return () => cancelAnimationFrame(raf);
   }, [visible, terminal.state, syncSize]);
-
-  useEffect(() => {
-    const term = termRef.current;
-    if (!term) return;
-    term.options.theme =
-      resolvedTheme === "light" ? LIGHT_XTERM_THEME : DARK_XTERM_THEME;
-  }, [resolvedTheme]);
 
   const search: TerminalSearchState = {
     open: searchOpen,

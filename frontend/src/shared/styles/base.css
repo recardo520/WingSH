@@ -6,6 +6,16 @@
   display: none !important;
 }
 
+.ai-caller {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.ai-caller img { object-fit: contain; }
+:root[data-theme="dark"] .ai-caller img.monochrome { filter: invert(1); }
+
 html,
 body,
 #root {
@@ -108,16 +118,19 @@ pre,
   gap: 6px;
   min-height: var(--control);
   padding: 0 12px;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-control);
   border: 1px solid var(--line-strong);
   background: var(--bg-btn);
-  color: var(--ink);
+  color: var(--ink-2);
   font-size: var(--text-body);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 120ms var(--ease), border-color 120ms var(--ease), color 120ms, opacity 120ms;
+  transition: background 120ms var(--ease), border-color 120ms var(--ease), color 120ms, opacity 120ms, scale var(--motion-press) var(--ease);
   line-height: 1.25;
+}
+.btn:where(:not(.primary, .plain, .danger, .warn, .sm, :disabled)) {
+  box-shadow: var(--specular), 0 1px 2px var(--line-faint);
 }
 .btn:hover:not(:disabled) {
   background: var(--bg-btn-hover);
@@ -131,8 +144,15 @@ pre,
   background: var(--bg-primary);
   color: var(--on-primary);
 }
+.btn.primary:not(:disabled) {
+  border-color: var(--primary-border);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 1px 2px var(--line);
+}
 .btn.primary:hover:not(:disabled) {
   background: var(--bg-primary-hover);
+}
+.btn.primary:active:not(:disabled) {
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 20%);
 }
 .btn.primary:disabled {
   background: var(--bg-disabled);
@@ -165,6 +185,7 @@ pre,
   color: var(--ink);
 }
 .btn.sm {
+  border-radius: var(--r-sm);
   min-height: var(--control-sm);
   padding: 0 9px;
   font-size: var(--text-small);
@@ -185,7 +206,11 @@ pre,
   color: var(--ink-3);
   cursor: pointer;
   flex: none;
-  transition: background 120ms var(--ease), color 120ms var(--ease);
+  transition: background 120ms var(--ease), color 120ms var(--ease), scale var(--motion-press) var(--ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn:enabled:active { scale: .98; }
+  .tb-icon:enabled:active { scale: .94; }
 }
 .tb-icon:hover:not(:disabled) {
   background: var(--bg-hover);
@@ -224,6 +249,7 @@ pre,
 }
 .link-btn:hover:not(:disabled) {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .link-btn.warn {
   color: var(--warn);
@@ -265,7 +291,7 @@ input[type="checkbox"].mac-switch-input::after {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--on-primary);
   box-shadow: 0 1px 2px rgb(0 0 0 / 16%);
   transition: transform 150ms var(--ease);
 }
@@ -275,7 +301,6 @@ input[type="checkbox"].mac-switch-input:checked {
 }
 .mac-switch.on::after,
 input[type="checkbox"].mac-switch-input:checked::after {
-  background: var(--on-primary);
   transform: translateX(14px);
 }
 .mac-switch:disabled,
@@ -287,10 +312,10 @@ input[type="checkbox"].mac-switch-input:disabled {
 /* Native macOS Segmented Control */
 .seg {
   display: inline-flex;
-  padding: 2px;
-  border-radius: var(--r-md);
+  padding: 3px;
+  border-radius: var(--r-control);
   background: var(--bg-seg);
-  gap: 2px;
+  gap: 1px;
 }
 .seg.full {
   display: flex;
@@ -298,10 +323,10 @@ input[type="checkbox"].mac-switch-input:disabled {
 }
 .seg button {
   flex: 1;
-  min-height: calc(var(--control) - 4px);
+  min-height: calc(var(--control) - 6px);
   padding: 0 10px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: calc(var(--r-control) - 2px);
   background: transparent;
   color: var(--ink-3);
   font-size: var(--text-small);
@@ -356,7 +381,7 @@ kbd {
 .sdot.ready,
 .sdot.succeeded {
   border-color: transparent;
-  background: var(--live);
+  background: var(--live-dot);
 }
 .sdot.connecting,
 .sdot.opening,
@@ -435,7 +460,8 @@ kbd {
   width: 100%;
   min-height: var(--control);
   padding: 5px 10px;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-control);
+  box-shadow: var(--field-shadow);
   border: 1px solid var(--line);
   background: var(--bg-field);
   color: var(--ink);
@@ -488,7 +514,7 @@ input[type="number"].no-spin {
 .native-input:focus {
   border-color: var(--accent);
   background-color: var(--bg-sheet);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: var(--field-focus);
 }
 .field input::placeholder,
 .field textarea::placeholder,

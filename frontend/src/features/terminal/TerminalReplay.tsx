@@ -13,12 +13,7 @@ import {
 import { Icon } from "../../shared/ui/Icon";
 import { useI18n, message, useMessageState, backendMessage } from "../../shared/i18n";
 import { useFeedbackStore, usePreferencesStore } from "../../app/state/coreStore";
-import {
-  DARK_SEARCH_DECORATIONS,
-  DARK_XTERM_THEME,
-  LIGHT_SEARCH_DECORATIONS,
-  LIGHT_XTERM_THEME,
-} from "./terminalTheme";
+import { useTerminalTheme } from "./useTerminalTheme";
 import { OutputLogNotice } from "../output/OutputLogNotice";
 
 export function TerminalReplay({ session }: { session: TerminalSession }) {
@@ -55,15 +50,12 @@ function ReplayCanvas({
   onSelectTail: (tail: boolean) => void;
 }) {
   const { t } = useI18n();
-  const resolvedTheme = usePreferencesStore((s) => s.resolvedTheme);
   const termFontSize = usePreferencesStore((s) => s.termFontSize);
   const pushToast = useFeedbackStore((s) => s.pushToast);
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const searchRef = useRef<SearchAddon | null>(null);
   const requestRef = useRef<(() => Promise<void>) | null>(null);
-  const themeRef = useRef(resolvedTheme);
-  themeRef.current = resolvedTheme;
   const sizeRef = useRef(termFontSize);
   sizeRef.current = termFontSize;
   const [page, setPage] = useState<TerminalHistoryPage | null>(null);
@@ -75,6 +67,7 @@ function ReplayCanvas({
     index: number;
     count: number;
   } | null>(null);
+  const themeRef = useTerminalTheme(termRef, searchRef, searchResult?.count ? query : "");
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -91,7 +84,8 @@ function ReplayCanvas({
       fontSize: sizeRef.current,
       lineHeight: 1.46,
       fontFamily: '"SF Mono", Menlo, monospace',
-      theme: themeRef.current === "light" ? LIGHT_XTERM_THEME : DARK_XTERM_THEME,
+      theme: themeRef.current.theme,
+      minimumContrastRatio: themeRef.current.minimumContrastRatio,
     });
     const unicode = new Unicode11Addon();
     term.loadAddon(unicode);
@@ -179,22 +173,13 @@ function ReplayCanvas({
   }, [session.terminal.id, session.columns, session.rows, tail]);
 
   useEffect(() => {
-    if (termRef.current) {
-      termRef.current.options.theme =
-        resolvedTheme === "light" ? LIGHT_XTERM_THEME : DARK_XTERM_THEME;
-    }
-  }, [resolvedTheme]);
-  useEffect(() => {
     if (termRef.current) termRef.current.options.fontSize = termFontSize;
   }, [termFontSize]);
 
   function find(previous = false) {
     if (!query) return;
     const opts: ISearchOptions = {
-      decorations:
-        themeRef.current === "light"
-          ? LIGHT_SEARCH_DECORATIONS
-          : DARK_SEARCH_DECORATIONS,
+      decorations: themeRef.current.decorations,
     };
     const found = previous
       ? searchRef.current?.findPrevious(query, opts)

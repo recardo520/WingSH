@@ -1,20 +1,32 @@
 import { create } from "zustand";
+import { getTheme, type ThemeId } from "../../../shared/theme/registry";
+import type { ResolvedTheme, ThemeMode } from "../../../shared/theme/types";
+export type { ResolvedTheme, ThemeMode } from "../../../shared/theme/types";
 
 export const DEFAULT_TERM_FONT_SIZE = 13.5;
 export const MIN_TERM_FONT_SIZE = 11;
 export const MAX_TERM_FONT_SIZE = 22;
 
-export type ThemeMode = "system" | "light" | "dark";
-export type ResolvedTheme = "light" | "dark";
+function readPreference(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
 
 function readStoredThemeMode(): ThemeMode {
+  const raw = readPreference("wingsh.themeMode");
+  return raw === "light" || raw === "dark" ? raw : "system";
+}
+
+function savePreference(key: string, value: string) {
   try {
-    const raw = localStorage.getItem("wingsh.themeMode");
-    if (raw === "light" || raw === "dark" || raw === "system") return raw;
+    localStorage.setItem(key, value);
+    return true;
   } catch {
-    // Ignore storage errors in restricted WebViews.
+    return false;
   }
-  return "system";
 }
 
 function getSystemTheme(): ResolvedTheme {
@@ -55,6 +67,9 @@ function readStoredWorkspaceId(): string {
 
 export interface PreferencesState {
   themeMode: ThemeMode;
+  themeId: ThemeId;
+  themeSaveFailed: boolean;
+  setThemeId: (id: ThemeId) => void;
   systemTheme: ResolvedTheme;
   resolvedTheme: ResolvedTheme;
   termFontSize: number;
@@ -70,18 +85,22 @@ const initialSystem = getSystemTheme();
 
 export const usePreferencesStore = create<PreferencesState>((set) => ({
   themeMode: initialMode,
+  themeId: getTheme(readPreference("wingsh.themeId")).id,
+  themeSaveFailed: false,
   systemTheme: initialSystem,
   resolvedTheme: initialMode === "system" ? initialSystem : initialMode,
   termFontSize: readStoredFontSize(),
   activeWorkspaceId: readStoredWorkspaceId(),
 
+  setThemeId: (themeId) => {
+    const saved = savePreference("wingsh.themeId", themeId);
+    set({ themeId, themeSaveFailed: !saved });
+  },
+
   setThemeMode: (mode) => {
-    try {
-      localStorage.setItem("wingsh.themeMode", mode);
-    } catch {
-      // Ignore storage errors.
-    }
+    const saved = savePreference("wingsh.themeMode", mode);
     set((s) => ({
+      themeSaveFailed: !saved,
       themeMode: mode,
       resolvedTheme: mode === "system" ? s.systemTheme : mode,
     }));

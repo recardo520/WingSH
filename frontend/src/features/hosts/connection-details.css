@@ -8,7 +8,7 @@
   margin-bottom: 12px;
   border-radius: var(--r-md);
   border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--bg-inset);
   font-size: 12px;
   color: var(--ink-2);
 }
@@ -65,7 +65,7 @@
 .disclosure {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: rgba(255, 255, 255, 0.018);
+  background: var(--bg-footer-bar);
   margin-bottom: 12px;
 }
 .disclosure > summary {

@@ -1,55 +1,14 @@
 /* ==================== PRIVACY COCKPIT ==================== */
-:root,
-:root[data-theme="dark"] {
-  --pv-cyan: #38bdf8;
-  --pv-indigo: #818cf8;
-  --pv-violet: #a78bfa;
-  --pv-emerald: #34d399;
-  --pv-amber: #fbbf24;
-  --pv-aurora: radial-gradient(
-    720px 230px at 42% 0%,
-    rgba(56, 189, 248, 0.095),
-    rgba(129, 140, 248, 0.055) 45%,
-    transparent 76%
-  );
-  --pv-stage-bg: radial-gradient(
-    520px 210px at 50% 50%,
-    rgba(99, 102, 241, 0.10),
-    rgba(56, 189, 248, 0.035) 48%,
-    rgba(13, 14, 18, 0.72) 100%
-  );
-  --pv-card-bg: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.03) 0%,
-    rgba(255, 255, 255, 0.012) 100%
-  );
+:root {
+  --pv-cyan: color-mix(in srgb, var(--accent) 64%, var(--live));
+  --pv-indigo: var(--accent);
+  --pv-violet: color-mix(in srgb, var(--accent) 64%, var(--danger));
+  --pv-emerald: var(--live);
+  --pv-amber: var(--warn);
+  --pv-aurora: radial-gradient(720px 230px at 42% 0%, var(--accent-soft), transparent 76%);
+  --pv-stage-bg: radial-gradient(520px 210px at 50% 50%, var(--accent-soft), var(--bg-tabwell));
+  --pv-card-bg: linear-gradient(180deg, var(--bg-sheet), var(--bg-canvas));
 }
-
-:root[data-theme="light"] {
-  --pv-cyan: #0284c7;
-  --pv-indigo: #4f46e5;
-  --pv-violet: #7c3aed;
-  --pv-emerald: #059669;
-  --pv-amber: #d97706;
-  --pv-aurora: radial-gradient(
-    720px 230px at 42% 0%,
-    rgba(56, 189, 248, 0.08),
-    rgba(129, 140, 248, 0.045) 45%,
-    transparent 76%
-  );
-  --pv-stage-bg: radial-gradient(
-    520px 210px at 50% 50%,
-    rgba(99, 102, 241, 0.07),
-    rgba(56, 189, 248, 0.03) 48%,
-    rgba(244, 246, 250, 0.92) 100%
-  );
-  --pv-card-bg: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(248, 250, 252, 0.85) 100%
-  );
-}
-
 
 .pv-cockpit {
   flex: 1;

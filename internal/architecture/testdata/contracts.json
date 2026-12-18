@@ -259,6 +259,7 @@
   "desktop:func *Service.SetApprovalGrant": "func (s *Service) SetApprovalGrant(host string, minutes int) (core.ApprovalGrant, error)",
   "desktop:func *Service.SetInspectionGrant": "func (s *Service) SetInspectionGrant(host string, capabilities []string, minutes int) (core.ApprovalGrant, error)",
   "desktop:func *Service.SetLanguage": "func (s *Service) SetLanguage(lang string)",
+  "desktop:func *Service.SetTitleBarTheme": "func (s *Service) SetTitleBarTheme(ctx context.Context, dark bool, background, foreground string) error",
   "desktop:func *Service.SkillSetupPrompt": "func (s *Service) SkillSetupPrompt(targetID string) (string, error)",
   "desktop:func *Service.Snapshot": "func (s *Service) Snapshot() (SnapshotResponse, error)",
   "desktop:func *Service.SnapshotDomains": "func (s *Service) SnapshotDomains(domains core.SnapshotDomains) (SnapshotResponse, error)",

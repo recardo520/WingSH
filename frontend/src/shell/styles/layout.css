@@ -7,6 +7,11 @@
   background: var(--bg-canvas);
   user-select: none;
 }
+/* Only the shell changes palette gradually. Terminal output and status data stay live. */
+.app-window, .activity-rail, .workspace-shell, .tabbar, .status-footer,
+.host-session-wrap, .session-strip, .lib-row.head {
+  transition: var(--theme-transition);
+}
 .app-window.is-resizing {
   cursor: col-resize;
 }

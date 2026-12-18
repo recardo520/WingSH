@@ -14,7 +14,7 @@
 }
 .host-pulse:lang(en) { width: 350px; }
 .pulse-metric {
-  --meter: var(--accent);
+  --meter: var(--ink-2);
   position: relative;
   display: inline-flex;
   align-items: baseline;

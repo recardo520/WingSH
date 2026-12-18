@@ -442,7 +442,7 @@ export function CommandPalette({
       {
         id: "action:theme-system",
         group: t("外观", "Appearance"),
-        title: t("外观主题：跟随系统", "Appearance: System"),
+        title: t("显示模式：跟随系统", "Display mode: System"),
         badge: themeMode === "system" ? t("当前", "Active") : undefined,
         badgeTone: "live",
         icon: "settings",
@@ -455,7 +455,7 @@ export function CommandPalette({
       {
         id: "action:theme-light",
         group: t("外观", "Appearance"),
-        title: t("外观主题：浅色", "Appearance: Light"),
+        title: t("显示模式：浅色", "Display mode: Light"),
         badge: themeMode === "light" ? t("当前", "Active") : undefined,
         badgeTone: "live",
         icon: "settings",
@@ -468,7 +468,7 @@ export function CommandPalette({
       {
         id: "action:theme-dark",
         group: t("外观", "Appearance"),
-        title: t("外观主题：暗色", "Appearance: Dark"),
+        title: t("显示模式：深色", "Display mode: Dark"),
         badge: themeMode === "dark" ? t("当前", "Active") : undefined,
         badgeTone: "live",
         icon: "settings",

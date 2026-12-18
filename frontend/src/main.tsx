@@ -1,5 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { applyTheme } from "./shared/theme/applyTheme";
+import { usePreferencesStore } from "./app/state/stores/preferencesStore";
 import { App } from "./app/App";
 import "./shared/styles/tokens.css";
 import "./shared/styles/base.css";
@@ -20,6 +22,8 @@ import "./features/hosts/host-form.css";
 import "./features/files/backups.css";
 import "./features/privacy/privacy.css";
 import "./features/sftp/sftp.css";
+
+applyTheme(usePreferencesStore.getState());
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

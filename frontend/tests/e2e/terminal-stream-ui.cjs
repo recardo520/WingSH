@@ -63,7 +63,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  try{
   for(let n=0;!ready&&n<100;n++){if(failure)throw failure;await delay(100)}assert.ok(ready,log);
   browser=await chromium.launch({headless:true,...(process.env.WINGSH_CHROME?{executablePath:process.env.WINGSH_CHROME}:{})});
-  page=await browser.newPage({ locale: 'zh-CN', viewport:{width:1280,height:900}});page.setDefaultTimeout(10000);
+  page=await browser.newPage({ locale: 'zh-CN', colorScheme:'light', viewport:{width:1280,height:900}});page.setDefaultTimeout(10000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/tests/fixtures/privacy-runtime.ts*',r=>r.fulfill({contentType:'application/javascript',body:runtime}));
   // Spy on the public xterm API only in this browser fixture, preserving the
@@ -143,6 +143,27 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await search.locator('input').fill('HISTORY-0000');
   await search.getByText('1/1',{exact:true}).waitFor();
   await page.screenshot({path:path.join(output,'scrollback-after-resize-and-alternate.png')});
+  const beforeTheme=await page.evaluate(()=>{
+   const f=window.terminalStreamFixture;
+   f.previousTerm=f.term;
+   return [f.term.getSelection(),f.term.buffer.active.viewportY,f.resets];
+  });
+  await page.getByRole('button',{name:/^设置/}).first().click();
+  const settings=page.getByRole('dialog',{name:'设置',exact:true});
+  await settings.getByRole('button',{name:'外观',exact:true}).click();
+  await settings.getByRole('radio',{name:'紫藤月影'}).check();
+  await page.waitForFunction(()=>window.terminalStreamFixture.term.options.theme.background===document.documentElement.style.getPropertyValue('--bg-terminal'));
+  assert.deepEqual(await page.evaluate(()=>{
+   const {theme,minimumContrastRatio}=window.terminalStreamFixture.term.options;
+   return [theme.background,theme.foreground,theme.blue,theme.brightBlue,minimumContrastRatio];
+  }),['#f6f3f2','#423847','#4c598d','#435e9c',4.5]);
+  await settings.getByRole('button',{name:'关闭窗口',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>{
+   const f=window.terminalStreamFixture;
+   return [f.term.getSelection(),f.term.buffer.active.viewportY,f.resets,f.term===f.previousTerm];
+  }),[...beforeTheme,true]);
+  assert.ok((await text()).includes('PAGE-027'));
+  await search.getByText('1/1',{exact:true}).waitFor();
   await search.getByRole('button',{name:'关闭搜索',exact:true}).click();
   // Hidden-tab throttling: background output and resize events buffer without touching xterm
   // or triggering TerminalResize, then flush in exact order with intact scrollback on return.
@@ -268,8 +289,56 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await page.evaluate(()=>window.terminalStreamFixture.append('AFTER-RECOVERY\r\n'));
   await expectText('AFTER-RECOVERY');
   await page.screenshot({path:path.join(output,'cursor-recovery.png')});
+  // Verify the visible glyphs, since raw ANSI values may also serve as backgrounds.
+  await page.evaluate(()=>{
+   const row=Array.from({length:16},(_,i)=>'\x1b['+((i<8?30:90)+i%8)+'m'+String.fromCharCode(65+i)).join('');
+   window.terminalStreamFixture.append('\r\n'+row+'\x1b[0m\r\n');
+  });
+  const colors=page.locator('.xterm-rows > div').filter({hasText:'ABCDEFGHIJKLMNOP'});
+  await colors.waitFor();
+  const readContrast=()=>colors.evaluate(row=>{
+   const luminance=rgb=>rgb.match(/\d+/g).slice(0,3).reduce((sum,c,i)=>{
+    const v=Number(c)/255;
+    return sum+[0.2126,0.7152,0.0722][i]*(v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+   },0);
+   const bg=luminance(getComputedStyle(row.closest('.xterm-scrollable-element')).backgroundColor);
+   return [...row.children].filter(el=>el.textContent.trim()).flatMap(el=>{
+    const fg=luminance(getComputedStyle(el).color);
+    return Array(el.textContent.trim().length).fill((Math.max(fg,bg)+0.05)/(Math.min(fg,bg)+0.05));
+   });
+  });
+  await page.getByRole('button',{name:/^设置/}).first().click();
+  await settings.getByRole('button',{name:'外观',exact:true}).click();
+  // Compare settled CSS colors with xterm, which switches immediately.
+  await page.emulateMedia({reducedMotion:'reduce'});
+  let contrastChecks=0;
+  for(const mode of ['浅色','深色']){
+   await settings.getByRole('radio',{name:mode,exact:true}).check();
+   for(const radio of await settings.getByRole('radiogroup',{name:'主题配色'}).getByRole('radio').all()){
+    await radio.check();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const surfaces=await page.evaluate(()=>{
+     const bg=selector=>getComputedStyle(document.querySelector(selector)).backgroundColor;
+     return {
+      terminal:bg('.xterm-scrollable-element'),frame:bg('.xterm-frame'),preview:bg('.preview-terminal'),
+      tab:bg('.session-strip .stab.active'),strip:bg('.session-strip'),sample:bg('.preview-tools strong'),
+     };
+    });
+    assert.equal(surfaces.frame,surfaces.terminal);
+    assert.equal(surfaces.preview,surfaces.terminal);
+    assert.equal(surfaces.tab,surfaces.sample);
+    assert.equal(surfaces.tab,surfaces.terminal);
+    assert.notEqual(surfaces.tab,surfaces.strip);
+    const ratios=await readContrast();
+    assert.equal(ratios.length,16);
+    contrastChecks+=ratios.length;
+    assert.ok(ratios.every(r=>r>=4.5),mode+' '+await radio.getAttribute('value')+' rendered ANSI contrast: '+ratios);
+   }
+  }
+
   assert.deepEqual(errors,[]);
-  console.log('PASS: continuous output, viewport resize, ordered multi-resize replay, alternate/main screen, preserved scrollback/search, no artificial idle delay, subscription render isolation, multi-page resize catchup gate, hidden-tab coalesced spill preserving scrollback, cursor expiry recovery, no browser errors');
+  assert.ok(contrastChecks>0);
+  console.log('PASS: '+contrastChecks+' ANSI contrast checks, continuous output, viewport resize, ordered multi-resize replay, alternate/main screen, preserved scrollback/search, no artificial idle delay, subscription render isolation, multi-page resize catchup gate, hidden-tab coalesced spill preserving scrollback, cursor expiry recovery, no browser errors');
  }catch(e){if(page)await page.screenshot({path:path.join(output,'failure.png')});throw e}
  finally{if(browser)await browser.close();server.kill();fs.writeFileSync(path.join(output,'server.log'),log)}
 })().catch(e=>{console.error(e);process.exitCode=1});

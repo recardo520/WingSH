@@ -78,15 +78,9 @@
 }
 .stab.active {
   color: var(--ink);
-  font-weight: 600;
-}
-.stab.active::after {
-  content: "";
-  position: absolute;
-  inset: auto 6px 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
+  background: var(--bg-session-tab);
+  box-shadow: var(--shadow-seg);
+  font-weight: 550;
 }
 .stab.ai-active:not(.active) {
   background: var(--warn-soft);
@@ -214,29 +208,6 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
-.stab-project-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 23px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--bg-hover);
-  color: var(--ink-3);
-  font-size: 11px;
-  cursor: pointer;
-  max-width: 120px;
-}
-.stab-project-chip span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.stab-project-chip:hover {
-  background: var(--bg-sel);
-  color: var(--ink);
-}
 .host-session-body {
   position: relative;
   flex: 1;
@@ -290,7 +261,7 @@
   min-height: 0;
   min-width: 0;
   position: relative;
-  background: var(--bg-canvas);
+  background: var(--bg-terminal);
 }
 .terminal-keepalive[hidden] {
   display: none !important;
@@ -333,7 +304,7 @@
   min-width: 0;
   display: flex;
   padding: 12px 16px 10px;
-  background: var(--bg-canvas);
+  background: var(--bg-terminal);
   overflow: hidden;
   position: relative;
 }
@@ -830,7 +801,7 @@
   flex: 1 1 0;
   min-height: 158px;
   overflow: auto;
-  background: var(--bg-canvas);
+  background: var(--bg-terminal);
 }
 .terminal-replay-host { width: max-content; min-width: 100%; padding: 12px 16px; }
 .terminal-replay-host .xterm { padding: 0; }
