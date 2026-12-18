@@ -33,6 +33,7 @@ const help = `wingsh — WingSH Skill 的本地执行入口
   run HOST --sudo-secret KEY --environment ENV [--provision-purpose PURPOSE] -- /usr/bin/systemctl ACTION SERVICE
   secrets request [HOST] [--environment ENV] --file MANIFEST [--idempotency-key K]
   secrets list [HOST] --environment ENV [--request-id ID]
+  secrets list [HOST] [--environment ENV] --idempotency-key K --file MANIFEST
   secrets apply HOST --environment ENV [--provision-purpose PURPOSE] (--env ABS --set FIELD=KEY ... | --file ABS --from KEY) [--idempotency-key K]
   file get HOST ABS [--if-sha256 HASH] [--out LOCAL [--binary]]
   file put HOST ABS --file LOCAL|- [--binary] [--mode 0600] [--if-sha256 HASH]
@@ -41,13 +42,17 @@ const help = `wingsh — WingSH Skill 的本地执行入口
   report export --jobs ID1,ID2 [--out LOCAL]
   term ls [--host H] [--history] | term open HOST [--connection C] [--cols N] [--rows N] [--no-use]
   term attach (HOST NUMBER | HOST#NUMBER | --id T) [--read-only] [--timeout 120s] [--no-use]
-  term use ID LEASE | term close [--id T]
-  term send (--line TEXT | --text TEXT | --key KEY | --stdin | --file PATH) [--id T] [--input-lease L] [--no-wait | --idle D --timeout D]
+  term close [--id T]
+  term send (--line TEXT | --text TEXT | --key KEY | --stdin | --file PATH) [--id T] [--no-wait | --idle D --timeout D]
   term screen [--id T] [--wait [--idle 300ms] [--timeout 10s]] [--ansi]
 全局：--json --session NAME --caller LABEL --data-dir DIR [--workspace NAME_OR_ID | --all]
 单机巡检与文件操作可指定 --connection；文件变更可用 --idempotency-key。
 授权、审批和输入交接由桌面处理。按 recovery 续查原任务；超时或受理未知不重跑。
 `
+
+func cliCapabilities() []string {
+	return []string{"agent-recovery-v1", "private-terminal-leases", "structured-inspection", "secret-request-lookup", "remote-file-hash"}
+}
 
 type cli struct {
 	ctx               context.Context
@@ -61,10 +66,15 @@ type cli struct {
 	workspaceHosts                         map[string]bool
 	discoveredHosts                        []protocol.Host
 	stage, operationKey, jobID, terminalID string
+	lookupJobID                            string // requested ID is not an admission receipt
+	lookupByKey                            bool
+	secretLookup                           bool
+	secretRequestID                        string
 	inputReceipt                           *protocol.TerminalWriteResult
 
 	in                    io.Reader
 	out, errOut           io.Writer
+	connectionProgress    func(string)
 	dir, caller, session  string
 	json, ansi            bool
 	rememberTerminal      bool
@@ -94,12 +104,16 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) int {
 			failure = protocol.Fail(failure.Code, err.Error())
 		}
 		if c.json {
-			body := map[string]any{"error": failure, "recovery": c.recovery(failure)}
+			recovery := c.recovery(failure)
+			body := map[string]any{"error": failure, "recovery": recovery}
+			if recovery.JobID != "" {
+				body["job_id"] = recovery.JobID
+			}
 			if c.inputReceipt != nil {
 				body["input"] = c.inputReceipt
 			}
 			if c.attachOutcome != nil {
-				body["terminal"] = c.attachOutcome.Terminal
+				body["terminal"] = publicTerminal(*c.attachOutcome.Terminal)
 				body["granted_mode"] = c.attachOutcome.GrantedMode
 				body["reused"] = c.attachOutcome.Reused
 			}
@@ -140,6 +154,13 @@ func globalFlags(fs *flag.FlagSet, c *cli) {
 	fs.StringVar(&c.session, "session", "default", "本地会话名称")
 }
 
+// Repeatability belongs to a command's flag definition, not its spelling:
+// run --env accepts assignments, secrets apply --env selects a single file.
+type repeatableFlag func(string) error
+
+func (f repeatableFlag) Set(value string) error { return f(value) }
+func (repeatableFlag) String() string           { return "" }
+
 // Parse interspersed flags using each command's own schema. A flag's value is
 // always consumed literally; -- protects positional scripts that begin with '-'.
 func parse(fs *flag.FlagSet, args []string) ([]string, error) {
@@ -178,12 +199,12 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 				value = args[i]
 			}
 		}
-		if name != "env" && name != "set" && present(fs, name) {
+		if _, repeatable := f.Value.(repeatableFlag); !repeatable && present(fs, name) {
 			fail(invalid("重复选项: --" + name))
 			continue
 		}
 		switch name {
-		case "connection", "id", "input-lease", "file", "out", "env-file", "cwd", "hosts", "unit", "workspace", "idempotency-key":
+		case "connection", "id", "request-id", "input-lease", "file", "out", "env-file", "cwd", "hosts", "unit", "workspace", "idempotency-key":
 			if strings.TrimSpace(value) == "" {
 				fail(invalid("--" + name + " 不能为空"))
 				continue
@@ -278,7 +299,10 @@ func (c *cli) execute(args []string) error {
 			if len(p) != 0 {
 				return invalid("version 不接受位置参数")
 			}
-			return c.emit(buildinfo.Current(), func() error {
+			return c.emit(struct {
+				buildinfo.Info
+				Capabilities []string `json:"capabilities"`
+			}{buildinfo.Current(), cliCapabilities()}, func() error {
 				_, err := fmt.Fprintf(c.out, "wingsh %s (protocol %s, build %s)\n", protocol.AppVersion, protocol.Version, buildinfo.ID)
 				return err
 			})
@@ -318,6 +342,19 @@ func (c *cli) execute(args []string) error {
 	if present(fs, "ansi") && command != "term screen" && command != "term open" && command != "term attach" && command != "term send" {
 		return invalid("--ansi 仅用于终端屏幕")
 	}
+	// Preserve the query identity even when session/workspace checks fail.
+	if command == "job" && len(p) == 1 && strings.TrimSpace(p[0]) != "" {
+		c.lookupJobID = p[0]
+	}
+	if command == "jobs" && present(fs, "idempotency-key") {
+		c.operationKey = fs.Lookup("idempotency-key").Value.String()
+		c.lookupByKey = true
+	}
+	if command == "secrets list" {
+		c.secretRequestID = fs.Lookup("request-id").Value.String()
+		c.operationKey = fs.Lookup("idempotency-key").Value.String()
+		c.secretLookup = c.secretRequestID != "" || c.operationKey != ""
+	}
 	if c.dir == "" {
 		c.dir, err = ipc.DataDir()
 		if err != nil {
@@ -333,7 +370,7 @@ func (c *cli) execute(args []string) error {
 	}
 	if c.session == "" {
 		if command != "status" {
-			return protocol.Fail("SESSION_REQUIRED", "无法识别当前 AI 对话。请由 AI 为本次对话生成唯一 --session 名称，并在后续命令中沿用；项目访问将在 WingSH 桌面授权。--caller 只作工具标签，不能代替会话身份")
+			return protocol.Fail("SESSION_REQUIRED", "无法识别当前 AI 对话。请由 AI 为本次对话生成唯一 --session 名称，并在后续命令中沿用；首次项目访问将核验工作目录。--caller 只作工具标签，不能代替会话身份")
 		}
 		c.session = protocol.ID("invocation")
 		c.anonymousSession = true

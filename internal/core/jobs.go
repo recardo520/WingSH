@@ -347,14 +347,14 @@ func (c *Core) approve(id, digest string, approve bool, d SecretDecision, files 
 	} else if d.Action == "job_save" || len(d.Values)+len(files) != 0 {
 		return protocol.Job{}, secretDenied()
 	}
-	state := "rejected"
+	state, reason := "rejected", ""
 	if d.Action == "job_save" {
-		state = "cancelled"
+		state, reason = "cancelled", "secrets_saved_only"
 	}
 	if approve {
 		state = "queued"
 	}
-	if err := c.transitionUnstarted(t, state, "", nil, state); err != nil {
+	if err := c.transitionUnstarted(t, state, reason, nil, state); err != nil {
 		return c.taskView(t), err
 	}
 	t.secretApproved, t.rememberScope = approve, remember

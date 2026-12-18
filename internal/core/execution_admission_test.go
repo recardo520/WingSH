@@ -17,8 +17,10 @@ func TestStatusCapabilitiesMatchExecutionAdmission(t *testing.T) {
 	}
 	status := response.Data.(map[string]any)
 	capabilities := status["capabilities"].([]string)
-	if !slices.Contains(capabilities, "exec-stdin-v1") {
-		t.Fatal("stdin execution capability missing", capabilities)
+	for _, name := range []string{"exec-stdin-v1", "project-secrets", "secret-request-lookup", "secret-target-grants", "secrets-saved-only"} {
+		if !slices.Contains(capabilities, name) {
+			t.Fatal("missing capability", name)
+		}
 	}
 	for _, mode := range []string{"", "exec"} {
 		params, err := json.Marshal(protocol.StartParams{ConnectionID: h.connID, IdempotencyKey: "capability-" + mode, Mode: mode, Script: "printf capability-ok"})

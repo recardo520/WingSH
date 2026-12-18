@@ -208,7 +208,7 @@ func TestWorkspaceSessionUnmatchedDirectoryRequiresDesktopGrant(t *testing.T) {
 		t.Fatal(status.Error)
 	}
 	health := status.Data.(map[string]any)
-	if health["project_authorized"] != false || health["workspace_id"] != nil || health["connection_count"] != nil {
+	if health["directory_checked"] != false || len(c.pendingWorkspaceRequests()) != 0 || health["project_authorized"] != false || health["workspace_id"] != nil || health["connection_count"] != nil {
 		t.Fatal("unbound status disclosed project", health)
 	}
 	r := accessRPC(c, token, "workspaces.resolve", protocol.WorkspaceAccessParams{Directory: t.TempDir()})
@@ -296,6 +296,10 @@ func TestWorkspaceSessionAutoBindsConfiguredDirectory(t *testing.T) {
 	}
 	for i, tc := range []struct{ directory, workspace string }{{root, parent.ID}, {child, nested.ID}, {deep, nested.ID}} {
 		token := fmt.Sprintf("%064d", i+1)
+		health := accessRPC(c, token, "status", nil)
+		if !health.OK || health.Data.(map[string]any)["directory_checked"] != false || len(c.pendingWorkspaceRequests()) != 0 {
+			t.Fatal("status should not resolve a session", health.Error)
+		}
 		r := accessRPC(c, token, "workspaces.resolve", protocol.WorkspaceAccessParams{Directory: tc.directory})
 		if !r.OK {
 			t.Fatal(r.Error)

@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"wingsh/internal/buildinfo"
 	"wingsh/internal/protocol"
 )
 
@@ -328,7 +330,7 @@ func TestAIAsyncReceiptsAndOutputCursor(t *testing.T) {
 			}
 			raw = rows[0]
 		}
-		if err := json.Unmarshal(raw, &row); err != nil || row.ID != "j" || row.Recovery.Admission != "accepted" || row.Recovery.Stage != tc.stage || row.Recovery.Next != "query_job" || row.Recovery.Manual != (tc.stage != "jobs.cancel") {
+		if err := json.Unmarshal(raw, &row); err != nil || row.ID != "j" || row.Recovery.Admission != "accepted" || row.Recovery.Stage != tc.stage || row.Recovery.Next != "query_job" || row.Recovery.Manual != (tc.stage != "jobs.cancel") || (row.Recovery.WaitFor == "job_approval") != (tc.stage != "jobs.cancel") {
 			t.Fatal(out)
 		}
 	}
@@ -381,5 +383,258 @@ func TestAITerminalReceiptAndExplicitLease(t *testing.T) {
 	}
 	if writes != 1 {
 		t.Fatal(writes)
+	}
+}
+
+func TestAIRecoveryPreservesSafetyDecisions(t *testing.T) {
+	for _, tc := range []struct{ stage, id, code, admission, next string }{
+		{"terminals.attach", "", "TERMINAL_ATTACH_REVOKED", "not_submitted", "check_desktop"},
+		{"terminals.attach", "", "TERMINAL_ATTACH_CANCELLED", "not_submitted", "check_desktop"},
+		{"terminals.attach", "", "TERMINAL_ATTACH_EXPIRED", "not_submitted", "check_desktop"},
+		{"secrets.request", "", "TRUST_REQUIRED", "not_submitted", "check_desktop"},
+		{"secrets.apply", "", "SECRETS_LOCKED", "not_submitted", "check_desktop"},
+		{"jobs.wait", "j", "SECRETS_LOCKED", "accepted", "check_desktop"},
+		{"jobs.wait", "j", "REMOTE_STATE_UNKNOWN", "accepted", "verify_remote"},
+		{"jobs.start", "", "PERMISSION_DENIED", "unknown", "check_desktop"},
+		{"secrets.request", "", "WORKSPACE_ACCESS_DENIED", "unknown", "check_desktop"},
+	} {
+		c := cli{stage: tc.stage, jobID: tc.id}
+		r := c.recovery(protocol.Fail(tc.code, "blocked"))
+		if r.Admission != tc.admission || r.Next != tc.next || r.JobID != tc.id || !r.Manual || r.WaitFor != "" {
+			t.Errorf("%s %s: %+v", tc.stage, tc.code, r)
+		}
+	}
+}
+
+func TestAISynchronousJobProjection(t *testing.T) {
+	for _, state := range []string{"pending_approval", "running", "succeeded", "rejected", "cancelled", "unknown"} {
+		t.Run(state, func(t *testing.T) {
+			j := protocol.Job{ID: "original", HostID: "host_a", State: state}
+			dir, _ := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
+				switch r.Method {
+				case "jobs.status":
+					return j, nil
+				case "jobs.output":
+					return protocol.OutputPage{}, nil
+				}
+				return defaultRPC(r)
+			})
+			code := jobExitCode(j)
+			if state == "pending_approval" {
+				code = 124
+			}
+			out, _ := invoke(t, dir, "", code, "job", j.ID, "--json")
+			var v struct {
+				ID       string       `json:"job_id"`
+				State    string       `json:"state"`
+				Job      protocol.Job `json:"job"`
+				Recovery recoveryInfo `json:"recovery"`
+			}
+			if err := json.Unmarshal([]byte(out), &v); err != nil || v.ID != j.ID || v.ID != v.Job.ID || v.State != state || v.Job.State != state || (v.Recovery.WaitFor == "job_approval") != (state == "pending_approval") {
+				t.Fatal(out)
+			}
+		})
+	}
+}
+
+func TestAITerminalLeasesStayPrivate(t *testing.T) {
+	v := protocol.TerminalView{ID: "term_a", HostID: "host_a", ConnectionID: "conn_a", State: "ready", InputOwner: "ai", InputLease: "private-control-lease", WriteEpoch: 2, ReadAllowed: true}
+	dir, _ := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
+		switch r.Method {
+		case "terminals.open", "terminals.close":
+			return v, nil
+		case "terminals.list":
+			return protocol.Page[protocol.TerminalView]{Items: []protocol.TerminalView{v}}, nil
+		case "terminals.read":
+			return protocol.TerminalRead{Terminal: v, Screen: &protocol.TerminalScreen{}}, nil
+		}
+		return defaultRPC(r)
+	})
+	for _, args := range [][]string{
+		{"open", "host_a", "--no-use"}, {"open", "host_a"}, {"ls"}, {"screen", "--id", v.ID}, {"use", v.ID, v.InputLease}, {"close", "--id", v.ID},
+	} {
+		out, meta := invoke(t, dir, "", 0, append([]string{"--json", "term"}, args...)...)
+		if strings.Contains(out+meta, v.InputLease) || strings.Contains(out+meta, "input_lease") || !strings.Contains(out, v.ID) {
+			t.Fatalf("invalid public %s receipt", args[0])
+		}
+		if args[0] == "open" {
+			s, err := (&cli{dir: dir, session: "default"}).loadSession()
+			if err != nil || len(args) == 3 && s.Terminal != "" || len(args) == 2 && s.InputLease != v.InputLease {
+				t.Fatal("unexpected session after open", err)
+			}
+		}
+	}
+}
+
+func TestAIJobLookupRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		method, code, action string
+		byKey, manual        bool
+	}{
+		{"jobs.status", "CONNECTION_UNAVAILABLE", "query_job", false, false},
+		{"jobs.status", "NOT_FOUND", "verify_remote", false, true},
+		{"jobs.status", "PERMISSION_DENIED", "check_desktop", false, true},
+		{"workspaces.resolve", "WORKSPACE_ACCESS_DENIED", "check_desktop", false, true},
+		{"workspaces.resolve", "CONNECTION_UNAVAILABLE", "lookup_key", true, false},
+		{"jobs.list", "JOB_PURGED", "verify_remote", true, true},
+		{"jobs.list", "", "verify_remote", true, true},
+	} {
+		t.Run(tc.method+"/"+tc.code, func(t *testing.T) {
+			want := 0
+			var failure *protocol.Error
+			if tc.code != "" {
+				failure = protocol.Fail(tc.code, "unavailable")
+				want = protocol.ExitCode(protocol.Response{Error: failure})
+			}
+			handler := func(r protocol.Request) (any, *protocol.Error) {
+				if r.Method == tc.method && failure != nil {
+					return nil, failure
+				}
+				return defaultRPC(r)
+			}
+			dir, rpc := fixture(t, handler)
+			if tc.method == "workspaces.resolve" {
+				rpc.resolveAccess = handler
+			}
+			args := []string{"job", "original", "--json"}
+			if tc.byKey {
+				args = []string{"jobs", "--host", "host_a", "--idempotency-key", "original", "--json"}
+			}
+			out, _ := invoke(t, dir, "", want, args...)
+			var body struct {
+				ID       string       `json:"job_id"`
+				Recovery recoveryInfo `json:"recovery"`
+			}
+			if err := json.Unmarshal([]byte(out), &body); err != nil {
+				t.Fatal(err)
+			}
+			r := body.Recovery
+			if r.Admission != "unknown" || r.Next != tc.action || r.Manual != tc.manual || r.Stage != tc.method ||
+				tc.byKey && r.Key != "original" || !tc.byKey && (body.ID != "original" || r.JobID != body.ID) {
+				t.Fatal(out)
+			}
+		})
+	}
+}
+
+func TestAIUnrecoverableOutputStops(t *testing.T) {
+	for _, code := range []string{"OUTPUT_NOT_RETAINED", "REDACTION_CONTEXT_LOST", "CURSOR_EXPIRED"} {
+		dir, _ := fixture(t, func(req protocol.Request) (any, *protocol.Error) {
+			switch req.Method {
+			case "jobs.status":
+				return protocol.Job{ID: "original", HostID: "host_a", State: "succeeded"}, nil
+			case "jobs.output":
+				e := protocol.Fail(code, "missing")
+				if code == "CURSOR_EXPIRED" {
+					e.Details["first_available_seq"] = 5
+				}
+				return nil, e
+			}
+			return defaultRPC(req)
+		})
+		out, _ := invoke(t, dir, "", 1, "job", "original", "--after", "4", "--json")
+		var r jobResult
+		if err := json.Unmarshal([]byte(out), &r); err != nil || r.Job.State != "succeeded" || r.OutputError == nil || r.OutputError.Code != code || r.Recovery == nil || r.Recovery.Next != "report_unavailable" || r.Recovery.After != nil {
+			t.Fatal(out, err)
+		}
+	}
+}
+
+func TestAIInspectOutcomes(t *testing.T) {
+	for _, tc := range []struct {
+		mode string
+		exit int
+	}{
+		{"failed", 17}, {"timeout", 124}, {"unknown", 1}, {"denied", 1}, {"revoked", 3},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			dir, _ := fixture(t, func(req protocol.Request) (any, *protocol.Error) {
+				j := protocol.Job{ID: "job_a", State: "running", HostID: "host_a"}
+				switch req.Method {
+				case "jobs.start":
+					switch tc.mode {
+					case "unknown":
+						return nil, protocol.Fail("SUBMISSION_UNKNOWN", "lost")
+					case "denied":
+						return nil, protocol.Fail("TRUST_REQUIRED", "blocked")
+					default:
+						return j, nil
+					}
+				case "jobs.wait":
+					if tc.mode == "timeout" {
+						j.WaitTimedOut = true
+					} else {
+						exit := 17
+						j.State, j.RemoteExitCode, j.TerminationReason = "failed", &exit, "execution_error"
+						j.Error = protocol.Fail("EXECUTION_FAILED", "remote diagnostic")
+					}
+					return j, nil
+				case "jobs.output":
+					if tc.mode == "revoked" {
+						return nil, protocol.Fail("PERMISSION_DENIED", "revoked")
+					}
+					return protocol.OutputPage{}, nil
+				}
+				return defaultRPC(req)
+			})
+			out, _ := invoke(t, dir, "", tc.exit, "inspect", "host_a", "disk", "--json")
+			var rows []inspectionOutcome
+			if err := json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 1 {
+				t.Fatal(out, err)
+			}
+			r := rows[0]
+			switch tc.mode {
+			case "failed":
+				if r.State != "failed" || r.RemoteExitCode == nil || *r.RemoteExitCode != 17 || r.TerminationReason != "execution_error" || r.ErrorCode != "EXECUTION_FAILED" || r.Error != "remote diagnostic" || r.OutputError != nil {
+					t.Fatal(out)
+				}
+			case "timeout":
+				if r.State != "running" || !r.WaitTimedOut || r.Recovery == nil || r.Recovery.Next != "query_job" {
+					t.Fatal(out)
+				}
+			case "unknown":
+				if r.State != "unknown" || r.Recovery == nil || r.Recovery.Next != "lookup_key" || r.Key == "" || r.Recovery.Key != r.Key {
+					t.Fatal(out)
+				}
+			case "denied":
+				if r.State != "not_started" || r.Recovery == nil || r.Recovery.Admission != "not_submitted" {
+					t.Fatal(out)
+				}
+			case "revoked":
+				if !r.Redacted || r.OutputError == nil || r.OutputError.Code != "PERMISSION_DENIED" || r.Error != "" || r.ErrorCode != "" || r.TerminationReason != "" {
+					t.Fatal(out)
+				}
+			}
+		})
+	}
+}
+
+func TestAIBuildDiagnostics(t *testing.T) {
+	original := buildinfo.ID
+	t.Cleanup(func() { buildinfo.ID = original })
+	buildinfo.ID = "sha256:cli"
+	dir, _ := fixture(t, func(req protocol.Request) (any, *protocol.Error) {
+		if req.Method == "status" {
+			return map[string]any{"build_id": "sha256:desktop", "capabilities": []string{"project-secrets"}}, nil
+		}
+		return defaultRPC(req)
+	})
+	out, _ := invoke(t, dir, "", 0, "version", "--json")
+	var v struct {
+		buildinfo.Info
+		Capabilities []string `json:"capabilities"`
+	}
+	if err := json.Unmarshal([]byte(out), &v); err != nil || v.Info != buildinfo.Current() || !slices.Contains(v.Capabilities, "private-terminal-leases") {
+		t.Fatal(out)
+	}
+	out, _ = invoke(t, dir, "", 0, "status", "--json")
+	var s struct {
+		Match           *bool    `json:"build_match"`
+		CLI             string   `json:"cli_build_id"`
+		Capabilities    []string `json:"capabilities"`
+		CLICapabilities []string `json:"cli_capabilities"`
+	}
+	if err := json.Unmarshal([]byte(out), &s); err != nil || s.Match == nil || *s.Match || s.CLI != v.BuildID || !slices.Equal(v.Capabilities, s.CLICapabilities) || !slices.Equal(s.Capabilities, []string{"project-secrets"}) {
+		t.Fatal(out)
 	}
 }

@@ -198,6 +198,13 @@ func TestSavedFileReceiptDistinguishesRemoteAndLocalHashes(t *testing.T) {
 			}
 			return protocol.FilePage{Text: string(body), Size: 32, SHA256: remote, Redacted: true, ModelPartial: true}, nil
 		})
+		if !binary {
+			out, _ := invoke(t, dir, "", 0, "file", "get", "host_a", "/x", "--if-sha256", remote, "--json")
+			var page map[string]any
+			if err := json.Unmarshal([]byte(out), &page); err != nil || page["sha256"] != remote || page["remote_sha256"] != remote || page["saved_sha256"] != nil {
+				t.Fatal(out)
+			}
+		}
 		path := filepath.Join(t.TempDir(), "new file")
 		args := []string{"file", "get", "host_a", "/x", "--out", path, "--if-sha256", remote, "--json"}
 		if binary {

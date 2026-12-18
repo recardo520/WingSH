@@ -44,7 +44,7 @@ func TestSkillExamples(t *testing.T) {
 	hash := strings.Repeat("a", 64)
 	values := map[string]string{"HOST": "host_a", "H1,H2": "host_a,host_b", "UNIT": "demo.service", "JOB_ID": "job_a", "NUMBER": "1", "TERMINAL_ID": "term_a", "CURSOR": "0", "HASH": hash, "REQUEST_ID": "sreq_example"}
 	token := regexp.MustCompile(`'[^']*'|[^\s']+`)
-	var requested, checked, localRequest, localLookup, sudo bool
+	var requested, checked, recovered, localRequest, localLookup, sudo bool
 	applied := make(map[protocol.SecretTarget]string)
 	for line := range strings.SplitSeq(string(source), "\n") {
 		line = strings.TrimSpace(line)
@@ -70,11 +70,15 @@ func TestSkillExamples(t *testing.T) {
 					host := decodeParams[protocol.ListParams](t, r).HostID
 					return protocol.Page[protocol.Connection]{Items: []protocol.Connection{{ID: strings.Replace(host, "host_", "conn_", 1), HostID: host, State: "ready"}}}, nil
 				case "secrets.request", "secrets.list":
-					status := protocol.SecretStatus{HostID: "host_a", Environment: manifest.Environment, Items: []protocol.SecretInfo{}}
+					p := decodeParams[protocol.SecretParams](t, r)
+					status := protocol.SecretStatus{HostID: p.HostID, Environment: p.Environment, Items: []protocol.SecretInfo{}}
 					if r.Method == "secrets.request" {
 						status.RequestID, status.State = values["REQUEST_ID"], "pending"
-					} else if decodeParams[protocol.SecretParams](t, r).RequestID != "" {
+					} else if p.RequestID != "" || p.IdempotencyKey != "" {
 						status.RequestID, status.State = values["REQUEST_ID"], "ready"
+						if p.HostID == "" {
+							status.State = "configured"
+						}
 					}
 					return status, nil
 				case "secrets.apply":
@@ -148,6 +152,8 @@ func TestSkillExamples(t *testing.T) {
 				case "secrets.list":
 					if p.RequestID != "" {
 						checked = requested && p.RequestID == values["REQUEST_ID"]
+					} else if p.IdempotencyKey != "" {
+						recovered = requested && p.IdempotencyKey == "REQUEST_KEY" && slices.Equal(p.Items, manifest.Items)
 					}
 				case "secrets.apply":
 					if !checked || p.ConnectionID != "conn_a" {
@@ -163,6 +169,9 @@ func TestSkillExamples(t *testing.T) {
 			}
 			if len(f.requests) == 0 || !json.Valid([]byte(out)) {
 				t.Fatal("expected one IPC-backed JSON value", out)
+			}
+			if args[0] == "term" && strings.Contains(out, `"input_lease"`) {
+				t.Fatal("terminal credential exposed to agent")
 			}
 			switch {
 			case args[0] == "inspect":
@@ -202,8 +211,8 @@ func TestSkillExamples(t *testing.T) {
 			}
 		})
 	}
-	if !localLookup || !sudo {
-		t.Fatal("missing local or sudo example")
+	if !recovered || !localLookup || !sudo {
+		t.Fatal("missing secret lookup, recovery or sudo example")
 	}
 	if len(applied) != len(manifest.Items) {
 		t.Fatalf("example applies %d targets but requests %d", len(applied), len(manifest.Items))

@@ -124,6 +124,13 @@ func TestProjectSecretBoundary(t *testing.T) {
 	if err := c.DecideProjectSecrets(SecretDecision{ID: e.ID, Version: e.Version + 1, Action: "revoke"}, nil); err != nil {
 		t.Fatal(err)
 	}
+	if r = accessRPC(c, token, "secrets.list", p); !r.OK {
+		t.Fatal(r.Error)
+	}
+	revoked := r.Data.(protocol.SecretStatus)
+	if revoked.State != "revoked" || revoked.TargetGranted == nil || *revoked.TargetGranted {
+		t.Fatal("partial revocation did not invalidate target", revoked)
+	}
 	args.Fields = map[string]string{"SHOP_TOKEN": "API_KEY"}
 	if r = accessRPC(c, token, "secrets.apply", args); r.OK {
 		t.Fatal("revoked grant reused")
@@ -263,12 +270,51 @@ func TestProjectSecretIsolation(t *testing.T) {
 	if err = c.DecideProjectSecrets(local, nil); err == nil {
 		t.Fatal("overwrote local secret")
 	}
+	original := p
+	original.IdempotencyKey = "first-request"
+	first := accessRPC(c, token, "secrets.request", original)
+	if !first.OK || first.Data.(protocol.SecretStatus).State != "pending" {
+		t.Fatal("missing initial approval", first.Error)
+	}
 	value, _ := provisionTestSecrets(t, c, token, p)
 	r := accessRPC(c, token, "secrets.request", p)
 	if !r.OK || r.Data.(protocol.SecretStatus).State != "ready" {
 		t.Fatal("approved request not ready", r.Error)
 	}
 	params := protocol.SecretParams{RequestID: r.Data.(protocol.SecretStatus).RequestID, HostID: p.HostID, Environment: p.Environment}
+	already := p
+	already.IdempotencyKey = "already-granted"
+	for _, test := range []struct {
+		method string
+		args   protocol.SecretParams
+		id     string
+	}{
+		{"secrets.list", original, params.RequestID},
+		{"secrets.list", p, first.Data.(protocol.SecretStatus).RequestID},
+		{"secrets.request", already, ""},
+	} {
+		res := accessRPC(c, token, test.method, test.args)
+		if !res.OK {
+			t.Fatal(res.Error)
+		}
+		v := res.Data.(protocol.SecretStatus)
+		if v.Scope != "exact_target" || v.TargetGranted == nil || !*v.TargetGranted || v.RequestID != test.id {
+			t.Fatal(v)
+		}
+	}
+	// Immediate grants don't persist a new request. Never invent a receipt.
+	if res := accessRPC(c, token, "secrets.list", already); res.OK || res.Error.Code != "NOT_FOUND" {
+		t.Fatal(res)
+	}
+	wrong := p
+	wrong.Items = append([]protocol.SecretItem(nil), p.Items...)
+	wrong.Items[0].Target.Field = "UNRELATED"
+	if res := accessRPC(c, token, "secrets.list", wrong); res.OK || res.Error.Code != "NOT_FOUND" {
+		t.Fatal(res)
+	}
+	if r = accessRPC(c, otherToken, "secrets.list", p); r.OK || r.Error.Code != "NOT_FOUND" {
+		t.Fatal("cross-project merged key lookup", r.Error)
+	}
 	if r = accessRPC(c, otherToken, "secrets.list", params); r.OK {
 		t.Fatal("cross-project request leak")
 	}

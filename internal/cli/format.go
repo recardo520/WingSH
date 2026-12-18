@@ -18,6 +18,12 @@ type jobView struct {
 
 func viewJob(j protocol.Job) jobView { return jobView{j, j.GrantExpiresAt} }
 
+// Leases belong to IPC and the private session, never to a CLI receipt.
+func publicTerminal(t protocol.TerminalView) protocol.TerminalView {
+	t.InputLease = ""
+	return t
+}
+
 func (c *cli) emitJobReceipt(job protocol.Job, text func() error) error {
 	job.Redacted = job.Redacted || c.redacted
 	return c.emit(struct {
@@ -42,8 +48,10 @@ func (c *cli) emit(data any, text func() error) error {
 		data = struct {
 			jobResult
 			Job      jobView `json:"job"`
+			JobID    string  `json:"job_id"`
+			State    string  `json:"state"`
 			Redacted bool    `json:"redacted,omitempty"`
-		}{v, viewJob(v.Job), c.redacted}
+		}{v, viewJob(v.Job), v.Job.ID, v.Job.State, c.redacted}
 	case protocol.Page[protocol.Job]:
 		page := protocol.Page[jobView]{Redacted: v.Redacted || c.redacted, NextPageToken: v.NextPageToken}
 		if v.Items != nil {
@@ -55,13 +63,16 @@ func (c *cli) emit(data any, text func() error) error {
 		data = page
 	case protocol.FilePage:
 		v.Redacted = v.Redacted || c.redacted
-		data = v
+		data = struct {
+			protocol.FilePage
+			RemoteSHA256 string `json:"remote_sha256"`
+		}{v, v.SHA256}
 	case protocol.Connection:
 		v.Redacted = v.Redacted || c.redacted
 		data = v
 	case protocol.TerminalView:
 		v.Redacted = v.Redacted || c.redacted
-		data = v
+		data = publicTerminal(v)
 	case protocol.TerminalWriteResult:
 		data = struct {
 			protocol.TerminalWriteResult
@@ -159,7 +170,12 @@ func (c *cli) jobMeta(j protocol.Job) error {
 	if err != nil {
 		return err
 	}
-	if j.State == "unknown" {
+	if j.TerminationReason == "secrets_saved_only" {
+		if _, err = fmt.Fprint(c.errOut, " termination_reason=secrets_saved_only；机密已保存，未执行，请勿重提"); err != nil {
+			return err
+		}
+	}
+	if needsRemoteVerification(j) {
 		if _, err = fmt.Fprint(c.errOut, "；结果未知，请先核验远端，勿重跑"); err != nil {
 			return err
 		}

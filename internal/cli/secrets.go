@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
 	"wingsh/internal/protocol"
 )
 
@@ -13,23 +14,22 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 	fields := map[string]string{}
 	if command == "secrets list" {
 		fs.StringVar(&requestID, "request-id", "", "查询指定申请的授权状态")
-	} else {
-		fs.StringVar(&key, "idempotency-key", "", "幂等键")
-		fs.StringVar(&src, "file", "", "申请清单或目标文件")
 	}
+	fs.StringVar(&key, "idempotency-key", "", "幂等键")
+	fs.StringVar(&src, "file", "", "申请清单或目标文件")
 	fs.StringVar(&env, "environment", "", "项目环境")
 	if command == "secrets apply" {
 		fs.StringVar(&purpose, "provision-purpose", "", "同时申请创建缺失的机密，注明用途")
 		fs.StringVar(&dotenv, "env", "", "目标 dotenv 文件")
 		fs.StringVar(&from, "from", "", "整文件机密键名")
-		fs.Func("set", "目标字段=机密键名", func(v string) error {
+		fs.Var(repeatableFlag(func(v string) error {
 			k, ref, ok := strings.Cut(v, "=")
 			if _, dup := fields[k]; !ok || dup || ref == "" {
 				return invalid("需要不重复的 字段=键名")
 			}
 			fields[k] = ref
 			return nil
-		})
+		}), "set", "目标字段=机密键名，可重复")
 	}
 	return func(args []string) error {
 		if len(args) > 1 || len(args) == 1 && strings.TrimSpace(args[0]) == "" || command == "secrets apply" && len(args) == 0 {
@@ -44,8 +44,14 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 		if command != "secrets list" && key == "" {
 			p.IdempotencyKey = protocol.ID("secret")
 		}
-		switch command {
-		case "secrets request":
+		if command == "secrets list" && ((key == "") != (src == "") || key != "" && requestID != "") {
+			return invalid("只读核对需要同时提供 --idempotency-key 和 --file，不能与 --request-id 混用")
+		}
+		if command != "secrets list" {
+			c.operationKey = p.IdempotencyKey
+		}
+		switch {
+		case command == "secrets request" || command == "secrets list" && key != "":
 			if src == "" {
 				return invalid("请用 --file 提供不含原值的清单")
 			}
@@ -64,7 +70,7 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 				p.Environment = m.Environment
 			}
 			p.Items = m.Items
-		case "secrets apply":
+		case command == "secrets apply":
 			p.Review = true
 			p.ProvisionPurpose = purpose
 			if dotenv != "" && src == "" && from == "" {
@@ -88,7 +94,7 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 			}
 			p.HostID = h.ID
 		}
-		if p.IdempotencyKey != "" {
+		if command != "secrets list" {
 			fmt.Fprintln(c.errOut, "idempotency_key="+p.IdempotencyKey)
 		}
 		if command != "secrets apply" {
@@ -96,7 +102,23 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 			if err := c.call(method, p, &result, time.Minute); err != nil {
 				return err
 			}
-			return c.emit(result, func() error {
+			if result.HostID != p.HostID || result.Environment != p.Environment ||
+				requestID != "" && result.RequestID != requestID ||
+				(c.secretLookup || result.State == "pending") && result.RequestID == "" ||
+				(command == "secrets request" || c.secretLookup) && result.State == "" {
+				return protocol.Fail("PROTOCOL_MISMATCH", "机密申请回执缺失或范围不匹配")
+			}
+			var recovery *recoveryInfo
+			if result.State == "pending" {
+				recovery = &recoveryInfo{Stage: method, Admission: "accepted", Next: "query_secret_request", Manual: true, WaitFor: "secret_review", RequestID: result.RequestID}
+			}
+			return c.emit(struct {
+				protocol.SecretStatus
+				Recovery *recoveryInfo `json:"recovery,omitempty"`
+			}{result, recovery}, func() error {
+				if recovery != nil {
+					fmt.Fprintln(c.errOut, recovery.hint())
+				}
 				if result.RequestID != "" {
 					fmt.Fprintln(c.out, result.RequestID, result.State)
 				} else if result.State != "" {
@@ -108,7 +130,6 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 				return nil
 			})
 		}
-		c.operationKey = p.IdempotencyKey
 		_, reuse, err := c.priorConnection(key, args[0], "")
 		if err != nil {
 			return err

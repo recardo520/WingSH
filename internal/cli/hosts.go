@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"wingsh/internal/buildinfo"
 	"wingsh/internal/protocol"
 )
 
@@ -216,7 +217,15 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 				if err := c.call("status", nil, &health, 10*time.Second); err != nil {
 					return err
 				}
+				health["cli_build_id"], health["cli_capabilities"] = buildinfo.ID, cliCapabilities()
+				desktopID, _ := health["build_id"].(string)
+				if desktopID != "" && desktopID != "development" && buildinfo.ID != "" && buildinfo.ID != "development" {
+					health["build_match"] = desktopID == buildinfo.ID
+				}
 				return c.emit(health, func() error {
+					if health["build_match"] == false {
+						fmt.Fprintln(c.errOut, "CLI 与桌面构建不一致，请在 WingSH 桌面「AI 接入」中更新 CLI 和 Skill")
+					}
 					if _, err := fmt.Fprintf(c.out, "WingSH %v\n", health["app_version"]); err != nil {
 						return err
 					}
@@ -256,10 +265,10 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 							return err
 						}
 					} else {
-						if _, err := fmt.Fprintln(c.out, "项目授权：当前 AI 会话未授权"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "项目授权：当前会话无可用绑定，尚未检查项目目录"); err != nil {
 							return err
 						}
-						if _, err := fmt.Fprintln(c.out, "提示：在目标项目目录运行 wingsh ls；匹配已配置目录时会自动关联，否则会请求桌面授权。"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "提示：请在项目目录直接执行目标操作，或用 wingsh workspaces 查看范围；仅在提示等待授权时处理。"); err != nil {
 							return err
 						}
 					}
@@ -346,8 +355,12 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 			if noWait {
 				return nil
 			}
-			if v.WaitTimedOut || v.State == "awaiting_user_action" {
-				fmt.Fprintln(c.errOut, "连接等待超时或需要桌面处理信任/认证；connection_id="+v.ID)
+			if v.State == "awaiting_user_action" {
+				fmt.Fprintln(c.errOut, "wait_for=connection_auth 请在桌面处理连接信任或认证；connection_id="+v.ID)
+				return exit(124)
+			}
+			if v.WaitTimedOut {
+				fmt.Fprintln(c.errOut, "连接等待超时；connection_id="+v.ID)
 				return exit(124)
 			}
 			if v.State != "ready" {

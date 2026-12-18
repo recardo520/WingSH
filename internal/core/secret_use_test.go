@@ -117,8 +117,14 @@ func TestSudoSecretApproval(t *testing.T) {
 			t.Fatal(err)
 		}
 		done := waitJob(t, c, j.ID)
-		if action == "job_save" && (done.Started || done.State != "cancelled" || c.secrets.filter(h.host.ID) != nil) {
-			t.Fatal("save only executed", done.State)
+		if action == "job_save" && (done.Started || done.State != "cancelled" || done.TerminationReason != "secrets_saved_only" || c.secrets.filter(h.host.ID) != nil) {
+			t.Fatal("expected save without execution", done.State, done.TerminationReason)
+		}
+		if action == "job_save" {
+			status := accessRPC(c, token, "jobs.status", protocol.ListParams{ID: j.ID, WorkspaceID: w.ID})
+			if !status.OK || status.Data.(protocol.Job).TerminationReason != "secrets_saved_only" {
+				t.Fatal("save-only reason lost on AI read", status.Error)
+			}
 		}
 		if action == "job_once" && done.State != "succeeded" {
 			t.Fatal("combined approval failed", done.State, done.Error)
@@ -275,5 +281,164 @@ func TestSudoPromptRejectsAmbiguousInput(t *testing.T) {
 			t.Fatal("authentication input left open")
 		}
 		pr.Close()
+	}
+}
+
+func TestSecretLookupIsReadOnlyAndScoped(t *testing.T) {
+	c, w := secretBundleDevice(t)
+	token := strings.Repeat("d", 64)
+	grantAccess(t, c, token, w, t.TempDir())
+	p := protocol.SecretParams{Environment: "prod", IdempotencyKey: "original", Items: []protocol.SecretItem{{Key: "PAY_TOKEN", Type: "token", Purpose: "checkout"}}}
+	// Discard the submission response as if IPC had lost it.
+	if r := accessRPC(c, token, "secrets.request", p); !r.OK {
+		t.Fatal(r.Error)
+	}
+	pending := c.secretOverview().Requests
+	if len(pending) != 1 {
+		t.Fatal("missing request")
+	}
+	lookup := func(token string, q protocol.SecretParams, state string) {
+		t.Helper()
+		r := accessRPC(c, token, "secrets.list", q)
+		if state == "" {
+			if r.OK || r.Error.Code != "NOT_FOUND" || r.Data != nil {
+				t.Fatal("foreign receipt disclosed", r)
+			}
+			return
+		}
+		if !r.OK {
+			t.Fatal(r.Error)
+		}
+		v := r.Data.(protocol.SecretStatus)
+		if v.Scope != "local" || v.TargetGranted != nil || v.RequestID != pending[0].ID || v.State != state {
+			t.Fatal(v)
+		}
+	}
+	lookup(token, p, "pending")
+	other, err := c.SaveWorkspace(WorkspaceInput{Name: "other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherToken := strings.Repeat("a", 64)
+	grantAccess(t, c, otherToken, other.ID, t.TempDir())
+	lookup(otherToken, p, "")
+	q := p
+	q.Environment = "test"
+	lookup(token, q, "")
+	q = p
+	q.IdempotencyKey = "missing"
+	lookup(token, q, "")
+	q = p
+	q.Items = []protocol.SecretItem{{Key: "PAY_TOKEN", Type: "token", Purpose: "other"}}
+	lookup(token, q, "")
+	if len(c.secretOverview().Requests) != 1 {
+		t.Fatal("lookup changed queue")
+	}
+	if err = c.DecideProjectSecrets(SecretDecision{ID: pending[0].ID, Action: "reject"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	lookup(token, p, "rejected")
+	if len(c.secretOverview().Requests) != 0 {
+		t.Fatal("lookup reopened request")
+	}
+}
+
+func TestSecretOverviewIsNotTargetConsent(t *testing.T) {
+	target := protocol.SecretTarget{Kind: "env", Path: "/opt/shop/.env", Field: "PAY_TOKEN"}
+	e := secretEntry{Key: "KEY", Type: "token", Workspace: "w", Environment: "prod", Sealed: []byte{1}, Grants: []secretBinding{{Host: "h", Trust: "trust", Target: target, ID: "g"}}}
+	s := secretCatalog{Entries: []secretEntry{e}}
+	p := protocol.SecretParams{HostID: "h", WorkspaceID: "w", Environment: "prod"}
+	v := s.status(p, "trust")
+	if v.Scope != "host_summary" || v.TargetGranted != nil || v.Items[0].Status != "ready" {
+		t.Fatal(v)
+	}
+	r := secretRequest{Host: "h", Trust: "trust", Workspace: "w", Environment: "prod", Decision: "allow", Grants: []string{"g"}, Items: []protocol.SecretItem{{Key: e.Key, Type: e.Type, Target: target}}}
+	check := func(want bool) {
+		t.Helper()
+		got := s.requestStatus(r)
+		if got.Scope != "exact_target" || got.TargetGranted == nil || *got.TargetGranted != want {
+			t.Fatal(got)
+		}
+	}
+	check(true)
+	r.Trust = "changed"
+	check(false)
+	r.Trust = "trust"
+	r.Items[0].Target.Field = "ANOTHER_FIELD"
+	check(false)
+	r.Items[0].Target = target
+	r.Items = append(r.Items, protocol.SecretItem{Key: "MISSING", Type: "token", Target: target})
+	check(false)
+}
+
+func TestSecretLookupMergedPendingKeys(t *testing.T) {
+	c, w := secretBundleDevice(t)
+	token := strings.Repeat("d", 64)
+	grantAccess(t, c, token, w, t.TempDir())
+	p := protocol.SecretParams{Environment: "prod", IdempotencyKey: "original", Items: []protocol.SecretItem{{Key: "PAY_TOKEN", Type: "token", Purpose: "checkout"}}}
+	call := func(method string, params protocol.SecretParams, want string) string {
+		t.Helper()
+		r := accessRPC(c, token, method, params)
+		if !r.OK {
+			if r.Error != nil && r.Error.Code == want {
+				return ""
+			}
+			t.Fatal(method, r.Error)
+		}
+		status := r.Data.(protocol.SecretStatus)
+		if status.State != want || status.RequestID == "" {
+			t.Fatalf("%s: got %s, expected %s", method, status.State, want)
+		}
+		return status.RequestID
+	}
+	id := call("secrets.request", p, "pending")
+	other := p
+	other.Environment, other.IdempotencyKey = "test", "other"
+	call("secrets.request", other, "pending")
+	// A matching pending request must not hide a later, conflicting key.
+	conflict := p
+	conflict.IdempotencyKey = other.IdempotencyKey
+	call("secrets.request", conflict, "IDEMPOTENCY_CONFLICT")
+	alias := p
+	alias.IdempotencyKey = "second"
+	call("secrets.list", alias, "NOT_FOUND")
+	key := c.secrets.key
+	c.secrets.key = func(string, bool) (cipher.AEAD, error) { return nil, os.ErrPermission }
+	call("secrets.request", alias, "SECRETS_LOCKED")
+	c.secrets.key = key
+	call("secrets.list", alias, "NOT_FOUND")
+	if call("secrets.list", p, "pending") != id {
+		t.Fatal("failed merge changed the original receipt")
+	}
+	if call("secrets.request", alias, "pending") != id || call("secrets.request", alias, "pending") != id || len(c.secretOverview().Requests) != 2 {
+		t.Fatal("duplicate approval or receipt changed")
+	}
+	c.secrets.mu.Lock()
+	err := c.loadSecrets()
+	c.secrets.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if call("secrets.list", alias, "pending") != id {
+		t.Fatal("merged key not persisted")
+	}
+	wrong := alias
+	wrong.Environment = "test"
+	call("secrets.list", wrong, "NOT_FOUND")
+	call("secrets.request", wrong, "IDEMPOTENCY_CONFLICT")
+	wrong = alias
+	wrong.Items = []protocol.SecretItem{{Key: "PAY_TOKEN", Type: "token", Purpose: "different"}}
+	call("secrets.list", wrong, "NOT_FOUND")
+	call("secrets.request", wrong, "IDEMPOTENCY_CONFLICT")
+	if err := c.DecideProjectSecrets(SecretDecision{ID: id, Action: "reject"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []protocol.SecretParams{p, alias} {
+		if call("secrets.list", q, "rejected") != id || call("secrets.request", q, "rejected") != id {
+			t.Fatal("lost original decision")
+		}
+	}
+	if len(c.secretOverview().Requests) != 1 {
+		t.Fatal("reopened rejected request")
 	}
 }

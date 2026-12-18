@@ -122,6 +122,23 @@ func (c *Core) secretTrust(workspace, host string) (string, error) {
 	}
 	return c.connectConfigurationLocked(host), nil
 }
+
+// Only a specific request can attest to the entire target set. A host
+// summary may contain grants for unrelated paths or fields.
+func scopedSecretStatus(out protocol.SecretStatus) protocol.SecretStatus {
+	switch {
+	case out.HostID == "":
+		out.Scope = "local"
+	case out.State == "":
+		out.Scope = "host_summary"
+	default:
+		out.Scope = "exact_target"
+		granted := out.State == "ready" && len(out.Items) > 0
+		out.TargetGranted = &granted
+	}
+	return out
+}
+
 func (s secretCatalog) status(p protocol.SecretParams, trust string) protocol.SecretStatus {
 	out := protocol.SecretStatus{HostID: p.HostID, Environment: p.Environment, Items: []protocol.SecretInfo{}}
 	for _, e := range s.Entries {
@@ -150,7 +167,7 @@ func (s secretCatalog) status(p protocol.SecretParams, trust string) protocol.Se
 			}
 		}
 	}
-	return out
+	return scopedSecretStatus(out)
 }
 
 func (s secretCatalog) requestStatus(r secretRequest) protocol.SecretStatus {
@@ -169,7 +186,7 @@ func (s secretCatalog) requestStatus(r secretRequest) protocol.SecretStatus {
 		st := "missing"
 		if e := s.find(r.Workspace, r.Environment, item.Key); e != nil && e.Type == item.Type {
 			st = "configured"
-			if i < len(r.Grants) && r.Grants[i] != "" && e.grant(r.Host, r.Trust, item.Target) == r.Grants[i] {
+			if e.Policy != "deny" && i < len(r.Grants) && r.Grants[i] != "" && e.grant(r.Host, r.Trust, item.Target) == r.Grants[i] {
 				st = "ready"
 			}
 		} else if r.Decision == "" {
@@ -183,7 +200,7 @@ func (s secretCatalog) requestStatus(r secretRequest) protocol.SecretStatus {
 		}
 		out.Items = append(out.Items, protocol.SecretInfo{Key: item.Key, Type: item.Type, Purpose: item.Purpose, Status: st})
 	}
-	return out
+	return scopedSecretStatus(out)
 }
 
 func (c *Core) secretRPC(ctx context.Context, req protocol.Request) (any, error) {
@@ -226,22 +243,29 @@ func (c *Core) secretRPC(ctx context.Context, req protocol.Request) (any, error)
 	if s.locked() {
 		return nil, secretLocked()
 	}
-	if req.Method == "secrets.list" {
-		if p.RequestID == "" {
-			return s.catalog.status(p, trust), nil
-		}
-		for _, r := range s.catalog.Requests {
-			if r.ID == p.RequestID && r.Workspace == p.WorkspaceID && r.Environment == p.Environment && r.Host == p.HostID && r.Trust == trust {
-				return s.catalog.requestStatus(r), nil
-			}
-		}
-		return nil, protocol.Fail("NOT_FOUND", "申请不存在或已失效")
+	if req.Method == "secrets.list" && p.RequestID == "" && p.IdempotencyKey == "" {
+		return s.catalog.status(p, trust), nil
 	}
-	next := s.catalog.clone()
 	digest, err := protocol.Digest(p.Items)
 	if err != nil {
 		return nil, err
 	}
+	if req.Method == "secrets.list" {
+		// An unmatched key is not proof that a previous request failed.
+		// Never fall through to request creation or disclose other scopes.
+		for _, r := range s.catalog.Requests {
+			if r.Workspace != p.WorkspaceID || r.Environment != p.Environment || r.Host != p.HostID || r.Trust != trust {
+				continue
+			}
+			byID := p.RequestID != "" && r.ID == p.RequestID
+			byKey := p.IdempotencyKey != "" && r.hasKey(p.IdempotencyKey) && r.Digest == digest
+			if byID || byKey {
+				return s.catalog.requestStatus(r), nil
+			}
+		}
+		return nil, protocol.Fail("NOT_FOUND", "无法核实原申请，请在桌面核对，勿重复提交")
+	}
+	next := s.catalog.clone()
 	out := protocol.SecretStatus{HostID: p.HostID, Environment: p.Environment}
 	ready := true
 	for _, i := range p.Items {
@@ -262,21 +286,44 @@ func (c *Core) secretRPC(ctx context.Context, req protocol.Request) (any, error)
 			out.Items = append(out.Items, protocol.SecretInfo{Key: e.Key, Type: e.Type, Purpose: e.Purpose, Status: status})
 		}
 	}
-	for _, r := range next.Requests {
+	// Check every existing key before merging: a later record may already
+	// own this key for a different manifest or target.
+	var pending *secretRequest
+	for i := range next.Requests {
+		r := &next.Requests[i]
 		if r.Workspace != p.WorkspaceID {
 			continue
 		}
 		same := r.Host == p.HostID && r.Environment == p.Environment && r.Digest == digest && r.Trust == trust
-		if r.IdempotencyKey == p.IdempotencyKey && !same {
-			return nil, protocol.Fail("IDEMPOTENCY_CONFLICT", "幂等键已用于不同申请")
+		if r.hasKey(p.IdempotencyKey) {
+			if !same {
+				return nil, protocol.Fail("IDEMPOTENCY_CONFLICT", "幂等键已用于不同申请")
+			}
+			return next.requestStatus(*r), nil
 		}
-		if same && (r.IdempotencyKey == p.IdempotencyKey || r.Decision == "") {
-			return next.requestStatus(r), nil
+		if same && r.Decision == "" {
+			pending = r
 		}
+	}
+	if pending != nil {
+		// Bound key growth and persist the association before returning the
+		// shared receipt. Never mutate the live catalog on a failed commit.
+		if len(pending.AdditionalKeys) >= 64 {
+			return nil, secretCapacity()
+		}
+		a, err := s.cipher()
+		if err != nil {
+			return nil, err
+		}
+		pending.AdditionalKeys = append(slices.Clip(pending.AdditionalKeys), p.IdempotencyKey)
+		if err = c.commitSecrets(next, a, "pending", pending.ID, p.HostID, req.Caller); err != nil {
+			return nil, err
+		}
+		return next.requestStatus(*pending), nil
 	}
 	if ready {
 		out.State = out.Items[0].Status
-		return out, nil
+		return scopedSecretStatus(out), nil
 	}
 	for _, r := range next.Requests {
 		if r.Workspace != p.WorkspaceID || r.Environment != p.Environment || r.Decision != "" {

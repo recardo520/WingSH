@@ -53,10 +53,17 @@ type secretBinding struct {
 	Target          protocol.SecretTarget
 }
 type secretRequest struct {
+	// Additional keys share the original approval and expire with its record.
+	AdditionalKeys                                                                    []string `json:",omitempty"`
 	Grants                                                                            []string
 	ID, Workspace, Host, Environment, Trust, Caller, IdempotencyKey, Digest, Decision string
 	Items                                                                             []protocol.SecretItem
 }
+
+func (r secretRequest) hasKey(key string) bool {
+	return r.IdempotencyKey == key || slices.Contains(r.AdditionalKeys, key)
+}
+
 type secretProtection struct {
 	hosts  map[string]*redact.SecretFilter
 	paths  map[string]map[string]bool

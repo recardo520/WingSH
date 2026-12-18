@@ -86,8 +86,6 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 				if err = c.saveSession(sessionContext{Host: terminal.HostID, Connection: terminal.ConnectionID, Terminal: terminal.ID, InputLease: terminal.InputLease, WriteEpoch: terminal.WriteEpoch}); err != nil {
 					return fmt.Errorf("终端 %s 已创建，但保存会话失败: %w", terminal.ID, err)
 				}
-			} else {
-				fmt.Fprintln(c.errOut, "input_lease="+terminal.InputLease)
 			}
 			return c.readScreen(terminal.ID, true, idle, timeout)
 		}
@@ -136,7 +134,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 			filtered := []protocol.TerminalView{}
 			for _, t := range items {
 				if c.hostInScope(t.HostID) {
-					filtered = append(filtered, t)
+					filtered = append(filtered, publicTerminal(t))
 				}
 			}
 			sort.Slice(filtered, func(i, j int) bool {
@@ -329,9 +327,6 @@ func (c *cli) readScreenWithMeta(id string, wait bool, idle, timeout time.Durati
 	if snap.Terminal.ID != "" && snap.Terminal.ID != id {
 		return protocol.Fail("PROTOCOL_MISMATCH", "屏幕回执与指定终端不一致")
 	}
-	if grantedMode == "read_only" {
-		snap.Terminal.InputLease = ""
-	}
 	saved, err := c.loadSession()
 	if err != nil {
 		return err
@@ -354,6 +349,7 @@ func (c *cli) readScreenWithMeta(id string, wait bool, idle, timeout time.Durati
 			return err
 		}
 	}
+	snap.Terminal = publicTerminal(snap.Terminal)
 	snap.Input = input
 	snap.GrantedMode = grantedMode
 	snap.Reused = reused
@@ -420,6 +416,7 @@ func (c *cli) attachTerminal(args []string, id string, idExplicit, readOnly, noU
 			return invalid("指定 --id 时不能再传位置参数")
 		}
 		p.ID = id
+		c.terminalID = id
 	} else {
 		var hostArg, numArg string
 		switch len(args) {
@@ -483,10 +480,13 @@ func (c *cli) attachTerminal(args []string, id string, idExplicit, readOnly, noU
 			p.RequestID = result.Request.RequestID
 			p.ResumeToken = result.ResumeToken
 			started = true
-			if result.Request.State == "pending" {
+			if result.Request.State == "pending" && result.Error == nil && result.Terminal == nil {
+				if c.terminalID == "" {
+					c.terminalID = result.Request.TerminalID
+				}
 				reqCopy := p
 				c.terminalAttachRequest = &reqCopy
-				fmt.Fprintf(c.errOut, "attach_request_id=%s；等待 WingSH 桌面确认终端 #%d（超时或中断会查询取消结果）\n", p.RequestID, result.Request.TerminalNumber)
+				fmt.Fprintf(c.errOut, "wait_for=terminal_approval attach_request_id=%s；等待 WingSH 桌面确认终端 #%d（超时或中断会查询取消结果）\n", p.RequestID, result.Request.TerminalNumber)
 			}
 		}
 		if result.Error != nil {
@@ -566,10 +566,12 @@ func (c *cli) settleTerminalAttach(code string, noUse bool) error {
 	cleanup.ctx = context.Background()
 	var result protocol.TerminalAttachResult
 	pending := *c.terminalAttachRequest
+	// Do not repeat settlement from deferred cleanup if the reply is lost:
+	// the result is unknown and a second call could silently select a grant.
+	c.terminalAttachRequest = nil
 	if err := cleanup.call("terminals.cancel_attach", pending, &result, 2*time.Second); err != nil {
 		return protocol.Fail("TERMINAL_ATTACH_UNKNOWN", "无法确认接管取消结果；请用同一会话、同一目标重试 attach 查询结果："+err.Error())
 	}
-	c.terminalAttachRequest = nil
 	if result.Terminal != nil && result.GrantedMode != "" {
 		if err := c.acceptTerminalGrant(pending, &result, noUse); err != nil {
 			return err

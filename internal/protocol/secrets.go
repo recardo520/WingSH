@@ -48,11 +48,13 @@ type SecretInfo struct {
 	Status  string `json:"status"`
 }
 type SecretStatus struct {
-	HostID      string       `json:"host_id"`
-	Environment string       `json:"environment"`
-	RequestID   string       `json:"request_id,omitempty"`
-	State       string       `json:"state,omitempty"`
-	Items       []SecretInfo `json:"items"`
+	Scope         string       `json:"scope,omitempty"`
+	TargetGranted *bool        `json:"target_granted,omitempty"`
+	HostID        string       `json:"host_id"`
+	Environment   string       `json:"environment"`
+	RequestID     string       `json:"request_id,omitempty"`
+	State         string       `json:"state,omitempty"`
+	Items         []SecretInfo `json:"items"`
 }
 
 var secretName = regexp.MustCompile("^[A-Z][A-Z0-9_]{0,63}$")
@@ -131,7 +133,7 @@ func (p SecretParams) Validate(method string) error {
 	if method == "secrets.apply" && p.HostID == "" || !envName.MatchString(p.Environment) || p.RequestID != "" && (method != "secrets.list" || len(p.RequestID) > 128 || !validSecretText(p.RequestID)) {
 		return secretInvalid()
 	}
-	if method != "secrets.list" && (p.IdempotencyKey == "" || len(p.IdempotencyKey) > 128 || !validSecretText(p.IdempotencyKey)) {
+	if (method != "secrets.list" && p.IdempotencyKey == "") || len(p.IdempotencyKey) > 128 || !validSecretText(p.IdempotencyKey) {
 		return secretInvalid()
 	}
 	if method == "secrets.apply" {
@@ -160,13 +162,18 @@ func (p SecretParams) Validate(method string) error {
 	if p.ProvisionPurpose != "" || p.Review || p.Path != "" || p.From != "" || len(p.Fields) != 0 || p.ConnectionID != "" || p.ConnectRequestID != "" {
 		return secretInvalid()
 	}
-	if method == "secrets.request" {
-		return (SecretManifest{p.Environment, p.Items}).validateTargets(p.HostID != "")
-	}
-	if method != "secrets.list" || p.IdempotencyKey != "" || len(p.Items) != 0 {
+	if method == "secrets.list" {
+		if p.IdempotencyKey == "" && len(p.Items) == 0 {
+			return nil
+		}
+		// A key lookup must validate the same complete manifest as submission.
+		if p.RequestID != "" || p.IdempotencyKey == "" {
+			return secretInvalid()
+		}
+	} else if method != "secrets.request" {
 		return secretInvalid()
 	}
-	return nil
+	return (SecretManifest{p.Environment, p.Items}).validateTargets(p.HostID != "")
 }
 
 // Reject ambiguous duplicate/case-variant members before decoding. Never

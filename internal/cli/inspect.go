@@ -17,30 +17,41 @@ import (
 )
 
 type inspectionOutcome struct {
-	Recovery     *recoveryInfo   `json:"recovery,omitempty"`
-	ErrorCode    string          `json:"error_code,omitempty"`
-	ModelPartial bool            `json:"model_partial,omitempty"`
-	HasMore      bool            `json:"has_more,omitempty"`
-	NextAfter    *uint64         `json:"next_after,omitempty"`
-	Preparing    bool            `json:"preparing,omitempty"`
-	Host         string          `json:"host"`
-	Key          string          `json:"idempotency_key,omitempty"`
-	JobID        string          `json:"job_id,omitempty"`
-	Output       string          `json:"output,omitempty"`
-	State        string          `json:"state"`
-	Error        string          `json:"error,omitempty"`
-	Redacted     bool            `json:"redacted"`
-	AuditWarning *protocol.Error `json:"audit_warning,omitempty"`
-	OutputError  *protocol.Error `json:"output_error,omitempty"`
-	meta         string
-	code         int
+	Recovery          *recoveryInfo   `json:"recovery,omitempty"`
+	WaitTimedOut      bool            `json:"wait_timed_out,omitempty"`
+	RemoteExitCode    *int            `json:"remote_exit_code,omitempty"`
+	TerminationReason string          `json:"termination_reason,omitempty"`
+	ErrorCode         string          `json:"error_code,omitempty"`
+	ModelPartial      bool            `json:"model_partial,omitempty"`
+	HasMore           bool            `json:"has_more,omitempty"`
+	NextAfter         *uint64         `json:"next_after,omitempty"`
+	Preparing         bool            `json:"preparing,omitempty"`
+	Host              string          `json:"host"`
+	Key               string          `json:"idempotency_key,omitempty"`
+	JobID             string          `json:"job_id,omitempty"`
+	Output            string          `json:"output,omitempty"`
+	State             string          `json:"state"`
+	Error             string          `json:"error,omitempty"`
+	Redacted          bool            `json:"redacted"`
+	AuditWarning      *protocol.Error `json:"audit_warning,omitempty"`
+	OutputError       *protocol.Error `json:"output_error,omitempty"`
+	meta              string
+	code              int
+}
+
+func (r *inspectionOutcome) collectJob(job protocol.Job) {
+	r.JobID, r.State = job.ID, job.State
+	r.WaitTimedOut, r.RemoteExitCode, r.TerminationReason = job.WaitTimedOut, job.RemoteExitCode, job.TerminationReason
+	r.Redacted = r.Redacted || job.Redacted
+	if job.Error != nil {
+		r.Error, r.ErrorCode = job.Error.Message, job.Error.Code
+	}
 }
 
 func (r *inspectionOutcome) collect(result jobResult) error {
+	// Only publish the projection still allowed after the output read.
+	r.collectJob(result.Job)
 	r.OutputError, r.Recovery = result.OutputError, result.Recovery
-	if result.Error != nil {
-		r.Error, r.ErrorCode = result.Error.Message, result.Error.Code
-	}
 	page := result.Output
 	if page == nil {
 		return nil
@@ -136,6 +147,7 @@ func (c *cli) inspectCommand(fs *flag.FlagSet) func([]string) error {
 		}
 		close(queue)
 		var wg sync.WaitGroup
+		var progressMu sync.Mutex
 		for worker := 0; worker < min(*parallel, len(targets)); worker++ {
 			wg.Add(1)
 			go func() {
@@ -152,6 +164,13 @@ func (c *cli) inspectCommand(fs *flag.FlagSet) func([]string) error {
 					var out, meta bytes.Buffer
 					local.out = &out
 					local.errOut = &meta
+					// Per-host diagnostics are buffered, but approval prompts must
+					// reach the user before the waiting connection expires.
+					local.connectionProgress = func(message string) {
+						progressMu.Lock()
+						defer progressMu.Unlock()
+						fmt.Fprintf(c.errOut, "host=%s %s\n", targets[i], message)
+					}
 					taskKey := batchKey
 					if len(targets) > 1 {
 						digest, _ := protocol.Digest(struct{ Host, Key string }{targets[i], batchKey})
@@ -197,7 +216,7 @@ func (c *cli) inspectCommand(fs *flag.FlagSet) func([]string) error {
 	}
 }
 func (c *cli) inspectOne(host string, spec protocol.InspectSpec, connection string, explicit bool, key string, async, lookup bool) inspectionOutcome {
-	r := inspectionOutcome{Host: host, Key: key, State: "failed", code: 1}
+	r := inspectionOutcome{Host: host, Key: key, State: "not_started", code: 1}
 	defer c.cancelPreparedConnection()
 	c.operationKey = key
 	fail := func(err error) inspectionOutcome {
@@ -208,6 +227,9 @@ func (c *cli) inspectOne(host string, spec protocol.InspectSpec, connection stri
 		}
 		recovery := c.recovery(e)
 		r.Recovery, r.ErrorCode = &recovery, e.Code
+		if recovery.Admission == "unknown" {
+			r.State = "unknown"
+		}
 		fmt.Fprintln(c.errOut, recovery.hint())
 		return r
 	}
@@ -237,7 +259,8 @@ func (c *cli) inspectOne(host string, spec protocol.InspectSpec, connection stri
 		err = c.call("jobs.wait", protocol.ListParams{ID: job.ID, WorkspaceID: c.workspaceID(), TimeoutMS: 60000}, &job, time.Minute)
 	}
 	if job.AuditWarning != nil {
-		r.State, r.AuditWarning, r.code = job.State, job.AuditWarning, 70
+		r.collectJob(job)
+		r.AuditWarning, r.code = job.AuditWarning, 70
 		r.Recovery = c.jobRecovery(job)
 		return r
 	}
@@ -254,6 +277,7 @@ func (c *cli) inspectOne(host string, spec protocol.InspectSpec, connection stri
 				fmt.Fprintln(c.errOut, "取消请求失败：", e)
 			} else {
 				r.State = "cancel_requested"
+				r.Recovery = &recoveryInfo{Stage: "jobs.cancel", Admission: "accepted", JobID: job.ID, Next: "query_job"}
 			}
 		}
 		r.code = 130
@@ -264,7 +288,9 @@ func (c *cli) inspectOne(host string, spec protocol.InspectSpec, connection stri
 	}
 	r.State = job.State
 	r.Recovery = c.jobRecovery(job)
-	if !async {
+	if async {
+		r.collectJob(job)
+	} else {
 		if err = c.showJobUntil(job, 0, false, job.Terminal(), r.collect); err != nil {
 			var status *exitStatus
 			if errors.As(err, &status) {

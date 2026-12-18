@@ -9,6 +9,8 @@ import (
 // Recovery describes the original operation, not the last transport attempt.
 // Never copy request bodies, connection resume tokens or leases into diagnostics.
 type recoveryInfo struct {
+	WaitFor    string  `json:"wait_for,omitempty"`
+	RequestID  string  `json:"request_id,omitempty"`
 	Stage      string  `json:"stage"`
 	Admission  string  `json:"admission"`
 	Next       string  `json:"next_action"`
@@ -25,38 +27,72 @@ func (c *cli) recovery(e *protocol.Error) recoveryInfo {
 		r.Stage = "validation"
 	}
 	switch e.Code {
-	case "WORKSPACE_AUTHORIZATION_REQUIRED", "WORKSPACE_ACCESS_DENIED", "PERMISSION_DENIED", "CONNECT_REQUEST_EXPIRED", "CONNECT_REQUEST_CANCELLED", "CONNECT_REQUEST_INVALIDATED", "AUTO_CONNECT_DISABLED", "APP_NOT_RUNNING", "REDACTION_MODEL_UNAVAILABLE", "TERMINAL_LOCKED", "INPUT_OWNER_MISMATCH", "STORAGE_UNAVAILABLE":
+	case "TRUST_REQUIRED", "SECRETS_LOCKED", "WORKSPACE_DIRECTORY_UNVERIFIED", "WORKSPACE_DIRECTORY_MISMATCH",
+		"WORKSPACE_AUTHORIZATION_REQUIRED", "WORKSPACE_ACCESS_DENIED", "PERMISSION_DENIED",
+		"CONNECT_REQUEST_EXPIRED", "CONNECT_REQUEST_CANCELLED", "CONNECT_REQUEST_INVALIDATED", "AUTO_CONNECT_DISABLED",
+		"TERMINAL_ATTACH_EXPIRED", "TERMINAL_ATTACH_CANCELLED", "TERMINAL_ATTACH_REVOKED",
+		"APP_NOT_RUNNING", "REDACTION_MODEL_UNAVAILABLE", "TERMINAL_LOCKED", "INPUT_OWNER_MISMATCH", "STORAGE_UNAVAILABLE":
 		r.Manual, r.Next = true, "check_desktop"
 	case "REDACTION_ALIAS_EXPIRED", "REDACTION_ALIAS_UNKNOWN":
 		r.Next = "refresh_alias"
 	case "TERMINAL_STATE_CHANGED":
 		r.Next = "read_screen"
-	case "JOB_PURGED", "IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_EXPIRED":
+	case "IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_EXPIRED":
 		r.Manual, r.Next = true, "lookup_key"
-	case "REMOTE_STATE_UNKNOWN":
+	case "JOB_PURGED", "REMOTE_STATE_UNKNOWN":
 		r.Manual, r.Next = true, "verify_remote"
 	}
 	switch {
+	case c.secretLookup:
+		// A failed read cannot establish whether the original request committed.
+		r.RequestID, r.Admission = c.secretRequestID, "unknown"
+		if r.Stage != "validation" {
+			r.Next, r.Manual = "check_desktop", true
+		}
+	case c.stage == "secrets.request":
+		// Secret requests are durable, but never yield a job ID. A lost
+		// response must be reconciled by read-only manifest lookup.
+		switch e.Code {
+		case "INVALID_ARGUMENT", "APP_NOT_RUNNING", "TRUST_REQUIRED", "SECRETS_LOCKED":
+		case "IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_EXPIRED":
+			r.Admission, r.Next, r.Manual = "unknown", "check_desktop", true
+		default:
+			r.Admission = "unknown"
+			if !r.Manual {
+				r.Next = "lookup_secret_request"
+			}
+		}
 	case c.inputReceipt != nil || c.attachOutcome != nil || (c.terminalID != "" && (c.stage == "terminals.open" || c.stage == "terminals.read")):
 		r.Admission, r.Next = "accepted", "read_screen"
 	case c.stage == "terminals.write":
 		if e.Details["input_may_have_been_sent"] == true || e.Code == "CONNECTION_UNAVAILABLE" || e.Code == "PROTOCOL_MISMATCH" || e.Code == "STORAGE_UNAVAILABLE" || e.Code == "WORKSPACE_AUTHORIZATION_REQUIRED" {
 			r.Admission, r.Next = "unknown", "read_screen"
 		}
-	case c.jobID != "":
-		r.Admission, r.Next = "accepted", "query_job"
+	case c.jobID != "" || c.lookupJobID != "":
+		if c.jobID == "" {
+			r.JobID = c.lookupJobID
+			r.failedLookup(e.Code, "query_job")
+		} else {
+			r.Admission = "accepted"
+			if e.Code == "NOT_FOUND" {
+				r.Manual, r.Next = true, "verify_remote"
+			} else if !r.Manual {
+				r.Next = "query_job"
+			}
+		}
 	case protocol.IsSubmission(c.stage):
 		// Even a denied response can follow a committed job if authorization
 		// changed before publication. Only explicit pre-admission errors are safe.
 		switch e.Code {
-		case "REMOTE_STATE_UNKNOWN":
-			r.Admission = "unknown"
-		case "INVALID_ARGUMENT", "REDACTION_ALIAS_UNSAFE_CONTEXT", "REDACTION_ALIAS_UNKNOWN", "REDACTION_ALIAS_EXPIRED", "REDACTION_ALIAS_CAPACITY", "APP_NOT_RUNNING":
+		case "TRUST_REQUIRED", "SECRETS_LOCKED", "INVALID_ARGUMENT", "REDACTION_ALIAS_UNSAFE_CONTEXT", "REDACTION_ALIAS_UNKNOWN", "REDACTION_ALIAS_EXPIRED", "REDACTION_ALIAS_CAPACITY", "APP_NOT_RUNNING":
 		default:
-			r.Admission, r.Next = "unknown", "lookup_key"
+			r.Admission = "unknown"
+			if !r.Manual {
+				r.Next = "lookup_key"
+			}
 		}
-	case c.stage == "jobs.list" && c.operationKey != "":
-		r.Admission, r.Next = "unknown", "lookup_key"
+	case c.lookupByKey || c.stage == "jobs.list" && c.operationKey != "":
+		r.failedLookup(e.Code, "lookup_key")
 	case c.stage == "terminals.open" || c.stage == "terminals.attach":
 		if e.Code == "TERMINAL_ATTACH_UNKNOWN" || e.Code == "CONNECTION_UNAVAILABLE" || e.Code == "PROTOCOL_MISMATCH" {
 			r.Admission, r.Next = "unknown", "check_terminal"
@@ -67,15 +103,35 @@ func (c *cli) recovery(e *protocol.Error) recoveryInfo {
 	return r
 }
 
+// A failed lookup is never evidence of non-execution. Only transient
+// errors warrant repeating the read, never a submission or cancellation.
+func (r *recoveryInfo) failedLookup(code, read string) {
+	r.Admission = "unknown"
+	switch code {
+	case "JOB_PURGED", "NOT_FOUND", "IDEMPOTENCY_EXPIRED", "IDEMPOTENCY_CONFLICT":
+		r.Manual, r.Next = true, "verify_remote"
+	case "CONNECTION_UNAVAILABLE", "CORE_UNAVAILABLE", "BUSY", "RESOURCE_BUSY", "SUBMISSION_UNKNOWN":
+		r.Next = read
+	case "PROTOCOL_MISMATCH", "CAPABILITY_UNSUPPORTED":
+		r.Manual, r.Next = true, "check_desktop"
+	}
+}
+
+func needsRemoteVerification(job protocol.Job) bool {
+	return job.State == "unknown" || job.Error != nil && job.Error.Code == "REMOTE_STATE_UNKNOWN"
+}
+
 func (c *cli) jobRecovery(job protocol.Job) *recoveryInfo {
 	r := &recoveryInfo{Stage: c.stage, Admission: "accepted", JobID: job.ID, Next: "query_job"}
 	switch {
-	case job.State == "unknown":
+	case needsRemoteVerification(job):
 		r.Next, r.Manual = "verify_remote", true
 	case job.AuditWarning != nil:
 		r.Stage, r.Manual = "audit", true
+	case job.Error != nil && (job.Error.Code == "TRUST_REQUIRED" || job.Error.Code == "SECRETS_LOCKED"):
+		r.Next, r.Manual = "check_desktop", true
 	case job.State == "pending_approval":
-		r.Manual = true
+		r.Manual, r.WaitFor = true, "job_approval"
 	case !job.WaitTimedOut && (job.Terminal() || c.stage == "jobs.status"):
 		return nil
 	}
@@ -86,24 +142,32 @@ func outputRecovery(job protocol.Job, e *protocol.Error, cursor uint64) recovery
 	r := recoveryInfo{Stage: "jobs.output", Admission: "accepted", JobID: job.ID, After: &cursor, Next: "read_output"}
 	switch e.Code {
 	case "CURSOR_EXPIRED":
-		if first, ok := e.Details["first_available_seq"].(float64); ok && first >= 1 && first < 1<<64 {
+		first, ok := e.Details["first_available_seq"].(float64)
+		if ok && first >= 1 && first < 1<<64 && float64(uint64(first)) == first && uint64(first)-1 > cursor {
 			cursor = uint64(first) - 1
 		} else {
-			r.Next = "query_job"
+			r.Next, r.After = "report_unavailable", nil
 		}
-	case "OUTPUT_NOT_RETAINED", "REDACTION_CONTEXT_LOST", "JOB_PURGED", "INVALID_ARGUMENT", "QUOTA_EXCEEDED":
-		r.Next = "query_job"
-	case "REDACTION_MODEL_UNAVAILABLE", "WORKSPACE_AUTHORIZATION_REQUIRED", "WORKSPACE_ACCESS_DENIED", "PERMISSION_DENIED", "STORAGE_UNAVAILABLE":
+	case "OUTPUT_NOT_RETAINED", "REDACTION_CONTEXT_LOST", "INVALID_ARGUMENT", "QUOTA_EXCEEDED":
+		r.Next, r.After = "report_unavailable", nil
+	case "JOB_PURGED", "NOT_FOUND":
+		r.Next, r.Manual, r.After = "verify_remote", true, nil
+	case "SECRETS_LOCKED", "TRUST_REQUIRED", "REDACTION_MODEL_UNAVAILABLE", "WORKSPACE_AUTHORIZATION_REQUIRED", "WORKSPACE_ACCESS_DENIED", "PERMISSION_DENIED", "STORAGE_UNAVAILABLE":
 		r.Manual, r.Next = true, "check_desktop"
 	}
-	if job.State == "unknown" {
-		r.Manual, r.Next = true, "verify_remote"
+	if needsRemoteVerification(job) || e.Code == "REMOTE_STATE_UNKNOWN" {
+		r.Manual, r.Next, r.After = true, "verify_remote", nil
+	} else if job.State == "pending_approval" && !r.Manual {
+		r.Manual, r.WaitFor = true, "job_approval"
 	}
 	return r
 }
 
 func (r recoveryInfo) hint() string {
 	s := fmt.Sprintf("stage=%s admission=%s next_action=%s", r.Stage, r.Admission, r.Next)
+	if r.WaitFor != "" {
+		s += " wait_for=" + r.WaitFor
+	}
 	if r.Manual {
 		s += "；需要人工处理"
 	}
@@ -112,8 +176,14 @@ func (r recoveryInfo) hint() string {
 		s += "；结果未知，请先核验远端，勿重跑"
 	case "query_job":
 		s += "；查询 wingsh job " + r.JobID + "，勿重跑"
+	case "report_unavailable":
+		s += "；输出无法继续读取，请报告缺失，勿重跑"
 	case "read_output":
 		s += fmt.Sprintf("；续读 wingsh job %s --after %d，勿重跑", r.JobID, *r.After)
+	case "query_secret_request":
+		s += "；在「AI 审批 → 待处理」审阅后，用 wingsh secrets list 在原范围查询 --request-id " + r.RequestID
+	case "lookup_secret_request":
+		s += "；用 wingsh secrets list 在原范围提供原 --idempotency-key 和 --file 只读核对，勿重复申请"
 	case "lookup_key":
 		s += "；用 wingsh jobs --idempotency-key 查询原键，勿重跑"
 	case "read_screen":

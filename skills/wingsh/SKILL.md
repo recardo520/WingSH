@@ -65,9 +65,15 @@ wingsh secrets request HOST --file requirements.json --idempotency-key REQUEST_K
 wingsh secrets list HOST --environment production --request-id REQUEST_ID --json
 ```
 
-Only the exact request's top-level `ready` means this scope is granted. It can return without a request ID. A host inventory item's `ready` can refer to another target. `configured` after a targeted request means **saved only**: stop. For `rejected`, `revoked` or `missing`, stop. Recover a lost receipt using the identical manifest and original key, never a new request or another tool.
+Only `scope=exact_target` with `target_granted=true` confirms the requested scope, not execution. Never infer consent from a host summary or a missing field. Stop on saved-only, rejected, revoked or missing results.
 
-**Execute an explicitly requested operation.** Use a saved key directly. Do not request a separate grant first: the job handles first-use consent and the host policy in one review. If the user wants both setup and execution and a key is absent, add `--provision-purpose 'purpose'` to the operation (before `--` for sudo). Desktop collects missing dotenv text, whole files or sudo passwords in that review. Save only cancels execution. Never resubmit after cancellation or denial.
+**Lost request receipt:** prefer `--request-id` if known. Otherwise use `secrets list` with the original key, identical manifest and same scope (omit HOST for local). If unconfirmed, stop for desktop verification. Never repeat `secrets request` to recover.
+
+```sh
+wingsh secrets list HOST --environment production --idempotency-key REQUEST_KEY --file requirements.json --json
+```
+
+**Execute an explicitly requested operation.** Use a saved key directly. Do not request a separate grant first: the job handles first-use consent and the host policy in one review. If the user wants both setup and execution and a key is absent, add `--provision-purpose 'purpose'` to the operation (before `--` for sudo). Desktop collects missing dotenv text, whole files or sudo passwords in that review. If `state=cancelled` and `termination_reason=secrets_saved_only` (inside `job` on synchronous receipts), report “saved locally, not executed”. Do not infer storage from cancellation alone. Never resubmit after cancellation or denial.
 
 ```sh
 wingsh secrets apply HOST --environment production --env /srv/shop/.env --set API_TOKEN=PAY_TOKEN --idempotency-key ENV_KEY --json
@@ -108,8 +114,8 @@ wingsh file put HOST /srv/releases/app.tar.gz --file PACKAGE --binary --idempote
 wingsh file rollback HOST CHANGE_ID --idempotency-key ROLLBACK_KEY --json
 ```
 
-- Text: UTF-8 up to 256 KiB. Use a nonempty single-file unified diff with exact context. Skip unchanged files. `put` creates or fully replaces; new files default to `0600`. Guard existing text writes with the remote `sha256`, never a hash of redacted text.
-- `--out` creates a new local copy instead of returning text. Use `remote_sha256` for writes, not `saved_sha256`. Binary downloads require `--binary --out`, are limited to 16 MiB and are blocked for privacy-protected hosts.
+- Text: UTF-8 up to 256 KiB. Use a nonempty single-file unified diff with exact context. Skip unchanged files. `put` creates or fully replaces; new files default to `0600`. Use `remote_sha256` as `--if-sha256` for existing text, never a hash of redacted text.
+- `--out` creates a new local copy instead of returning text. `saved_sha256` verifies only the local copy. Binary downloads require `--binary --out`, are limited to 16 MiB and are blocked for privacy-protected hosts.
 - Wait for each write job. On `FILE_CONFLICT`, check the original job, re-read and compare; never drop the hash guard. For an authorized text rollback use the original `file_apply.change_id`, not `job_id`. Verify the restored hash. Never use shell writes or binary upload to evade edit checks.
 - `put --binary` uploads an artifact, not a deployment or a backed-up text edit. Resume interrupted staging only if confirmed unsubmitted, using identical bytes and the original key. Otherwise track the original job.
 
@@ -125,8 +131,9 @@ wingsh term send --id TERMINAL_ID --line 'pwd' --json
 wingsh term screen --id TERMINAL_ID --wait --idle 300ms --timeout 10s --json
 ```
 
+- Before the first terminal operation with an unfamiliar CLI, check `wingsh version --json` for `private-terminal-leases` in `capabilities`. If absent, stop and ask to update: older versions may print control credentials.
 - Identify the terminal first. Numbers can be reused; prefer IDs. Read an accessible screen without taking control. History is read-only. Attach for input only when needed. `busy`: do not preempt. `locked`: stop. Only `auto` permits a new AI terminal; never close a human terminal.
-- `attach` and `open` select the terminal unless `--no-use`. `--line` adds Enter; `--text`, `--stdin` and `--file` send exact input (max 64 KiB). Never guess or transfer an input lease.
+- `attach` and `open` select the terminal unless `--no-use`. `--line` adds Enter; `--text`, `--stdin` and `--file` send exact input (max 64 KiB). The CLI manages leases privately. After `--no-use`, select the terminal with `term screen --id` in the same session. Never request or pass a lease.
 - On human takeover, stop input and do not read sensitive screens or history. Wait for **Let AI continue** (让 AI 继续) in Desktop, not Enter or a chat message. Then read the new safe screen before acting. Never replay input from an earlier `write_epoch`.
 - After an error or timeout, inspect `input` and the current screen when allowed. Input may already have reached the remote process. Do not resend. On `INPUT_OWNER_MISMATCH` or `TERMINAL_STATE_CHANGED`, stop old input and check ownership before reading again. Silence does not mean success.
 
@@ -136,11 +143,10 @@ Parse JSON even on nonzero exit. An exit code alone cannot distinguish remote fa
 
 | Response | Read |
 | --- | --- |
-| Synchronous `run` or `job` without `--cancel` | `job.job_id`, `job.state`, `job.wait_timed_out`, `job.error`. Handle `output` and `output_error` separately. |
-| `run --async`, file writes, `secrets apply`, cancellation | Top-level `job_id` and `state`. A receipt is not proof of success. |
-| `inspect`, even single-host or async | Array. Each row has its own `state`, optional `job_id`, `idempotency_key`, `error_code`, `output_error` and `recovery`. |
-| `jobs` | `items`; continue with `--page-token` using `next_page_token`. |
-| Request error | `error.code` and `recovery`. Preserve any receipt even if reading the result failed. |
+| Job receipt, synchronous or async | Top-level `job_id` and `state`. For synchronous results check `job.wait_timed_out`, `job.error` and evidence in `job`. Read `output_error` separately. |
+| `inspect` | Array, even for one host. Per row, check `state`, `job_id`, `wait_timed_out`, `remote_exit_code`, `termination_reason` and `recovery`. Keep `error_code`/`error` separate from `output_error`. `not_started` is not a remote failure; reconcile unknown admission by the row's key. |
+| `jobs` | `items`; use `next_page_token` with `--page-token`. |
+| Request error | `error.code` and `recovery`. Keep any receipt. |
 
 ```sh
 wingsh job JOB_ID --wait --timeout 60s --json
@@ -149,15 +155,18 @@ wingsh jobs --host HOST --idempotency-key ORIGINAL_KEY --json
 wingsh job JOB_ID --cancel --json
 ```
 
-- `pending_approval`: wait for review in **AI Approvals → Pending** (AI 审批 → 待处理). A wait timeout does not cancel the job. Keep waits bounded; report the ID if blocked. Cancel only when requested. `cancel_delivered` does not prove remote termination.
+- While the command is live, relay only actual `wait_for=...` prompts (including `terminal_approval` for attach) and keep waiting. After return, follow the final JSON: resolve `recovery.wait_for` before `next_action`. Approvals are in **AI Approvals → Pending** (AI 审批 → 待处理); authentication stays in Desktop.
+- A wait timeout does not cancel the job. Keep waits bounded; report the ID if blocked. Cancel only when requested. `cancel_delivered` does not prove remote termination.
 - Only `succeeded` permits dependent steps. `failed`, `rejected`, `expired` or `cancelled`: stop dependent work. A job in `unknown` or `REMOTE_STATE_UNKNOWN` needs manual verification, not a retry.
-- Read `recovery.stage`, `admission` and `next_action`. `not_submitted`: correct the cause first. `accepted`: follow the receipt. `unknown`: reconcile without replay. Respect `manual_required`; `retryable` alone never permits repeating a write.
+- Read `recovery.stage`, `admission` and `next_action`. `not_submitted`: correct the cause first. `accepted`: follow the receipt. `unknown`: reconcile without replay. Respect `manual_required`; stop on unknown actions. `retryable` alone never permits repeating a write.
 
 | Next action | What to do |
 | --- | --- |
+| `query_secret_request` / `lookup_secret_request` | Read the original request by ID / by key and manifest (see Project secrets). |
 | `query_job` / `lookup_key` | Use the original job ID or look up the original host and key. An empty lookup or `JOB_PURGED` does not prove non-execution. Stop and ask for manual verification of the remote effect. Do not resubmit with the same or a new key while uncertain. |
 | `read_output` | For `has_more` or `preparing` continue from `recovery.next_after` or the output page's `next_after`. On `CURSOR_EXPIRED` use the suggested cursor and disclose the gap. If output was not retained or privacy context was lost, report the limit. Never rerun for missing output. |
-| `read_screen` / `check_terminal` | Check terminal ID and ownership, then read the screen if permitted. For `TERMINAL_ATTACH_UNKNOWN` only retry attachment to the same target and session. Never replay input. |
+| `report_unavailable` | Report the known job state and missing output. Stop reading; do not poll the same job for lost output or repeat the operation. |
+| `read_screen` / `check_terminal` | Check terminal ID and ownership, then read the screen if permitted. For `TERMINAL_ATTACH_UNKNOWN` check the same session and target only. Stop on cancellation, expiry, revocation or denial. Never replay input. |
 | `check_request` / `check_desktop` | Correct invalid parameters or ask for the specific desktop action. Respect denials. Preserve the receipt on an audit or storage warning. |
 | `refresh_alias` | Reread the original protected output for a fresh alias. |
 | `verify_remote` | Pause for manual verification of the remote outcome. |
@@ -165,8 +174,9 @@ wingsh job JOB_ID --cancel --json
 ## Identity, access and privacy
 
 - WingSH Desktop must be running. The CLI detects the caller and conversation; omit `--caller` (audit label, not identity). Only on `SESSION_REQUIRED` without an existing identity, choose one unique `--session NAME` (1–64 ASCII letters, digits, underscores or hyphens) and keep it for that conversation. Never share between agents.
-- Desktop verifies the directory on first access. If WingSH requests project access, ask the user to choose the intended project in **AI Approvals → Pending → Session access** (AI 审批 → 待处理 → 会话授权). This does not approve a job or grant secret writes. Changing directories does not switch an authorized session's project. `wingsh workspaces --json` shows authorized scope. `--workspace` and `--all` cannot expand it. Never change identity, directory or flags to bypass a denial.
+- Run the intended operation directly. `status` does not check the directory; `wingsh workspaces --json` resolves scope. Project access does not grant writes. Never change identity, directory or flags to bypass a denial.
 - Connections are selected automatically. Do not routinely run `connect`, `status` or `help`. Diagnose CLI syntax with `wingsh help`, version with `wingsh version --json`, desktop availability with `wingsh status --json`. If `--connection ID` was pinned, never silently switch targets. Use `wingsh connect HOST --json` or `wingsh disconnect HOST_OR_CONNECTION --json` only for connection management.
+- On missing commands, unexpected fields or protocol errors, check `wingsh status --json`. `build_match=false` means CLI and Desktop differ. Missing is unverified, not a match. Compare `cli_capabilities` (e.g. `agent-recovery-v1`) with Desktop `capabilities` (e.g. `secret-request-lookup` for lost receipts). If support is missing, stop the affected operation and request an update via Desktop → AI Setup (AI 接入), then reload the Skill. Never replay a write to test compatibility.
 - Preserve complete `sx-` aliases in redacted content. Only domain and IP aliases can cross protected hosts. Other aliases stay on the source host. Preview/report placeholders are not reusable. A vault key is not a privacy alias.
 - `REDACTION_ALIAS_UNSAFE_CONTEXT`: for an allowed non-vault alias in a `run` script use `--env KEY=ALIAS` or `--env-file` (JSON string map) and quote `"$KEY"` in the script. Never use `eval` or a second shell to interpret it. Send terminal aliases whole. For buffered input, check `accepted_bytes`, `written_bytes` and `buffered_bytes` before supplying only a known missing suffix.
 - `model_partial=true` means some content had rules-only filtering. Never assume all secrets were removed. Do not forward sensitive output, use raw/ANSI/encoding to bypass filtering, or disable protection. On privacy changes retry only the read; on model or keychain failure pause for desktop action.

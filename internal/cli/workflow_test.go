@@ -366,7 +366,7 @@ func TestCLITermAttachWaitReadOnlyAndCancel(t *testing.T) {
 			return defaultRPC(r)
 		})
 		out, errOut := invoke(t, dir, "", 0, "--json", "--caller", "codex", "term", "attach", "host_a#5")
-		if polls != 2 || cancels != 0 || strings.Contains(errOut, "secret-attach-token") || !strings.Contains(out, `"granted_mode":"control"`) || !strings.Contains(out, `"attached #5"`) {
+		if polls != 2 || cancels != 0 || strings.Count(errOut, "wait_for=terminal_approval") != 1 || strings.Contains(out+errOut, "secret-attach-token") || strings.Contains(out+errOut, "lease-5") || !strings.Contains(out, `"granted_mode":"control"`) || !strings.Contains(out, `"attached #5"`) {
 			t.Fatalf("attach flow mismatch: polls=%d cancels=%d out=%q err=%q", polls, cancels, out, errOut)
 		}
 		c := &cli{dir: dir, session: "default"}
@@ -454,6 +454,9 @@ func TestCLIAttachFirstScreenFailureStillReportsGrantedControl(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
 		t.Fatal(err, out.String())
 	}
+	if strings.Contains(out.String()+diagnostic.String(), "bound-lease") || strings.Contains(diagnostic.String(), "wait_for=terminal_approval") {
+		t.Fatal("exposed a lease or announced non-pending approval")
+	}
 	if code == 0 || attaches != 1 || result.Terminal.ID != "attached" || result.Mode != "control" || result.Error == nil || result.Error.Code != "REDACTION_MODEL_UNAVAILABLE" || !strings.Contains(result.Error.Message, "首屏读取失败") {
 		t.Fatal("lost successful grant on failed screen", code, attaches, out.String())
 	}
@@ -491,5 +494,62 @@ func TestCLICancelAfterApprovalReportsAndRetainsOriginalGrant(t *testing.T) {
 	saved, err := c.loadSession()
 	if err != nil || saved.Terminal != view.ID || saved.InputLease != view.InputLease {
 		t.Fatal("cancel discarded approved session", saved, err)
+	}
+}
+
+func TestConnectionWaitOnlyReportsRealBlocks(t *testing.T) {
+	for _, mode := range []string{"automatic", "authentication", "approval", "batch"} {
+		t.Run(mode, func(t *testing.T) {
+			polls, writes := 0, 0
+			dir, _ := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
+				switch r.Method {
+				case "connections.list":
+					return protocol.Page[protocol.Connection]{}, nil
+				case "connections.ensure":
+					polls++
+					v := protocol.ConnectRequestResult{Request: protocol.ConnectRequestItem{RequestID: "creq", State: "approved_auto"}, ResumeToken: "hidden-token"}
+					conn := &protocol.Connection{HostID: "host_a", ID: "conn_a", State: "ready"}
+					v.Connection = conn
+					if polls <= 2 {
+						switch mode {
+						case "automatic":
+							conn.State = "connecting"
+						case "authentication":
+							conn.State = "awaiting_user_action"
+						default:
+							v.Request.State = "pending"
+							v.Connection = nil
+						}
+					}
+					return v, nil
+				case "jobs.start":
+					writes++
+					return protocol.Job{ID: "j", HostID: "host_a", State: "running"}, nil
+				}
+				return defaultRPC(r)
+			})
+			args := []string{"run", "host_a", "true", "--async", "--json"}
+			if mode == "batch" {
+				args = []string{"inspect", "host_a", "disk", "--async", "--json"}
+			}
+			out, meta := invoke(t, dir, "", 0, args...)
+			if !json.Valid([]byte(out)) || strings.Contains(out+meta, "hidden-token") || writes != 1 || polls != 3 {
+				t.Fatal(out, meta)
+			}
+			switch mode {
+			case "automatic":
+				if strings.Contains(meta, "人工") || strings.Contains(meta, "wait_for=") {
+					t.Fatal(meta)
+				}
+			case "authentication":
+				if strings.Count(meta, "wait_for=connection_auth") != 1 || strings.Contains(meta, "connection_approval") {
+					t.Fatal(meta)
+				}
+			default:
+				if strings.Count(meta, "wait_for=connection_approval") != 1 || strings.Contains(meta, "connection_auth") {
+					t.Fatal(meta)
+				}
+			}
+		})
 	}
 }

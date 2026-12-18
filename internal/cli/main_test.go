@@ -656,7 +656,7 @@ func TestStatusTextExplainsProjectAuthorizationAndOmitsAliasInstructions(t *test
 			return defaultRPC(r)
 		})
 		out, diagnostic := invoke(t, dir, "", 0, "status")
-		if !strings.Contains(out, "项目授权：当前 AI 会话未授权") || !strings.Contains(out, "在目标项目目录运行 wingsh ls") {
+		if !strings.Contains(out, "尚未检查项目目录") || strings.Contains(out, "请求桌面授权") {
 			t.Fatal("status omitted next step", out)
 		}
 		if diagnostic != "" || strings.Contains(out, "sx-") {

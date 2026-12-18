@@ -230,7 +230,7 @@ func TestWorkspacePendingAuthorizationContinuesOriginalCommandOnce(t *testing.T)
 		return protocol.WorkspaceAccessResult{State: "approved", Workspace: f.workspace}, nil
 	}
 	_, meta := invoke(t, dir, "", 0, "ls", "--caller", "codex")
-	if !strings.Contains(meta, "等待 WingSH 桌面授权") {
+	if strings.Count(meta, "wait_for=workspace_approval") != 1 || !strings.Contains(meta, "等待 WingSH 桌面授权") {
 		t.Fatal(meta)
 	}
 	calls := 0

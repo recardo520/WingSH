@@ -21,13 +21,14 @@ func (c *cli) ensureConnectionFor(host, method, key string, timeout time.Duratio
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	started := false
+	lastWait := ""
 	for {
 		if ctx.Err() != nil {
 			if method == "connections.open" && !c.json {
-				fmt.Fprintln(c.errOut, "连接等待已结束；请在桌面处理信任或认证后重新连接")
+				fmt.Fprintln(c.errOut, "连接等待已结束，未确认连接就绪")
 				return protocol.Connection{}, exit(124)
 			}
-			return protocol.Connection{}, protocol.Fail("CONNECT_REQUEST_EXPIRED", "连接等待结束；原操作未提交，请检查桌面后使用原幂等键继续")
+			return protocol.Connection{}, protocol.Fail("CONNECT_REQUEST_EXPIRED", "连接等待结束；本次操作未提交，不会自动继续")
 		}
 		var result protocol.ConnectRequestResult
 		if err := c.call("connections.ensure", p, &result, 10*time.Second); err != nil {
@@ -38,7 +39,6 @@ func (c *cli) ensureConnectionFor(host, method, key string, timeout time.Duratio
 			p.ResumeToken = result.ResumeToken
 			started = true
 			c.connectRequest = &p
-			fmt.Fprintln(c.errOut, "connect_request_id="+p.RequestID+"；连接、指纹或认证需要人工处理时，请在 WingSH 桌面继续")
 		}
 		if result.Error != nil {
 			return protocol.Connection{}, result.Error
@@ -65,6 +65,22 @@ func (c *cli) ensureConnectionFor(host, method, key string, timeout time.Duratio
 				return conn, protocol.Fail("CONNECTION_UNAVAILABLE", "连接失败，请在桌面检查后使用原幂等键继续")
 			}
 		}
+		wait := ""
+		switch {
+		case result.Request.State == "pending":
+			wait = "wait_for=connection_approval 请在 WingSH 桌面审批连接"
+		case result.Connection != nil && result.Connection.State == "awaiting_user_action":
+			wait = "wait_for=connection_auth 请在 WingSH 桌面处理连接信任或认证"
+		}
+		if wait != "" && wait != lastWait {
+			message := "connect_request_id=" + p.RequestID + " " + wait
+			if c.connectionProgress != nil {
+				c.connectionProgress(message)
+			} else {
+				fmt.Fprintln(c.errOut, message)
+			}
+		}
+		lastWait = wait
 		timer := time.NewTimer(250 * time.Millisecond)
 		select {
 		case <-ctx.Done():

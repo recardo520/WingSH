@@ -50,7 +50,7 @@ func (c *cli) resolveWorkspace(explicit bool) error {
 			return protocol.Fail("PROTOCOL_MISMATCH", "核心未返回有效的项目授权状态")
 		}
 		if !announced {
-			fmt.Fprintln(c.errOut, "等待 WingSH 桌面授权：请在「AI 审批 → 会话授权」中选择项目，授权后将继续原操作。")
+			fmt.Fprintln(c.errOut, "wait_for=workspace_approval 等待 WingSH 桌面授权：请在「AI 审批 → 待处理 → 会话授权」中选择项目。等待期间批准将继续原操作，请勿重复提交。")
 			announced = true
 		}
 		timer := time.NewTimer(500 * time.Millisecond)
@@ -60,7 +60,7 @@ func (c *cli) resolveWorkspace(explicit bool) error {
 			return c.ctx.Err()
 		case <-deadline.C:
 			timer.Stop()
-			return protocol.Fail("WORKSPACE_AUTHORIZATION_REQUIRED", "项目授权等待已超时；原操作未提交，请在 WingSH 桌面授权后重试")
+			return protocol.Fail("WORKSPACE_AUTHORIZATION_REQUIRED", "项目授权等待已结束；本次操作未提交，不会自动继续，请在桌面核对会话状态")
 		case <-timer.C:
 		}
 	}

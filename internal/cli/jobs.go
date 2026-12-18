@@ -47,7 +47,10 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 		fs.BoolVar(&stdin, "stdin", false, "从 stdin 读取脚本")
 		fs.StringVar(&interpreter, "interpreter", "/bin/sh", "解释器绝对路径；支持系统 sh/bash/python3，脚本经 stdin 传输，用户读取 stdin 得到 EOF")
 		fs.StringVar(&cwd, "cwd", "", "远端绝对目录")
-		fs.Func("env", "环境变量 KEY=VALUE，可重复；敏感原值请使用 --env-file", func(value string) error { envOptions = append(envOptions, value); return nil })
+		fs.Var(repeatableFlag(func(value string) error {
+			envOptions = append(envOptions, value)
+			return nil
+		}), "env", "环境变量 KEY=VALUE，可重复；敏感原值请使用 --env-file")
 		fs.StringVar(&envFile, "env-file", "", "环境 JSON 对象")
 		fs.StringVar(&key, "idempotency-key", "", "提交幂等键，默认自动生成")
 		fs.BoolVar(&async, "async", false, "提交后立即返回")
@@ -81,6 +84,18 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 			var page protocol.Page[protocol.Job]
 			if err := c.call("jobs.list", protocol.ListParams{WorkspaceID: c.workspaceID(), HostID: host, State: state, IdempotencyKey: key, Limit: limit, PageToken: pageToken}, &page, 10*time.Second); err != nil {
 				return err
+			}
+			// An empty exact lookup is not proof that the operation never ran.
+			if c.lookupByKey && len(page.Items) == 0 && page.NextPageToken == "" && pageToken == "" && state == "" {
+				recovery := recoveryInfo{Stage: "jobs.list", Admission: "unknown", Key: key, Next: "verify_remote", Manual: true}
+				page.Redacted = page.Redacted || c.redacted
+				return c.emit(struct {
+					protocol.Page[protocol.Job]
+					Recovery recoveryInfo `json:"recovery"`
+				}{page, recovery}, func() error {
+					_, err := fmt.Fprintln(c.errOut, recovery.hint())
+					return err
+				})
 			}
 			return c.emit(page, func() error {
 				if len(page.Items) == 1 && page.Items[0].AuditWarning != nil {
@@ -285,7 +300,7 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 		}
 		if wait && job.AuditWarning == nil && !job.Terminal() {
 			if job.State == "pending_approval" {
-				fmt.Fprintf(c.errOut, "等待桌面审批（最长 %s）…\n", waitTimeout)
+				fmt.Fprintf(c.errOut, "wait_for=job_approval 等待桌面审批（最长 %s）…\n", waitTimeout)
 			}
 			if err := c.call("jobs.wait", protocol.ListParams{ID: job.ID, WorkspaceID: c.workspaceID(), TimeoutMS: waitTimeout.Milliseconds()}, &job, waitTimeout); err != nil {
 				return err
@@ -388,7 +403,7 @@ func (c *cli) showJobUntil(job protocol.Job, after uint64, raw, settle bool, emi
 			// Buffered JSON has not been published. Never resume past bytes
 			// discarded because of a privacy, authorization or model failure.
 			keep := !first && recovery.Next == "read_output" && failure.Code != "REDACTION_CONFIG_CHANGED"
-			if c.json && !keep && failure.Code != "CURSOR_EXPIRED" {
+			if c.json && !keep && recovery.After != nil && failure.Code != "CURSOR_EXPIRED" {
 				recovery.After = &after
 			}
 			code := outputReadExitCode(job)
@@ -398,7 +413,7 @@ func (c *cli) showJobUntil(job protocol.Job, after uint64, raw, settle bool, emi
 			if c.json {
 				result := jobResult{Job: job, OutputError: failure, Recovery: &recovery}
 				switch failure.Code {
-				case "WORKSPACE_AUTHORIZATION_REQUIRED", "WORKSPACE_ACCESS_DENIED", "PERMISSION_DENIED", "REDACTION_CONFIG_CHANGED", "REDACTION_MODEL_UNAVAILABLE":
+				case "SECRETS_LOCKED", "TRUST_REQUIRED", "WORKSPACE_AUTHORIZATION_REQUIRED", "WORKSPACE_ACCESS_DENIED", "PERMISSION_DENIED", "REDACTION_CONFIG_CHANGED", "REDACTION_MODEL_UNAVAILABLE":
 					// The earlier status projection can itself contain a path,
 					// target address or diagnostic no longer safe to publish.
 					result.Job = protocol.Job{ID: job.ID, State: job.State, RemoteExitCode: job.RemoteExitCode, WaitTimedOut: job.WaitTimedOut, Redacted: true}
