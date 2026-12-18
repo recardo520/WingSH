@@ -9,6 +9,7 @@ import {
   encodeBytesToBase64,
   errorText,
   isMac,
+  readClipboardText,
   type TerminalView,
 } from "../../api";
 import {
@@ -247,10 +248,30 @@ export function useTerminalXterm({
     [drainWriteQueue],
   );
 
-  const pasteIntoTerminal = useCallback((text: string) => {
-    if (!text) return;
-    if (ownerRef.current !== "human" || stateRef.current !== "ready") return;
-    termRef.current?.paste(text);
+  const pasteFromClipboard = useCallback(async () => {
+    const term = termRef.current;
+    const canPaste = () =>
+      termRef.current === term &&
+      visibleRef.current &&
+      ownerRef.current === "human" &&
+      stateRef.current === "ready";
+    if (!term || !canPaste()) return;
+
+    // WebKit prompts for a second click when reading via the web Clipboard API.
+    let text: string;
+    try {
+      text = await readClipboardText();
+    } catch (err) {
+      if (canPaste()) {
+        onErrorRef.current(
+          message("读取剪贴板失败：{error}", "Failed to read clipboard: {error}", {
+            error: backendMessage(errorText(err)),
+          }),
+        );
+      }
+      return;
+    }
+    if (text && canPaste()) term.paste(text);
   }, []);
 
   const focusTerminal = useCallback(() => {
@@ -341,22 +362,10 @@ export function useTerminalXterm({
         }
         void onCopyRef.current(sel, message("已复制终端选区", "Copied terminal selection"));
       },
-      paste: () => {
-        if (ownerRef.current !== "human" || stateRef.current !== "ready") return;
-        void navigator.clipboard
-          .readText()
-          .then((text) => pasteIntoTerminal(text))
-          .catch((err) =>
-            onErrorRef.current(
-              message("读取剪贴板失败：{error}", "Failed to read clipboard: {error}", {
-                error: backendMessage(errorText(err)),
-              }),
-            ),
-          );
-      },
+      paste: pasteFromClipboard,
     });
     return () => registerHandle(terminal.id, null);
-  }, [terminal.id, registerHandle, openSearch, pasteIntoTerminal]);
+  }, [terminal.id, registerHandle, openSearch, pasteFromClipboard]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -498,18 +507,7 @@ export function useTerminalXterm({
         : event.ctrlKey && event.shiftKey && !event.altKey && key === "v";
       if (pasteChord) {
         event.preventDefault();
-        if (ownerRef.current === "human" && stateRef.current === "ready") {
-          void navigator.clipboard
-            .readText()
-            .then((text) => pasteIntoTerminal(text))
-            .catch((err) =>
-              onErrorRef.current(
-                message("读取剪贴板失败：{error}", "Failed to read clipboard: {error}", {
-                  error: backendMessage(errorText(err)),
-                }),
-              ),
-            );
-        }
+        void pasteFromClipboard();
         return false;
       }
       return true;
@@ -546,7 +544,7 @@ export function useTerminalXterm({
   }, [
     terminal.id,
     sendInput,
-    pasteIntoTerminal,
+    pasteFromClipboard,
     syncSize,
     clearWriteQueue,
     openSearch,
@@ -596,7 +594,7 @@ export function useTerminalXterm({
     sizeSyncGateRef,
     syncSize,
     resizeError,
-    pasteIntoTerminal,
+    pasteFromClipboard,
     focusTerminal,
     clearTerminal,
     search,

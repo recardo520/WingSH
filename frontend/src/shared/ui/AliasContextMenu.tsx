@@ -16,22 +16,18 @@ export function AliasContextMenu({ children, onInspectAlias, onCopySelection, ge
   onInspectAlias?: (alias: string) => void;
 }) {
   const { t } = useI18n();
-  const [alias, setAlias] = useState("");
   const [selection, setSelection] = useState("");
   if (!onInspectAlias) return children;
+  const alias = selectedPrivacyAlias(selection);
   return (
     <ContextMenu.Root onOpenChange={(open) => {
-      if (open) {
-        const text = getSelection ? getSelection() : window.getSelection()?.toString() ?? "";
-        setSelection(text);
-        setAlias(selectedPrivacyAlias(text));
-      }
+      setSelection(open ? (getSelection?.() ?? window.getSelection()?.toString() ?? "") : "");
     }}>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className="ctx-menu" collisionPadding={8}>
-          {onCopySelection && <ContextMenu.Item className="ctx-item" disabled={!selection} onSelect={() => onCopySelection(selection)}>{t("复制选中内容", "Copy selection")}</ContextMenu.Item>}
-          <ContextMenu.Item className="ctx-item" disabled={!alias} onSelect={() => {
+        <ContextMenu.Content className="popover-menu radix-popover-surface" collisionPadding={8}>
+          {onCopySelection && <ContextMenu.Item className="popover-item" disabled={!selection} onSelect={() => onCopySelection(selection)}>{t("复制选中内容", "Copy selection")}</ContextMenu.Item>}
+          <ContextMenu.Item className="popover-item" disabled={!alias} onSelect={() => {
             if (alias) onInspectAlias(alias);
           }}>{t("查看脱敏详情", "View redaction details")}</ContextMenu.Item>
         </ContextMenu.Content>

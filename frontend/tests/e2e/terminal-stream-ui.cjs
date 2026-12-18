@@ -18,6 +18,7 @@ f.resize=(columns,rows)=>{f.columns=columns;f.rows=rows;f.epoch++;f.events.push(
 export const Events={On:(_,fn)=>{f.listeners.push(fn);return()=>{f.listeners=f.listeners.filter(x=>x!==fn)}}};
 export const Call={ByName:async(full,...args)=>{
  const method=full.split('.').at(-1);f.calls.push({method,args});
+ if(full==='Clipboard.Text')return f.readClipboard();
  if (method === 'SetLanguage') return;
  if(method==='Snapshot')return {snapshot:{hosts:[host],workspaces:[],connections:[{id:'c1',host_id:'h1',state:'ready'}],jobs:[],pending_approvals:[],approval_grants:[],trust:[],authentication:[],deleted_hosts:[],privacy:{mode:'rules',scope:'all',revision:1+f.privacyHits,session_hits:f.privacyHits},sleep_held:false},notification_notice:''};
  if(method==='Terminals')return {items:[structuredClone(terminal)]};
@@ -102,6 +103,49 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    f.append('\r\n'+Array.from({length:240},(_,i)=>'HISTORY-'+String(i).padStart(4,'0')).join('\r\n')+'\r\n');
   });
   await expectText('HISTORY-0239');assert.ok((await text()).includes('HISTORY-0000'));
+  // xterm selections do not trigger a React render. Read the current selection on each menu open.
+  const screen=page.locator('.terminal-keepalive:not([hidden]) .xterm-screen');
+  const copyItem=page.getByRole('menuitem',{name:'复制选中内容'});
+  const selected=await page.evaluate(()=>{
+   const f=window.terminalStreamFixture;
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{f.copied=value}}});
+   f.term.select(0,f.term.buffer.active.viewportY+1,12);
+   return f.term.getSelection();
+  });
+  assert.match(selected,/HISTORY-/);
+  await screen.click({button:'right',position:{x:20,y:30}});
+  await copyItem.waitFor();
+  assert.ok(await copyItem.isEnabled());
+  const menu=page.getByRole('menu');
+  assert.match(await menu.evaluate(el=>getComputedStyle(el).backgroundColor),/^rgb\(/);
+  await copyItem.click();
+  assert.equal(await page.evaluate(()=>window.terminalStreamFixture.copied),selected);
+  await page.evaluate(()=>window.terminalStreamFixture.term.clearSelection());
+  // Right-clicking a word can select it on macOS. Use blank cells here.
+  await screen.click({button:'right',position:{x:300,y:30}});
+  await copyItem.waitFor();
+  assert.ok(await copyItem.isDisabled());
+  // The web clipboard has no readText. Only the desktop bridge may supply paste data.
+  const pasteKey=await page.evaluate(()=>/Mac/.test(navigator.platform))?'Meta+v':'Control+Shift+v';
+  const input=page.locator('.terminal-keepalive:not([hidden]) textarea.xterm-helper-textarea');
+  const writes=()=>page.evaluate(()=>window.terminalStreamFixture.calls
+   .filter(c=>c.method==='TerminalWrite').map(c=>c.args[0].data));
+  await page.evaluate(()=>{window.terminalStreamFixture.readClipboard=()=>'菜单粘贴'});
+  await page.getByRole('menuitem',{name:'粘贴到终端'}).click();
+  await menu.waitFor({state:'hidden'});
+  await expectText('菜单粘贴');
+  await input.focus();
+  await page.evaluate(()=>{window.terminalStreamFixture.readClipboard=()=>''});
+  await page.keyboard.press(pasteKey);
+  await page.evaluate(()=>{window.terminalStreamFixture.readClipboard=()=>{throw Error('fixture clipboard denied')}});
+  await page.keyboard.press(pasteKey);
+  await page.getByRole('alert').filter({hasText:'fixture clipboard denied'}).waitFor();
+  await page.evaluate(()=>{window.terminalStreamFixture.readClipboard=()=>'快捷键粘贴'});
+  await page.keyboard.press(pasteKey);
+  await expectText('快捷键粘贴');
+  assert.equal(await page.evaluate(()=>window.terminalStreamFixture.calls.filter(c=>c.method==='Text').length),4);
+  const pasted=['菜单粘贴','快捷键粘贴'].map(s=>Buffer.from(s).toString('base64'));
+  assert.deepEqual(await writes(),pasted);
   const baseline=await page.evaluate(()=>window.terminalStreamFixture.resets);
   const initialScreens=await page.evaluate(()=>window.terminalStreamFixture.calls.filter(c=>c.method==='TerminalRead'&&c.args[0].format==='screen').length);
   // A real viewport resize must retain normal-screen scrollback.
@@ -136,7 +180,6 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.ok(paginated.includes('HISTORY-0000'));
   assert.ok(await page.evaluate(()=>window.terminalStreamFixture.calls.filter(c=>c.method==='TerminalRead'&&c.args[0].format==='raw').every(c=>c.args[0].wait&&c.args[0].idle_ms===0)));
   // Exercise the actual search UI against content that left the viewport.
-  const input=page.locator('.terminal-keepalive:not([hidden]) textarea.xterm-helper-textarea');
   await input.focus();
   await page.keyboard.press(await page.evaluate(()=>/Mac/.test(navigator.platform))?'Meta+f':'Control+f');
   const search=page.getByRole('search',{name:'终端输出搜索'});
@@ -170,8 +213,18 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const session=page.locator('.host-session-wrap:not([hidden])');
   await session.locator('.session-strip').getByText('8.5%',{exact:true}).waitFor();
   assert.equal(await session.getByRole('tab',{name:'状态',exact:true}).count(),0);
+  // A delayed clipboard response must not write to a terminal hidden during the read.
+  await page.evaluate(()=>{
+   const f=window.terminalStreamFixture;
+   f.readClipboard=()=>new Promise(resolve=>{f.finishPaste=resolve});
+  });
+  await input.focus();
+  await page.keyboard.press(pasteKey);
+  await page.waitForFunction(()=>!!window.terminalStreamFixture.finishPaste);
   await session.getByRole('tab',{name:'文件',exact:true}).click();
   await page.locator('.terminal-keepalive').waitFor({state:'hidden'});
+  await page.evaluate(()=>window.terminalStreamFixture.finishPaste('stale paste'));
+  assert.deepEqual(await writes(),pasted);
   const hiddenStats=await page.evaluate(()=>({
    rendered:window.terminalStreamFixture.rendered.length,
    resizeCalls:window.terminalStreamFixture.calls.filter(c=>c.method==='TerminalResize').length,

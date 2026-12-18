@@ -167,7 +167,7 @@ function TerminalViewport({
     sizeSyncGateRef,
     syncSize,
     resizeError,
-    pasteIntoTerminal,
+    pasteFromClipboard,
     focusTerminal,
     clearTerminal,
     search,
@@ -253,14 +253,12 @@ function TerminalViewport({
 
         <TerminalContextMenu
           terminal={terminal}
-          hasSelection={() => Boolean(termRef.current?.hasSelection())}
           getSelection={() => termRef.current?.getSelection() ?? ""}
           onInspectAlias={(alias) => useNavigationStore.getState().openPrivacyMapping(alias, host.id, { terminalId: terminal.id })}
           onCopy={onCopy}
-          onPaste={pasteIntoTerminal}
+          onPaste={pasteFromClipboard}
           onOpenSearch={search.openSearch}
           onClear={clearTerminal}
-          onNotifyError={onNotifyError}
         >
           <div
             className="xterm-host"

@@ -247,78 +247,56 @@ export function TerminalStatusOverlays({
 
 export function TerminalContextMenu({
   terminal,
-  hasSelection,
   getSelection,
   onCopy,
   onPaste,
   onOpenSearch,
   onClear,
-  onNotifyError,
   onInspectAlias,
   children,
 }: {
   terminal: TerminalView;
-  hasSelection: () => boolean;
   getSelection: () => string;
   onCopy: (text: string, label: DisplayMessage) => Promise<void>;
-  onPaste: (text: string) => void;
+  onPaste: () => void;
   onOpenSearch: () => void;
   onClear: () => void;
-  onNotifyError: (msg: DisplayMessage) => void;
   onInspectAlias: (alias: string) => void;
   children: ReactNode;
 }) {
   const { t } = useI18n();
-  const [alias, setAlias] = useState("");
+  const [selection, setSelection] = useState("");
+  const alias = selectedPrivacyAlias(selection);
   return (
-    <ContextMenu.Root onOpenChange={(open) => { if (open) setAlias(selectedPrivacyAlias(getSelection())); }}>
-
+    <ContextMenu.Root onOpenChange={open => setSelection(open ? getSelection() : "")}>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className="ctx-menu" collisionPadding={8}>
+        <ContextMenu.Content className="popover-menu radix-popover-surface" collisionPadding={8}>
           <ContextMenu.Item
-            className="ctx-item"
-            disabled={!hasSelection()}
-            onSelect={() => {
-              const sel = getSelection();
-              if (sel) void onCopy(sel, t("已复制终端选中文本", "Copied terminal selection"));
-            }}
+            className="popover-item"
+            disabled={!selection}
+            onSelect={() => void onCopy(selection, t("已复制终端选中文本", "Copied terminal selection"))}
           >
             {t("复制选中内容", "Copy selection")}
           </ContextMenu.Item>
           <ContextMenu.Item
-            className="ctx-item"
+            className="popover-item"
             disabled={
               terminal.input_owner !== "human" || terminal.state !== "ready"
             }
-            onSelect={() => {
-              void navigator.clipboard
-                ?.readText()
-                .then((text) => {
-                  if (text) onPaste(text);
-                })
-                .catch(() => {
-                  onNotifyError(
-                    t(
-                      "无法读取系统剪贴板，请使用快捷键粘贴",
-                      "Cannot read clipboard; use keyboard shortcut to paste",
-                    ),
-                  );
-                });
-            }}
+            onSelect={onPaste}
           >
             {t("粘贴到终端", "Paste to terminal")}
           </ContextMenu.Item>
-          {alias && <ContextMenu.Item className="ctx-item" onSelect={() => onInspectAlias(alias)}>
+          {alias && <ContextMenu.Item className="popover-item" onSelect={() => onInspectAlias(alias)}>
             {t("查看脱敏详情", "View redaction details")}
           </ContextMenu.Item>}
-          <ContextMenu.Separator className="ctx-sep" />
-          <ContextMenu.Item className="ctx-item" onSelect={onOpenSearch}>
-            {t("搜索终端输出 ({shortcut})", "Search terminal output ({shortcut})", {
-              shortcut: isMac ? "⌘F" : "Ctrl+Shift+F",
-            })}
+          <ContextMenu.Separator className="popover-sep" />
+          <ContextMenu.Item className="popover-item" onSelect={onOpenSearch}>
+            <span>{t("搜索终端输出", "Search terminal output")}</span>
+            <kbd>{isMac ? "⌘F" : "Ctrl+Shift+F"}</kbd>
           </ContextMenu.Item>
-          <ContextMenu.Item className="ctx-item" onSelect={onClear}>
+          <ContextMenu.Item className="popover-item" onSelect={onClear}>
             {t("清空当前屏幕显示", "Clear screen")}
           </ContextMenu.Item>
         </ContextMenu.Content>

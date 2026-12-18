@@ -135,5 +135,4 @@
   }
 }
 .toast-item { overflow-wrap: anywhere; }
-body:has(.dock-pane.open-approvals) .toast-stack { bottom: 130px; }
 body:has(.sftp-panel-wrap:not([hidden]) .sftp-drawer-list) .toast-stack { bottom: calc(min(224px, 35vh) + 72px); }

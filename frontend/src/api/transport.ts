@@ -1,9 +1,13 @@
-import { Browser, Call, type CancellablePromise } from "@wailsio/runtime";
+import { Browser, Call, Clipboard, type CancellablePromise } from "@wailsio/runtime";
 import type { Failure } from "./types/common";
 import type { DesktopMethods } from "./desktopContract";
 
 export function openExternalURL(url: `https://${string}`) {
   return Browser.OpenURL(url);
+}
+
+export function readClipboardText(): Promise<string> {
+  return Clipboard.Text();
 }
 
 export function desktopCall<M extends keyof DesktopMethods>(

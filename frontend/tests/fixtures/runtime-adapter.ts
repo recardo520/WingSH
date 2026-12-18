@@ -3,6 +3,10 @@ import { Call as FixtureCall } from "./privacy-runtime";
 
 export { Events } from "./privacy-runtime";
 
+export const Clipboard = {
+  Text: () => FixtureCall.ByName("Clipboard.Text"),
+};
+
 export const Browser = {
   async OpenURL(url: string) {
     window.open(url, "_blank", "noopener,noreferrer");
