@@ -12,7 +12,7 @@
 .tabbar {
   height: var(--titlebar-height);
   background: var(--bg-tabwell);
-  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 -1px var(--line);
   display: flex;
   align-items: flex-end;
   padding: 0 10px 0 8px;
@@ -32,9 +32,10 @@
 }
 
 .tabbar-sessions, .tabs-scroll {
+  --tab-gap: 4px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--tab-gap);
   min-width: 0;
   height: 100%;
 }
@@ -53,7 +54,8 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 34px;
+  height: 35px;
+  align-self: flex-end;
   min-width: 112px;
   max-width: 256px;
   padding: 0 7px 0 11px;
@@ -66,7 +68,18 @@
   flex: none;
   --wails-draggable: no-drag;
   transition: background 110ms, color 110ms;
-  border-radius: var(--r-md);
+  border-radius: var(--r-control) var(--r-control) 0 0;
+}
+.gtab:not([inert]) {
+  animation: tab-in 150ms var(--ease);
+}
+.gtab[inert] {
+  overflow: hidden;
+  pointer-events: none;
+}
+@keyframes tab-in {
+  from { opacity: 0; clip-path: inset(0 36% 0 0); }
+  to { opacity: 1; clip-path: inset(0); }
 }
 .gtab:focus-visible { outline-offset: -2px; }
 .gtab:hover {
@@ -74,8 +87,7 @@
   color: var(--ink-2);
 }
 .gtab.active {
-  background: var(--bg-active-seg);
-  box-shadow: var(--shadow-seg);
+  background: var(--bg-canvas);
   color: var(--ink);
   font-weight: 600;
 }
@@ -197,8 +209,8 @@
   min-width: 18px;
   padding: 0 5px;
   border-radius: 5px;
-  background: var(--warn-soft);
-  color: var(--warn);
+  background: var(--badge-bg);
+  color: var(--badge-ink);
   font-size: var(--text-caption);
   font-weight: 600;
   line-height: 18px;

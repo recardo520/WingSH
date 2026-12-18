@@ -599,7 +599,7 @@ export const HostSessionView = memo(function HostSessionView({
               <>
                 <button
                   type="button"
-                  className="btn primary"
+                  className={connState === "connecting" ? "btn" : "btn primary"}
                   disabled={connBusy}
                   onClick={() => {
                     if (connState === "connecting" && conn) {
@@ -615,7 +615,7 @@ export const HostSessionView = memo(function HostSessionView({
                     }
                   }}
                 >
-                  <Icon name={isReady ? "terminal" : "connect"} className="sm" />
+                  <Icon name={connState === "connecting" ? "close" : isReady ? "terminal" : "connect"} className="sm" />
                   <span>
                     {connState === "connecting"
                       ? t("取消连接", "Cancel connection")

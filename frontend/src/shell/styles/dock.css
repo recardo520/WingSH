@@ -26,7 +26,7 @@
   flex-direction: column;
   overflow: hidden;
   opacity: 0;
-  transition: width 180ms var(--ease), opacity 140ms var(--ease);
+  transition: width var(--motion-panel) var(--ease), opacity 140ms var(--ease), var(--theme-transition);
 }
 .dock-pane.open-inspector {
   width: 292px;

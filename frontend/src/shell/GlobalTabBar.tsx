@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { connectionForHost, isMac, type Host } from "../api";
 import { useActiveTabScroll } from "./useActiveTabScroll";
@@ -7,10 +7,43 @@ import { useI18n } from "../shared/i18n";
 import { useActiveWorkspace, useCoreDataStore } from "../app/state/coreStore";
 import { useOverlayStore } from "../app/state/stores/overlayStore";
 import {
+  type HostSessionTab,
   useNavigationStore,
   useSessionActions,
   useSessionsStore,
 } from "../app/state/tabsStore";
+
+// Keep only the departing tab visible. Focus and shortcuts always use the live sessions.
+function useTabExit(sessions: HostSessionTab[]) {
+  const [previous, setPrevious] = useState(sessions);
+  const exiting = useRef<HTMLDivElement>(null);
+  const removed = previous.length === sessions.length + 1
+    ? previous.findIndex((tab, index) => tab.id !== sessions[index]?.id)
+    : -1;
+  const closing = removed >= 0 && sessions.every((tab, index) =>
+    tab.id === previous[index < removed ? index : index + 1].id,
+  ) ? removed : -1;
+
+  useLayoutEffect(() => {
+    if (previous === sessions) return;
+    const tab = exiting.current;
+    if (!tab || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setPrevious(sessions);
+      return;
+    }
+    const animation = tab.animate([
+      { width: tab.offsetWidth + "px", minWidth: "0" },
+      { width: "0", minWidth: "0", paddingInline: "0", marginRight: "calc(-1 * var(--tab-gap))", opacity: 0 },
+    ], { duration: 140, easing: getComputedStyle(tab).getPropertyValue("--ease"), fill: "forwards" });
+    animation.onfinish = () => setPrevious(sessions);
+    return () => {
+      animation.onfinish = null;
+      animation.cancel();
+    };
+  }, [previous, sessions]);
+
+  return { tabs: closing < 0 ? sessions : previous, closing, exiting };
+}
 
 export function GlobalTabBar({
   sidebarOpen,
@@ -49,6 +82,7 @@ export function GlobalTabBar({
   const [newTabQuery, setNewTabQuery] = useState("");
   const menuSearchRef = useRef<HTMLInputElement>(null);
   const hostTabs = useActiveTabScroll(mainView === "session" ? activeSessionId : undefined);
+  const { tabs, closing, exiting } = useTabExit(sessions);
   const tabRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
@@ -229,7 +263,9 @@ export function GlobalTabBar({
 
       <div className="tabbar-sessions">
         <div className="tabs-scroll" ref={hostTabs} role="tablist" aria-label={t("已打开主机会话", "Open host sessions")}>
-          {sessions.map((session, idx) => {
+          {tabs.map((session, position) => {
+            const leaving = position === closing;
+            const idx = closing >= 0 && position > closing ? position - 1 : position;
             const h = hostMap.get(session.hostId);
             const hostName = h?.name ?? session.hostId;
             const wsName = hostWorkspaceName.get(session.hostId);
@@ -260,10 +296,11 @@ export function GlobalTabBar({
             return (
               <div
                 key={session.id}
-                ref={(el) => {
+                ref={leaving ? exiting : (el) => {
                   tabRefs.current[idx] = el;
                 }}
-                role="tab"
+                role={leaving ? undefined : "tab"}
+                inert={leaving}
                 tabIndex={isActive ? 0 : -1}
                 aria-selected={isActive}
                 className={`gtab ${isActive ? "active" : ""}`}

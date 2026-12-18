@@ -20,6 +20,7 @@ export const Events={On:(_,fn)=>{if(_==='wingsh:update:progress'){f.progress=fn;
 export const Call={ByName:async(full,...args)=>{
  const method=full.split('.').at(-1);f.calls.push({method,args});
  if (method === 'SetLanguage') return;
+ if (method === 'SetTitleBarTheme') { f.darkTitleBar=args[0]; f.titleColors=args.slice(1); return; }
  if(method==='GetOnboardingStatus')return {version:'1.0.1',seen:true,first_use:false,automatic:false};
  if(method==='CheckForUpdate')return f.release||{version:'',notes:'',ready:'',packages:null};
  if(method==='DownloadUpdate'){
@@ -286,6 +287,31 @@ const settleLayout=async page=>{
      await install.click();
      await ai.getByRole('status').filter({hasText:en?'Skills installed for all detected tools':'已检测工具均已安装'}).waitFor();
      assert.deepEqual(await probe.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='InstallSkill').map(c=>c.args[0]).sort()),['claude','codex']);
+     if(en) {
+       await probe.getByRole('button',{name:/^Settings/}).first().click();
+       await probe.getByRole('button',{name:'Appearance',exact:true}).click();
+       await probe.getByRole('radio',{name:'Dark',exact:true}).check();
+       await probe.getByRole('radio',{name:'Wisteria Moon',exact:true}).check();
+       await probe.locator('html[data-theme=dark][data-theme-id=wisteria-moon]').waitFor();
+       await probe.setViewportSize({width:860,height:600});
+       await probe.getByRole('dialog').screenshot({path:path.join(output,'appearance-wisteria-moon-en.png'),animations:'disabled'});
+       assert.ok(await probe.locator('.appearance-panel').evaluate(el=>el.scrollWidth<=el.clientWidth &&
+         el.querySelector('.theme-preview').getBoundingClientRect().bottom<=el.parentElement.getBoundingClientRect().bottom));
+       await probe.getByRole('radio',{name:'Light',exact:true}).check();
+       assert.ok(await probe.getByRole('radio',{name:'Wisteria Moon',exact:true}).isChecked());
+       await probe.getByText('Wisteria Moon · Pearl & Mauve',{exact:true}).waitFor();
+       await probe.evaluate(()=>{
+         const save=Storage.prototype.setItem;
+         Storage.prototype.setItem=function(key,value){
+           if(key==='wingsh.themeId')throw new DOMException('Read only','QuotaExceededError');
+           return save.call(this,key,value);
+         };
+       });
+       await probe.getByRole('radio',{name:'Pine Dusk',exact:true}).check();
+       await probe.getByText(/Appearance changed but could not be saved/).first().waitFor();
+       await probe.locator('html[data-theme-id=pine-dusk]').waitFor();
+       assert.equal(await probe.evaluate(()=>localStorage.getItem('wingsh.themeId')),'wisteria-moon');
+     }
      console.log('PASS: stale key inspections, known_hosts feedback and hidden Skill selections in '+locale);
    }finally{await probe.close();}
  }
@@ -1116,13 +1142,15 @@ const settleLayout=async page=>{
  // Validate icons, dark theme and a compact window without horizontal overflow.
  assert.ok(await aiSetup.locator('.ai-tool-icon img').evaluateAll(images=>images.length===27&&images.every(img=>img.complete&&img.naturalWidth>0)));
  await otherToolsToggle.click();
- await page.evaluate(()=>document.documentElement.dataset.theme='dark');
+ await page.emulateMedia({colorScheme:'dark'});
+ await page.locator('html[data-theme=dark]').waitFor();
  await page.screenshot({path:path.join(output,'ai-setup-dark.png')});
  await page.setViewportSize({width:860,height:760});await settleLayout(page);
  await page.screenshot({path:path.join(output,'ai-setup-compact.png')});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'AI setup overflows');
  await page.setViewportSize({width:1280,height:900});
- await page.evaluate(()=>document.documentElement.dataset.theme='light');
+ await page.emulateMedia({colorScheme:'light'});
+ await page.locator('html[data-theme=light]').waitFor();
  await page.getByRole('button',{name:/^设置/}).first().click();
  dialog=page.getByRole('dialog',{name:'设置',exact:true});
  assert.equal(await dialog.getByRole('button',{name:'AI 接入与 CLI',exact:true}).count(),0,'settings retained duplicate AI setup');
@@ -1323,7 +1351,8 @@ const settleLayout=async page=>{
  // File approvals remain readable in the dark theme.
  await page.getByRole('button',{name:/^设置/}).first().click();
  dialog=page.getByRole('dialog',{name:'设置',exact:true});
- await dialog.getByRole('radio',{name:'暗色',exact:true}).check();
+ await dialog.getByRole('button',{name:'外观',exact:true}).click();
+ await dialog.getByRole('radio',{name:'深色',exact:true}).check();
  await dialog.getByRole('button',{name:'关闭窗口',exact:true}).click();
  await page.getByRole('button',{name:/^AI 待审批/}).click();
  await dock.getByLabel('文件 Diff 审阅').waitFor();
@@ -1411,10 +1440,91 @@ const settleLayout=async page=>{
  assert.equal(await page.locator('.lib-ai-status').count(),0);
  assert.equal(await page.getByText(/把下载包里的/).count(),0);
  await page.screenshot({path:path.join(output,'host-library-empty.png')});
- await page.addInitScript(()=>Object.defineProperty(navigator,'platform',{configurable:true,value:'Win32'}));
+ await page.emulateMedia({colorScheme:'light'});
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'platform',{configurable:true,value:'Win32'});
+  if(!sessionStorage.getItem('windows-theme-init')) {
+   sessionStorage.setItem('windows-theme-init','1');
+   localStorage.setItem('wingsh.themeMode','dark');
+   localStorage.setItem('wingsh.themeId','tokyo-night');
+  }
+ });
  await page.reload();
+ const expectTheme=dark=>page.waitForFunction(dark=>window.operationsFixture?.darkTitleBar===dark &&
+  document.documentElement.dataset.theme===(dark?'dark':'light'),dark);
+ await expectTheme(true);
  await page.getByRole('button',{name:/^设置/}).first().click();
  dialog=page.getByRole('dialog',{name:'设置',exact:true});
+ await dialog.getByRole('button',{name:'外观',exact:true}).click();
+ const themes=dialog.getByRole('radiogroup',{name:'显示模式'});
+ const palettes=dialog.getByRole('radiogroup',{name:'主题配色'});
+ assert.equal(await palettes.getByRole('radio').count(),4);
+ assert.ok(await palettes.getByRole('radio',{name:'远山青黛'}).isChecked());
+ await dialog.screenshot({path:path.join(output,'appearance-dark.png'),animations:'disabled'});
+ await themes.getByRole('radio',{name:'浅色',exact:true}).check();
+ await expectTheme(false);
+ await dialog.screenshot({path:path.join(output,'appearance-light.png'),animations:'disabled'});
+ await page.emulateMedia({colorScheme:'dark'});
+ await themes.getByRole('radio',{name:'跟随系统',exact:true}).check();
+ await expectTheme(true);
+ await palettes.getByRole('radio',{name:'紫藤月影',exact:true}).check();
+ await dialog.getByText('紫藤月影 · 月岩与藤紫',{exact:true}).waitFor();
+ await page.emulateMedia({colorScheme:'light'});
+ await expectTheme(false);
+ assert.ok(await palettes.getByRole('radio',{name:'紫藤月影',exact:true}).isChecked());
+ await dialog.getByText('紫藤月影 · 珍珠与木槿',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('wingsh.themeId')),'wisteria-moon');
+ await dialog.screenshot({path:path.join(output,'appearance-wisteria-light.png'),animations:'disabled'});
+ await themes.getByRole('radio',{name:'深色',exact:true}).check();
+ await expectTheme(true);
+ assert.ok(await palettes.getByRole('radio',{name:'紫藤月影',exact:true}).isChecked());
+ await dialog.screenshot({path:path.join(output,'appearance-wisteria-moon.png'),animations:'disabled'});
+ const seen=new Set();
+ for (const mode of ['深色','浅色']) {
+  await themes.getByRole('radio',{name:mode,exact:true}).check();
+  for (const radio of await palettes.getByRole('radio').all()) {
+   await radio.check();
+   const id=await radio.getAttribute('value');
+   await page.waitForFunction(id=>{
+    const root=document.documentElement;
+    const [bg,fg]=window.operationsFixture.titleColors;
+    return root.dataset.themeId===id && localStorage.getItem('wingsh.themeId')===id &&
+     bg===root.style.getPropertyValue('--bg-tabwell') && fg===root.style.getPropertyValue('--ink');
+   },id);
+   const preview=await dialog.locator('.appearance-panel').evaluate(panel=>{
+    const styles=getComputedStyle(document.documentElement);
+    const option=panel.querySelector('.settings-option:has(:checked) .theme-swatch');
+    const terminal=panel.querySelector('.preview-terminal');
+    const rgb=name=>{
+     const hex=styles.getPropertyValue('--'+name).trim();
+     return 'rgb('+hex.slice(1).match(/../g).map(pair=>parseInt(pair,16)).join(', ')+')';
+    };
+    return {
+     terminal:getComputedStyle(terminal).backgroundColor,
+     swatch:[...option.children].map(node=>getComputedStyle(node).backgroundColor),
+     expected:['bg-tabwell','bg-primary','highlight'].map(rgb),
+     preview:[getComputedStyle(terminal.querySelector('b')).color,getComputedStyle(terminal.querySelector('em')).color],
+     sample:['preview-prompt','preview-path'].map(rgb),
+    };
+   });
+   assert.deepEqual(preview.swatch,preview.expected,id+' swatch');
+   assert.deepEqual(preview.preview,preview.sample,id+' terminal preview');
+   seen.add(preview.terminal);
+  }
+ }
+ assert.equal(seen.size,8);
+ await page.setViewportSize({width:520,height:750});
+ await palettes.getByRole('radio',{name:'冰川蓝'}).check();
+ await page.keyboard.press('ArrowRight');
+ assert.ok(await palettes.getByRole('radio',{name:'松林暮色'}).isChecked());
+ assert.ok(await dialog.locator('.appearance-panel').evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await dialog.screenshot({path:path.join(output,'appearance-narrow.png'),animations:'disabled'});
+ await page.setViewportSize({width:1280,height:900});
+ await page.reload();
+ await expectTheme(false);
+ await page.locator('html[data-theme-id=pine-dusk]').waitFor();
+ await page.getByRole('button',{name:/^设置/}).first().click();
+ console.log('PASS: '+seen.size+' theme combinations, Windows caption and text, system changes, keyboard selection and saved palette');
  await dialog.getByRole('button',{name:'卸载 WingSH',exact:true}).waitFor();
  await dialog.getByText('打开 Windows 卸载向导并移除程序文件与快捷方式；主机、凭据、配置和 Skill 会保留。',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'卸载 WingSH',exact:true}).click();

@@ -1,5 +1,6 @@
 /* Primary navigation with persistent labels. */
 .activity-rail {
+  --rail-button-size: 54px;
   width: 64px;
   flex: none;
   display: flex;
@@ -50,14 +51,30 @@
   display: none;
 }
 .rail-nav {
+  --rail-gap: 6px;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: var(--rail-gap);
   padding: 10px 0;
   width: 100%;
-  border-top: 1px solid var(--line);
 }
+.rail-nav:has(> .active)::before {
+  content: "";
+  position: absolute;
+  width: var(--rail-button-size);
+  height: var(--rail-button-size);
+  border-radius: 8px;
+  background: var(--bg-rail-active);
+  pointer-events: none;
+  transform: translateY(calc(var(--rail-index, 0) * (var(--rail-button-size) + var(--rail-gap))));
+  transition: transform 160ms var(--ease), background-color 220ms ease;
+}
+.rail-nav:has(> :nth-child(2).active) { --rail-index: 1; }
+.rail-nav:has(> :nth-child(3).active) { --rail-index: 2; }
+.rail-nav:has(> :nth-child(4).active) { --rail-index: 3; }
+.rail-nav:has(> :nth-child(5).active) { --rail-index: 4; }
 .rail-foot {
   margin-top: auto;
   display: flex;
@@ -66,19 +83,20 @@
   gap: 4px;
   padding: 8px 0 10px;
   width: 100%;
-  border-top: 1px solid var(--line);
+  position: relative;
 }
-.rail-foot .rail-btn {
-  color: var(--ink-2);
-}
-.rail-foot .rail-btn .icon {
-  width: 20px;
-  height: 20px;
+.rail-foot::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 42px;
+  height: 1px;
+  background: var(--line);
 }
 .rail-btn {
   position: relative;
-  width: 54px;
-  min-height: 54px;
+  width: var(--rail-button-size);
+  min-height: var(--rail-button-size);
   flex-direction: column;
   gap: 5px;
   padding: 0;
@@ -93,17 +111,22 @@
   transition: background 110ms, color 110ms;
 }
 .rail-btn .icon {
-  width: 22px;
-  height: 22px;
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.65;
 }
 .rail-btn:hover {
   background: var(--bg-hover);
   color: var(--ink);
 }
+.rail-nav:has(> .active) .rail-btn.active { background: transparent; }
 .rail-btn.active {
-  background: var(--bg-sel);
+  background: var(--bg-rail-active);
   color: var(--accent);
 }
+.rail-btn.active .icon { stroke-width: 1.9; }
+.rail-btn.active .rail-label { color: var(--rail-label); font-weight: 550; }
+.app-window.is-mac .rail-nav::before,
 .app-window.is-mac .rail-btn {
   width: 58px;
 }
@@ -118,10 +141,10 @@
   pointer-events: none;
 }
 .rail-btn.active .rail-dot {
-  border-color: var(--bg-sel);
+  border-color: var(--bg-rail-active);
 }
 .rail-dot.live {
-  background: var(--live);
+  background: var(--live-dot);
 }
 .rail-dot.warn {
   background: var(--warn);

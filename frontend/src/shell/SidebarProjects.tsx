@@ -1,4 +1,5 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
+import { SidebarBranch } from "./SidebarBranch";
 import { Icon } from "../shared/ui/Icon";
 import { useI18n } from "../shared/i18n";
 import { SidebarHostRow } from "./SidebarHostRow";
@@ -22,6 +23,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
     allHosts,
     workspaces,
   } = model;
+  const showUngrouped = ungroupedOpen || Boolean(q);
   return (
     <>
       {projectEntries.map(({ workspace: ws, hosts: wsHosts, pendingCount }) => {
@@ -138,7 +140,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
               </ContextMenu.Portal>
             </ContextMenu.Root>
 
-            {isExpanded && (
+            <SidebarBranch open={isExpanded}>
               <div className="sb-proj-children">
                 {wsHosts.map((h) => <SidebarHostRow key={`ws:${ws.id}:${h.id}`} scopeKey={`ws:${ws.id}`} h={h} model={model} />)}
                 {wsHosts.length === 0 && (
@@ -155,7 +157,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                   </div>
                 )}
               </div>
-            )}
+            </SidebarBranch>
           </div>
         );
       })}
@@ -164,23 +166,26 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
         <>
           {projectEntries.length > 0 && <div className="sb-proj-divider" />}
           <div
-            className={`sb-section ${!ungroupedOpen && !q ? "folded" : ""}`}
+            className={`sb-section ${!showUngrouped ? "folded" : ""}`}
           >
             {projectEntries.length > 0 && (
               <button
                 type="button"
                 className="sb-sec-head"
+                aria-expanded={showUngrouped}
                 onClick={() => setUngroupedOpen((v) => !v)}
               >
                 <Icon name="chevronDown" className="sm chev" />
-                <Icon name={ungroupedOpen || q ? "folderOpen" : "folder"} className="sb-folder" />
+                <Icon name={showUngrouped ? "folderOpen" : "folder"} className="sb-folder" />
                 <span className="sb-sec-title">{t("未归属主机", "Ungrouped hosts")}</span>
                 <span className="sb-sec-count num">{ungroupedHosts.length}</span>
               </button>
             )}
-            <div className="sb-sec-body">
-              {ungroupedHosts.map((h) => <SidebarHostRow key={`ungrouped:${h.id}`} scopeKey="ungrouped" h={h} model={model} />)}
-            </div>
+            <SidebarBranch open={showUngrouped}>
+              <div className="sb-sec-body">
+                {ungroupedHosts.map((h) => <SidebarHostRow key={`ungrouped:${h.id}`} scopeKey="ungrouped" h={h} model={model} />)}
+              </div>
+            </SidebarBranch>
           </div>
         </>
       )}

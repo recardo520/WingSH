@@ -8,7 +8,7 @@
   border-right: 1px solid var(--line);
   position: relative;
   min-height: 0;
-  transition: width 180ms var(--ease), opacity 140ms var(--ease);
+  transition: width var(--motion-panel) var(--ease), opacity 140ms var(--ease), var(--theme-transition);
 }
 .sidebar.collapsed {
   width: 0;
@@ -331,7 +331,7 @@
 .sb-proj-expand .chev,
 .sb-sec-head .chev {
   color: var(--ink-3);
-  transition: transform 140ms var(--ease);
+  transition: transform var(--motion-panel) var(--ease);
 }
 .sb-proj-group.folded .sb-proj-expand .chev,
 .sb-section.folded .sb-sec-head .chev {
@@ -340,8 +340,8 @@
 .sb-folder {
   width: 17px;
   height: 17px;
-  color: var(--accent);
-  fill: var(--accent-soft);
+  color: var(--ink-2);
+  fill: var(--bg-inset);
 }
 .sb-sec-title,
 .sb-proj-name {
@@ -367,7 +367,7 @@
   gap: 2px;
 }
 .sb-proj-children,
-.sb-sec-head + .sb-sec-body {
+.sb-sec-head + .sb-branch .sb-sec-body {
   margin-left: 8px;
   padding-left: 9px;
   border-left: 1px solid var(--line);
@@ -432,7 +432,8 @@
   height: var(--control);
   padding: 0 9px;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-control);
+  box-shadow: var(--field-shadow);
   background: var(--bg-filter);
   color: var(--ink-3);
   transition: background 120ms, border-color 120ms, box-shadow 120ms;
@@ -442,7 +443,7 @@
 .sb-filter-box:focus-within {
   background: var(--bg-filter-focus);
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: var(--field-focus);
   color: var(--ink-2);
 }
 .sb-filter-box input {
@@ -487,8 +488,15 @@
 .sb-section {
   margin-bottom: 10px;
 }
-.sb-section.folded .sb-sec-body {
-  display: none;
+.sb-branch {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--motion-panel) var(--ease);
+}
+.sb-branch[inert] { grid-template-rows: 0fr; }
+.sb-branch > div {
+  min-height: 0;
+  overflow: clip;
 }
 .srow-wrap {
   display: flex;
@@ -603,7 +611,7 @@
   color: var(--ink);
 }
 .srow-fold .chev {
-  transition: transform 140ms var(--ease);
+  transition: transform var(--motion-panel) var(--ease);
 }
 .srow-fold.folded .chev {
   transform: rotate(-90deg);
@@ -614,7 +622,7 @@
   flex: none;
 }
 .srow-wrap.active .srow-host-icon {
-  color: var(--accent);
+  color: var(--ink-2);
 }
 .srow-wrap:hover .srow-host-icon {
   color: var(--ink-2);

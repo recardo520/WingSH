@@ -6,6 +6,7 @@ import {
   terminalControlStatus,
   type Host,
 } from "../api";
+import { SidebarBranch } from "./SidebarBranch";
 import { Icon } from "../shared/ui/Icon";
 import { useI18n } from "../shared/i18n";
 
@@ -275,43 +276,45 @@ export function SidebarHostRow({ model, scopeKey, h }: {
         </ContextMenu.Root>
 
         {/* Nested open terminals (collapsible) right under each host */}
-        {hostTerms.length > 0 && !isHostFolded && (
-          <div className="sb-host-terms">
-            {hostTerms.map((term) => {
-              const status = terminalControlStatus(term, h.policy);
-              const isAiInput = status.tone === "warn";
-              const isThisTermActive =
-                mainView === "session" && activeTerminal?.id === term.id;
-              const label = getTerminalLabel(term);
-              return (
-                <button
-                  key={term.id}
-                  type="button"
-                  className={`srow-sub ${isThisTermActive ? "active" : ""} ${term.state === "closed" ? "offline" : ""}`}
-                  title={`${h.name} · ${label} · ${status.description}`}
-                  onClick={() => focusTerminal(term.id)}
-                >
-                  <span
-                    className={`srow-term-icon ${isAiInput ? "ai" : term.state}`}
-                    aria-hidden="true"
+        {hostTerms.length > 0 && (
+          <SidebarBranch open={!isHostFolded}>
+            <div className="sb-host-terms">
+              {hostTerms.map((term) => {
+                const status = terminalControlStatus(term, h.policy);
+                const isAiInput = status.tone === "warn";
+                const isThisTermActive =
+                  mainView === "session" && activeTerminal?.id === term.id;
+                const label = getTerminalLabel(term);
+                return (
+                  <button
+                    key={term.id}
+                    type="button"
+                    className={`srow-sub ${isThisTermActive ? "active" : ""} ${term.state === "closed" ? "offline" : ""}`}
+                    title={`${h.name} · ${label} · ${status.description}`}
+                    onClick={() => focusTerminal(term.id)}
                   >
-                    <Icon name="terminal" className="sm" />
-                  </span>
-                  <span className="srow-label">{label}</span>
-                  {term.state === "ready" && status.label !== t("人工", "Human") && (
-                    <span className={`srow-ai-tag${isAiInput ? " warn" : ""}`}>
-                      {isAiInput ? t("AI输入", "AI input") : status.label}
+                    <span
+                      className={`srow-term-icon ${isAiInput ? "ai" : term.state}`}
+                      aria-hidden="true"
+                    >
+                      <Icon name="terminal" className="sm" />
                     </span>
-                  )}
-                  {term.state === "closed" && (
-                    <span className="srow-meta" style={{ fontSize: "10px" }}>
-                      {t("已结束", "Ended")}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                    <span className="srow-label">{label}</span>
+                    {term.state === "ready" && status.label !== t("人工", "Human") && (
+                      <span className={`srow-ai-tag${isAiInput ? " warn" : ""}`}>
+                        {isAiInput ? t("AI输入", "AI input") : status.label}
+                      </span>
+                    )}
+                    {term.state === "closed" && (
+                      <span className="srow-meta" style={{ fontSize: "10px" }}>
+                        {t("已结束", "Ended")}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </SidebarBranch>
         )}
       </div>
     );

@@ -1,12 +1,12 @@
 import * as Popover from "@radix-ui/react-popover";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
 export function ActionMenu({
   label,
   items,
 }: {
   label: string;
-  items: { label: string; onSelect: () => void; disabled?: boolean }[];
+  items: { label: string; icon?: IconName; onSelect: () => void; disabled?: boolean }[];
 }) {
   return (
     <Popover.Root>
@@ -26,7 +26,8 @@ export function ActionMenu({
         >
           {items.map((item) => (
             <Popover.Close asChild key={item.label}>
-              <button type="button" className="popover-item" disabled={item.disabled} onClick={item.onSelect}>
+              <button type="button" className={item.icon ? "popover-item with-icon" : "popover-item"} disabled={item.disabled} onClick={item.onSelect}>
+                {item.icon && <Icon name={item.icon} />}
                 {item.label}
               </button>
             </Popover.Close>

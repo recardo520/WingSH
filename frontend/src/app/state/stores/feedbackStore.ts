@@ -52,13 +52,14 @@ export const useFeedbackStore = create<FeedbackState>((set, get) => ({
   pushToast: (message, tone = "ok") => {
     if (get().toasts.some((toast) => toast.tone === tone && JSON.stringify(toast.message) === JSON.stringify(message))) return;
     const id = toastSeq++;
+    const durationMs = 2400;
     set((s) => {
       const retained = tone === "ok" ? s.toasts.filter((toast) => toast.tone !== "ok") : s.toasts;
-      return { toasts: [...retained.slice(-3), { id, message, tone }] };
+      return { toasts: [...retained.slice(-3), { id, message, tone, durationMs }] };
     });
     setTimeout(() => {
       set((s) => ({ toasts: s.toasts.filter((item) => item.id !== id) }));
-    }, 2400);
+    }, durationMs);
   },
 
   setError: (error) => set((s) => (s.error === error ? s : { error })),

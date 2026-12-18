@@ -368,11 +368,11 @@ export function HostLibraryTab({
                       </button>
                     )}
                     <ActionMenu label={t("{name} 更多操作", "More actions for {name}", { name: h.name })} items={[
-                      { label: t("AI 任务", "AI Tasks"), onSelect: () => openHostTasks(h.id) },
-                      { label: t("文件管理 (SFTP)", "Files (SFTP)"), onSelect: () => openHostFiles(h.id) },
-                      { label: t("服务器状态", "Server Status"), onSelect: () => focusSession(h.id) },
-                      { label: t("连接与授权", "Connection & Access"), onSelect: () => onOpenHostInspector(h) },
-                      { label: t("配置主机", "Edit Host"), onSelect: () => onEditHost(h) },
+                      { label: t("AI 任务", "AI Tasks"), icon: "clock", onSelect: () => openHostTasks(h.id) },
+                      { label: t("文件管理 (SFTP)", "Files (SFTP)"), icon: "folder", onSelect: () => openHostFiles(h.id) },
+                      { label: t("服务器状态", "Server Status"), icon: "activity", onSelect: () => focusSession(h.id) },
+                      { label: t("连接与授权", "Connection & Access"), icon: "shield", onSelect: () => onOpenHostInspector(h) },
+                      { label: t("配置主机", "Edit Host"), icon: "edit", onSelect: () => onEditHost(h) },
                     ]} />
                   </div>
                 </div>

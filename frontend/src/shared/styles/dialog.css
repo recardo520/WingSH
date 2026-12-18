@@ -5,6 +5,17 @@
   z-index: 100;
   background: var(--backdrop);
   backdrop-filter: blur(4px);
+  animation: backdrop-in var(--motion-quick) ease-out;
+  transition: background-color 220ms ease;
+}
+@keyframes backdrop-in {
+  from { opacity: 0; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(.985); }
+}
+@keyframes palette-in {
+  from { opacity: 0; transform: translate(-50%, -4px); }
 }
 .dialog-surface {
   position: fixed;
@@ -17,6 +28,8 @@
   overflow: hidden;
   padding: 0;
   background: var(--bg-sheet);
+  animation: dialog-in var(--motion-panel) var(--ease);
+  transition: var(--theme-transition);
   color: var(--ink);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
@@ -44,6 +57,7 @@
   width: min(540px, calc(100vw - 32px));
   max-height: min(440px, calc(100dvh - 96px));
   top: 10vh;
+  animation: palette-in var(--motion-quick) var(--ease);
   transform: translateX(-50%);
 }
 
