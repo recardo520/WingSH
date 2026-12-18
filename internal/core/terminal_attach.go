@@ -457,7 +457,11 @@ func (c *Core) TerminalAttach(ctx context.Context, p protocol.TerminalAttachPara
 		if mode == "read_only" {
 			actionLabel = "只读"
 		}
-		c.notify("AI 请求"+actionLabel+"终端", fmt.Sprintf("请在 WingSH 桌面确认是否允许 %s %s「%s」终端 #%d。", p.Caller, actionLabel, host.Name, target.view.Number))
+		caller := p.Caller
+		if caller == "unspecified" {
+			caller = "未知调用方"
+		}
+		c.notify("AI 请求"+actionLabel+"终端", fmt.Sprintf("请在 WingSH 桌面确认是否允许 %s %s「%s」终端 #%d。", caller, actionLabel, host.Name, target.view.Number))
 	}
 	return res, nil
 }

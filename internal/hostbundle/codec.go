@@ -1,4 +1,4 @@
-// Package hostbundle encrypts and decrypts opaque host migration payloads in memory.
+// Package hostbundle encrypts and decrypts opaque WingSH migration payloads in memory.
 package hostbundle
 
 import (
@@ -19,6 +19,7 @@ const (
 	MaxHosts = 1000
 
 	magic            = "WINGSHB1"
+	secretMagic      = "WINGSHS1"
 	saltBytes        = 16
 	headerBytes      = len(magic) + saltBytes
 	nonceBytes       = 12
@@ -35,6 +36,16 @@ var errOpen = errors.New("hostbundle: invalid bundle or password")
 // the entire header is authenticated. Neither input is modified. The caller
 // remains responsible for clearing its plaintext and password storage.
 func Seal(plain []byte, password string) ([]byte, error) {
+	return seal(plain, password, magic)
+}
+
+// SealSecrets uses a distinct authenticated type so a secrets file cannot
+// be mistaken for a host bundle, even with the same passphrase.
+func SealSecrets(plain []byte, password string) ([]byte, error) {
+	return seal(plain, password, secretMagic)
+}
+
+func seal(plain []byte, password, kind string) ([]byte, error) {
 	if !validPlainSize(len(plain)) {
 		return nil, errors.New("hostbundle: plaintext exceeds file size limit")
 	}
@@ -43,7 +54,7 @@ func Seal(plain []byte, password string) ([]byte, error) {
 	}
 
 	var header [headerBytes]byte
-	copy(header[:], magic)
+	copy(header[:], kind)
 	if _, err := rand.Read(header[len(magic):]); err != nil {
 		return nil, errors.New("hostbundle: unable to generate salt")
 	}
@@ -61,12 +72,20 @@ func Seal(plain []byte, password string) ([]byte, error) {
 // Import does not enforce the export-only minimum password length. The returned
 // plaintext belongs to the caller, who is responsible for clearing it after use.
 func Open(sealed []byte, password string) ([]byte, error) {
+	return open(sealed, password, magic)
+}
+
+func OpenSecrets(sealed []byte, password string) ([]byte, error) {
+	return open(sealed, password, secretMagic)
+}
+
+func open(sealed []byte, password, kind string) ([]byte, error) {
 	// Validate all attacker-controlled lengths and the version before copying
 	// the password, allocating plaintext, or running the fixed-cost KDF.
 	if !validSealedSize(len(sealed)) || len(password) > maxPasswordBytes || !utf8.ValidString(password) {
 		return nil, errOpen
 	}
-	if string(sealed[:len(magic)]) != magic {
+	if string(sealed[:len(magic)]) != kind {
 		return nil, errOpen
 	}
 	aead, err := newAEAD(password, sealed[len(magic):headerBytes])

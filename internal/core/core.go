@@ -29,6 +29,7 @@ type Core struct {
 	closed       bool
 	storageError string
 
+	secrets         secretRuntime
 	fileState       fileRuntime
 	workspaceState  workspaceRuntime
 	hostState       hostRuntime
@@ -66,6 +67,10 @@ func New(db *store.Store, notify func(string, string), sleep func(bool) error) (
 		cancel:          cancel,
 		notify:          notify,
 		sleepState:      sleepRuntime{sleep: sleep},
+	}
+	if err := c.initSecrets(); err != nil {
+		cancel()
+		return nil, err
 	}
 	c.sftpState = c.newSFTPManager()
 	if err := c.initPrivacy(ctx); err != nil {

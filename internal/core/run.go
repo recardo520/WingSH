@@ -10,6 +10,10 @@ import (
 func (c *Core) run(t *task, remote *sshconn.Connection) {
 	defer c.workers.Done()
 	defer func() { c.mu.Lock(); t.busy = false; c.retire(t); c.schedule(); c.mu.Unlock() }()
+	if err := c.activateSecretUse(t); err != nil {
+		c.finishExec(t, err, "start_failed", false)
+		return
+	}
 	if t.execution.FileApply != nil {
 		c.runSFTPFile(t, remote)
 		return
@@ -17,14 +21,51 @@ func (c *Core) run(t *task, remote *sshconn.Connection) {
 	c.runExec(t, remote)
 }
 
-// authorizeAction is the host-local commit boundary. All potentially blocking
+func (t *task) authorizedWorkspace(id string) bool {
+	return t.workspaceAuthorization != nil && t.workspaceAuthorization.WorkspaceID == id && id != ""
+}
+
+// The host gate must stay held until the checked operation is dispatched.
+func (c *Core) checkTaskWorkspace(t *task) error {
+	return c.checkWorkspaceAuthorization(t.workspaceAuthorization, t.job.HostID)
+}
+
+func (c *Core) authorizeAction(t *task, dispatch func() error) (bool, error) {
+	return c.authorizeCommit(t, nil, dispatch)
+}
+
+// authorizeCommit is the host-local commit boundary. All potentially blocking
 // storage/network operations happen outside the registry lock. Once dispatch
 // begins, only remote evidence can establish whether the action ran.
-func (c *Core) authorizeAction(t *task, dispatch func() error) (bool, error) {
+func (c *Core) authorizeCommit(t *task, change *secretChange, dispatch func() error) (bool, error) {
 	unlock := c.lockHostPath(t.job.HostID)
 	defer unlock()
-	if err := c.checkWorkspaceAuthorization(t.workspaceAuthorization, t.job.HostID); err != nil {
+	if err := c.checkTaskWorkspace(t); err != nil {
 		return false, err
+	}
+	if t.execution.SudoSecret != "" {
+		if err := c.checkSudoTask(t); err != nil {
+			return false, err
+		}
+	}
+	if f := t.execution.FileApply; f != nil {
+		if f.ProjectSecret {
+			if change == nil || change.Spec.ChangeID != f.ChangeID || !t.authorizedWorkspace(change.Workspace) {
+				return false, secretDenied()
+			}
+			trust, err := c.secretTrust(change.Workspace, t.job.HostID)
+			if err != nil || trust != change.Trust {
+				return false, secretDenied()
+			}
+			c.secrets.mu.Lock()
+			err = change.check(c.secrets.catalog, t.job.HostID, false)
+			c.secrets.mu.Unlock()
+			if err != nil || c.secrets.locked() {
+				return false, secretDenied()
+			}
+		} else if c.secrets.protected(t.job.HostID, f.Path) {
+			return false, secretDenied()
+		}
 	}
 	if t.execution.FileApply != nil && t.execution.FileApply.UploadID != "" {
 		upload, err := c.db.Upload(t.execution.FileApply.UploadID)

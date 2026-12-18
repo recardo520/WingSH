@@ -81,6 +81,18 @@ func buildKnownIndex(values []knownValue) *knownIndex {
 	return k
 }
 
+// Shared by privacy aliases and irreversible secret masking. Output policy
+// (boundaries, overlap and buffering) stays with the consumer.
+func (k *knownIndex) advance(node int32, ch byte) int32 {
+	for {
+		next := k.child(node, ch)
+		if next != 0 || node == 0 {
+			return next
+		}
+		node = k.nodes[node].fail
+	}
+}
+
 // Extend a proposed line boundary through complete overlapping literals. A
 // prefix that can still continue across that boundary must remain unpublished.
 // Only multiline values are placed in this index; ordinary logs keep flushing
@@ -89,12 +101,7 @@ func (k *knownIndex) multilineCut(s string, cut int, final bool) int {
 	node := int32(0)
 	pending := false
 	for i := range len(s) {
-		next := k.child(node, s[i])
-		for node != 0 && next == 0 {
-			node = k.nodes[node].fail
-			next = k.child(node, s[i])
-		}
-		node = next
+		node = k.advance(node, s[i])
 		for match := node; match != 0; match = k.nodes[match].suffix {
 			if at := k.nodes[match].output; at != 0 {
 				v := k.values[at]
@@ -146,12 +153,7 @@ func (k *knownIndex) scan(s string, strict bool) []Span {
 	node := int32(0)
 	best := map[int]Span{}
 	for i := range len(s) {
-		next := k.child(node, s[i])
-		for node != 0 && next == 0 {
-			node = k.nodes[node].fail
-			next = k.child(node, s[i])
-		}
-		node = next
+		node = k.advance(node, s[i])
 		for match := node; match != 0; match = k.nodes[match].suffix {
 			if k.nodes[match].output == 0 {
 				continue

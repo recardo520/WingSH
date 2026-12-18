@@ -96,6 +96,9 @@ type Connection struct {
 }
 
 type StartParams struct {
+	ProvisionPurpose string            `json:"provision_purpose,omitempty"`
+	SudoSecret       string            `json:"sudo_secret,omitempty"`
+	SudoEnvironment  string            `json:"sudo_environment,omitempty"`
 	WorkspaceID      string            `json:"workspace_id,omitempty"`
 	ConnectRequestID string            `json:"connect_request_id,omitempty"`
 	FileApply        *FileApply        `json:"file_apply,omitempty"`
@@ -176,6 +179,9 @@ func (j Job) Unresolved() bool {
 }
 
 type Execution struct {
+	SecretDigest    string   `json:"secret_digest,omitempty"`
+	SudoSecret      string   `json:"sudo_secret,omitempty"`
+	SudoEnvironment string   `json:"sudo_environment,omitempty"`
 	ExecProtocol    string   `json:"exec_protocol,omitempty"`
 	InterpreterArgs []string `json:"interpreter_args,omitempty"`
 	Supervision     string   `json:"supervision,omitempty"`
@@ -468,7 +474,7 @@ type TerminalPage struct {
 // IsSubmission identifies operations whose acknowledgement carries a durable job ID.
 func IsSubmission(method string) bool {
 	switch method {
-	case "jobs.start", "file.change.create", "file.rollback", "file.upload.commit":
+	case "secrets.apply", "jobs.start", "file.change.create", "file.rollback", "file.upload.commit":
 		return true
 	}
 	return false

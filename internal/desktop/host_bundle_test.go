@@ -37,7 +37,7 @@ func TestSaveHostBundleWritesEncryptedBytes(t *testing.T) {
 				}
 			}
 			input := bytes.Clone(sealed)
-			if err := saveHostBundle(path, input); err != nil {
+			if err := saveEncryptedBundle(path, input); err != nil {
 				t.Fatal(err)
 			}
 			if !bytes.Equal(input, sealed) {
@@ -95,7 +95,7 @@ func TestSaveHostBundleFailurePreservesOriginal(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := saveHostBundle(path, []byte{0, 255, 128, 1, 0, 13, 10}); err == nil {
+			if err := saveEncryptedBundle(path, []byte{0, 255, 128, 1, 0, 13, 10}); err == nil {
 				t.Fatal("save succeeded with an invalid destination")
 			}
 			got, err := os.ReadFile(originalPath)
@@ -115,7 +115,7 @@ func TestSaveHostBundleFailurePreservesOriginal(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				if strings.HasPrefix(entry.Name(), ".wingsh-hosts-") {
+				if strings.HasPrefix(entry.Name(), ".wingsh-bundle-") {
 					t.Errorf("failed save left a temporary file: %s", path)
 				}
 				return nil
@@ -135,7 +135,7 @@ func TestSaveHostBundleDoesNotRewriteConfirmedPath(t *testing.T) {
 	if err := os.WriteFile(existing, original, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := saveHostBundle(path, []byte("new export")); err == nil {
+	if err := saveEncryptedBundle(path, []byte("new export")); err == nil {
 		t.Fatal("missing extension was silently changed")
 	}
 	got, err := os.ReadFile(existing)

@@ -9,6 +9,7 @@ import (
 )
 
 type Snapshot struct {
+	ProjectSecrets           SecretOverview                       `json:"project_secrets"`
 	PendingWorkspaceRequests []protocol.WorkspaceAccessRequest    `json:"pending_workspace_requests,omitempty"`
 	PendingConnectRequests   []protocol.ConnectRequestItem        `json:"pending_connect_requests,omitempty"`
 	PendingTerminalRequests  []protocol.TerminalAttachRequestItem `json:"pending_terminal_requests,omitempty"`
@@ -30,6 +31,7 @@ type Snapshot struct {
 }
 
 type Details struct {
+	SecretReview      *SecretReview          `json:"secret_review,omitempty"`
 	FileBackupMissing bool                   `json:"file_backup_missing,omitempty"`
 	FileBefore        string                 `json:"file_before,omitempty"`
 	FileAfter         string                 `json:"file_after,omitempty"`
@@ -50,6 +52,7 @@ func (c *Core) SnapshotDomains(d SnapshotDomains) (Snapshot, error) {
 	var s Snapshot
 	if d.Workspaces {
 		s.PendingWorkspaceRequests = c.pendingWorkspaceRequests()
+		s.ProjectSecrets = c.secretOverview()
 	}
 	if d.Privacy || d.Hosts {
 		c.privacyState.privacyMu.RLock()
@@ -164,6 +167,9 @@ func (c *Core) Details(id string) (Details, error) {
 		detail.Job = c.taskView(t)
 		detail.Script = t.script
 		detail.Execution = t.execution
+		if u := t.secretUse; u != nil && u.Command != "" {
+			detail.SecretReview = &SecretReview{Missing: u.missing(), NewScope: u.newScope(), Workspace: u.Workspace, Environment: u.Environment, Fields: []string{t.execution.SudoSecret}}
+		}
 		detail.Execution.Env = append([]string(nil), t.execution.Env...)
 		detail.RestoredAliases = t.restoredAliases
 		detail.SourceHostIDs = append([]string(nil), t.sourceHostIDs...)
@@ -192,9 +198,19 @@ func (c *Core) Details(id string) (Details, error) {
 				return detail, e
 			}
 			detail.FileBackupMissing = true
+		} else if r.Spec.ProjectSecret {
+			review, err := c.secretReview(r)
+			if err != nil {
+				return detail, err
+			}
+			detail.SecretReview = &review
+			detail.Script = ""
+		} else if c.secrets.protected(r.HostID, r.Spec.Path) {
+			detail.FileBackupMissing = true
 		} else if !r.Spec.Binary {
-			detail.FileBefore = string(r.Before)
-			detail.FileAfter = string(r.Candidate)
+			filter := c.secrets.filter(r.HostID)
+			detail.FileBefore = filter.Mask(string(r.Before))
+			detail.FileAfter = filter.Mask(string(r.Candidate))
 		}
 	}
 	if detail.Execution.Inspection == nil && detail.Execution.FileApply == nil {

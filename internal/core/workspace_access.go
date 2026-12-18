@@ -62,6 +62,11 @@ func (c *Core) workspaceForSession(req protocol.Request) (protocol.Workspace, er
 	if v.TokenHash == "" || v.Revoked {
 		return protocol.Workspace{}, protocol.Fail("WORKSPACE_AUTHORIZATION_REQUIRED", "请先在 WingSH 桌面授权此 AI 会话访问一个项目")
 	}
+	// A pre-detection grant must not transfer to a newly named caller.
+	// ResolveWorkspaceAccess requires desktop consent for an existing token.
+	if req.Method == "workspaces.resolve" && v.SessionID == req.SessionID && v.Caller == "unspecified" && req.Caller != v.Caller {
+		return protocol.Workspace{}, protocol.Fail("WORKSPACE_AUTHORIZATION_REQUIRED", "调用方标签已变化，请在 WingSH 桌面重新确认项目访问")
+	}
 	if v.SessionID != req.SessionID || v.Caller != req.Caller {
 		return protocol.Workspace{}, protocol.Fail("PERMISSION_DENIED", "项目授权与 AI 会话身份不匹配")
 	}

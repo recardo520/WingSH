@@ -243,6 +243,50 @@ func TestFinalOperationsConsumeOnlyAcceptedConnectionPreparation(t *testing.T) {
 	}
 }
 
+func TestCLIAutoCaller(t *testing.T) {
+	for _, tc := range []struct{ key, caller string }{
+		{"CODEX_THREAD_ID", "codex"},
+		{"CLAUDE_SESSION_ID", "claude-code"},
+		{"CURSOR_SESSION_ID", "cursor"},
+		{"OPENCODE_SESSION_ID", "opencode"},
+		{"ANTIGRAVITY_CONVERSATION_ID", "antigravity"},
+	} {
+		t.Run(tc.caller, func(t *testing.T) {
+			dir, f := fixture(t, defaultRPC)
+			t.Setenv(tc.key, "  agent-private-id  ")
+			t.Setenv("WINGSH_SESSION", "custom")
+			invoke(t, dir, "", 0, "ls")
+			for _, r := range f.requests {
+				if r.Caller != tc.caller || r.SessionID != "custom" {
+					t.Fatalf("%s: unexpected caller or session", r.Method)
+				}
+			}
+			invoke(t, dir, "", 0, "status", "--session", "chosen")
+			if r := f.requests[len(f.requests)-1]; r.Caller != tc.caller || r.SessionID != "chosen" {
+				t.Fatal("explicit session changed caller")
+			}
+			invoke(t, dir, "", 0, "status", "--caller", "my-tool", "--session", "separate")
+			if f.requests[len(f.requests)-1].Caller != "my-tool" {
+				t.Fatal("explicit audit label was lost")
+			}
+		})
+	}
+}
+
+func TestCLIAmbiguousCaller(t *testing.T) {
+	dir, f := fixture(t, defaultRPC)
+	t.Setenv("CODEX_THREAD_ID", "  ")
+	invoke(t, dir, "", 0, "status")
+	t.Setenv("CODEX_THREAD_ID", "thread")
+	t.Setenv("CURSOR_SESSION_ID", "other")
+	invoke(t, dir, "", 0, "status")
+	for _, r := range f.requests {
+		if r.Caller != "unspecified" {
+			t.Fatalf("misattributed caller %q", r.Caller)
+		}
+	}
+}
+
 func TestCLISessionAutoIsolationByEnvAndCaller(t *testing.T) {
 	var seen []protocol.Request
 	dir, _ := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
@@ -263,7 +307,7 @@ func TestCLISessionAutoIsolationByEnvAndCaller(t *testing.T) {
 	t.Setenv("CODEX_THREAD_ID", "thread-abc")
 	invoke(t, dir, "", 0, "status")
 	invoke(t, dir, "", 0, "status")
-	if seen[2].SessionID != "custom-agent-7" || !strings.HasPrefix(seen[3].SessionID, "agent-") || seen[3].SessionToken != seen[4].SessionToken {
+	if seen[2].SessionID != "custom-agent-7" || seen[3].Caller != "codex" || !strings.HasPrefix(seen[3].SessionID, "agent-") || seen[3].SessionToken != seen[4].SessionToken {
 		t.Fatal("conversation identity is not stable", seen)
 	}
 	t.Setenv("CODEX_THREAD_ID", "thread-other")

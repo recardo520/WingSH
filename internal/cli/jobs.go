@@ -31,12 +31,16 @@ type jobResult struct {
 func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error {
 	var connection, host, state, key, file, envFile, cwd, pageToken, interpreter, name string
 	var envOptions []string
+	var sudoSecret, sudoEnvironment, purpose string
 	var stdin, async, wait, raw, cancel bool
 	var after uint64
 	limit := 50
 	waitTimeout, runTimeout := 60*time.Second, 10*time.Minute
 	switch command {
 	case "run":
+		fs.StringVar(&purpose, "provision-purpose", "", "同时申请创建缺失的 sudo 密码，注明用途")
+		fs.StringVar(&sudoSecret, "sudo-secret", "", "sudo 认证的项目机密键名")
+		fs.StringVar(&sudoEnvironment, "environment", "", "sudo 机密所属环境")
 		fs.StringVar(&name, "name", "", "任务名称，最多 100 个字符")
 		fs.StringVar(&connection, "connection", "", "连接 ID")
 		fs.StringVar(&file, "file", "", "脚本路径，- 表示 stdin")
@@ -123,6 +127,15 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 				sourceCount++
 			}
 			switch {
+			case sudoSecret != "" || sudoEnvironment != "" || purpose != "":
+				if len(args) != 4 || strings.TrimSpace(args[0]) == "" || sourceCount != 0 || present(fs, "interpreter") || cwd != "" || len(envOptions) > 0 || envFile != "" {
+					return invalid("sudo 仅接受主机、机密引用与独立的 systemctl 命令参数")
+				}
+				target, script = args[0], strings.Join(args[1:], " ")
+				if err := protocol.ValidateSudo(sudoEnvironment, sudoSecret, script); err != nil {
+					return err
+				}
+				sourceCount++
 			case sourceCount > 0:
 				if len(args) > 1 {
 					return invalid("使用 --stdin/--file 时最多提供一个主机")
@@ -222,7 +235,11 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 					return err
 				}
 			}
-			p := protocol.StartParams{Name: name, ConnectionID: conn.ID, ConnectRequestID: conn.ConnectRequestID, Script: script, Mode: "exec", Cwd: cwd, Env: env, IdempotencyKey: key, RunTimeoutMS: runTimeout.Milliseconds()}
+			p := protocol.StartParams{SudoSecret: sudoSecret, SudoEnvironment: sudoEnvironment, Name: name, ConnectionID: conn.ID, ConnectRequestID: conn.ConnectRequestID, Script: script, Mode: "exec", Cwd: cwd, Env: env, IdempotencyKey: key, RunTimeoutMS: runTimeout.Milliseconds()}
+			if sudoSecret != "" {
+				p.Mode = "sudo"
+				p.ProvisionPurpose = purpose
+			}
 			if present(fs, "interpreter") {
 				p.Interpreter = interpreter
 			}

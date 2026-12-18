@@ -95,6 +95,11 @@ func (c *Core) SaveWorkspace(in WorkspaceInput) (protocol.Workspace, error) {
 		}
 	}
 	c.mu.Unlock()
+	for h := range removed {
+		if err := c.secrets.allowRemoval(w.ID, h); err != nil {
+			return w, err
+		}
+	}
 	sort.Strings(w.HostIDs)
 	if err := c.db.SaveWorkspace(w); err != nil {
 		return w, workspaceConstraint(err)
@@ -114,6 +119,9 @@ func (c *Core) DeleteWorkspace(id string) error {
 		return err
 	}
 	defer unlockHosts()
+	if err := c.secrets.allowRemoval(id, ""); err != nil {
+		return err
+	}
 	if err := c.db.DeleteWorkspace(id); err != nil {
 		return err
 	}

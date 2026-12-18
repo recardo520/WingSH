@@ -92,6 +92,11 @@ func (c *Core) SaveHost(in HostInput) (protocol.Host, error) {
 	}
 	unlock := c.lockHostEdit(in.ID, in.SSH)
 	defer unlock()
+	for _, workspace := range removedWorkspaces {
+		if err := c.secrets.allowRemoval(workspace, in.ID); err != nil {
+			return protocol.Host{}, err
+		}
+	}
 	c.privacyState.privacyWrite.Lock()
 	defer c.privacyState.privacyWrite.Unlock()
 	deleted, err := c.db.WasHostDeleted(in.ID)
@@ -397,6 +402,9 @@ func (c *Core) hostGate(id string) *sync.Mutex {
 func (c *Core) DeleteHost(id string) error {
 	unlock := c.lockHostPath(id)
 	defer unlock()
+	if err := c.secrets.allowRemoval("", id); err != nil {
+		return err
+	}
 	c.privacyState.privacyWrite.Lock()
 	defer c.privacyState.privacyWrite.Unlock()
 	c.mu.Lock()

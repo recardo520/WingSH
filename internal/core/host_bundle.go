@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -204,21 +205,28 @@ func bundleWarnings(entry bundledHost) []string {
 	return warnings
 }
 
-func readHostBundle(path, password string) (bundleDocument, string, error) {
-	var doc bundleDocument
+func readEncryptedBundle(path string, expected os.FileInfo) ([]byte, error) {
 	file, err := openHostBundleFile(path)
 	if err != nil {
-		return doc, "", err
+		return nil, err
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		return doc, "", err
+		return nil, err
+	}
+	if expected != nil && !os.SameFile(info, expected) {
+		return nil, errors.New("Bundle changed while opening")
 	}
 	if !info.Mode().IsRegular() || info.Size() > int64(hostbundle.MaxFileBytes) {
-		return doc, "", errors.New("Host bundle must be a regular file of at most 32 MiB")
+		return nil, errors.New("Host bundle must be a regular file of at most 32 MiB")
 	}
-	sealed, err := io.ReadAll(io.LimitReader(file, int64(hostbundle.MaxFileBytes)+1))
+	return io.ReadAll(io.LimitReader(file, int64(hostbundle.MaxFileBytes)+1))
+}
+
+func readHostBundle(path, password string) (bundleDocument, string, error) {
+	var doc bundleDocument
+	sealed, err := readEncryptedBundle(path, nil)
 	if err != nil {
 		return doc, "", err
 	}

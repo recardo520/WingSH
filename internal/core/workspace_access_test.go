@@ -58,6 +58,38 @@ func grantAccess(t *testing.T, c *Core, token, workspace, dir string) {
 	t.Fatal("desktop authorization request missing")
 }
 
+func TestWorkspaceLegacyCallerRequiresDesktopConfirmation(t *testing.T) {
+	c := securityCore(t)
+	dir := t.TempDir()
+	w, err := c.SaveWorkspace(WorkspaceInput{Name: "legacy", LocalPath: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Repeat("b", 64)
+	legacy := store.WorkspaceSession{TokenHash: sessionKey(token), SessionID: "project-test", Caller: "unspecified", WorkspaceID: w.ID}
+	if err := c.db.SaveWorkspaceSession(legacy); err != nil {
+		t.Fatal(err)
+	}
+	params := protocol.WorkspaceAccessParams{Directory: dir}
+	r := accessRPC(c, token, "workspaces.resolve", params)
+	if !r.OK || r.Data.(protocol.WorkspaceAccessResult).State != "pending" {
+		t.Fatal("matching directory must not transfer a legacy grant", r)
+	}
+	if r = accessRPC(c, token, "hosts.list", protocol.ListParams{}); r.OK {
+		t.Fatal("new caller used legacy grant")
+	}
+	pending := c.pendingWorkspaceRequests()
+	if len(pending) != 1 || pending[0].Caller != "codex" {
+		t.Fatal("missing named desktop request", pending)
+	}
+	if err := c.RespondWorkspaceAccess(pending[0].ID, w.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if r = accessRPC(c, token, "workspaces.resolve", params); !r.OK || r.Data.(protocol.WorkspaceAccessResult).State != "approved" {
+		t.Fatal("desktop confirmation did not grant access", r)
+	}
+}
+
 func TestWorkspaceDirectoryVerificationRejectsForgedFirstResolution(t *testing.T) {
 	c := securityCore(t)
 	actual, foreign := t.TempDir(), t.TempDir()

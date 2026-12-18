@@ -30,6 +30,10 @@ const help = `wingsh — WingSH Skill 的本地执行入口
   job ID ([--wait [--timeout 60s]] [--after N] [--raw] | --cancel)
   inspect (HOST | --hosts H1,H2 [--parallel N]) disk|memory|service|processes|logs|containers|pulse
       [--unit UNIT] [--limit N] [--async] [--idempotency-key K]
+  run HOST --sudo-secret KEY --environment ENV [--provision-purpose PURPOSE] -- /usr/bin/systemctl ACTION SERVICE
+  secrets request [HOST] [--environment ENV] --file MANIFEST [--idempotency-key K]
+  secrets list [HOST] --environment ENV [--request-id ID]
+  secrets apply HOST --environment ENV [--provision-purpose PURPOSE] (--env ABS --set FIELD=KEY ... | --file ABS --from KEY) [--idempotency-key K]
   file get HOST ABS [--if-sha256 HASH] [--out LOCAL [--binary]]
   file put HOST ABS --file LOCAL|- [--binary] [--mode 0600] [--if-sha256 HASH]
   file patch HOST ABS --file DIFF|- [--if-sha256 HASH]
@@ -132,7 +136,7 @@ func globalFlags(fs *flag.FlagSet, c *cli) {
 	fs.BoolVar(&c.json, "json", false, "输出 JSON")
 	fs.BoolVar(&c.ansi, "ansi", false, "附带 ANSI 屏幕")
 	fs.StringVar(&c.dir, "data-dir", "", "核心数据目录")
-	fs.StringVar(&c.caller, "caller", "unspecified", "审计标签")
+	fs.StringVar(&c.caller, "caller", "", "审计标签，默认从 AI 对话环境识别")
 	fs.StringVar(&c.session, "session", "default", "本地会话名称")
 }
 
@@ -174,7 +178,7 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 				value = args[i]
 			}
 		}
-		if name != "env" && present(fs, name) {
+		if name != "env" && name != "set" && present(fs, name) {
 			fail(invalid("重复选项: --" + name))
 			continue
 		}
@@ -236,7 +240,7 @@ func (c *cli) execute(args []string) error {
 	}
 	command := args[leading]
 	rest := args[leading+1:]
-	if command == "term" || command == "report" || command == "file" {
+	if command == "term" || command == "report" || command == "file" || command == "secrets" {
 		if len(rest) == 0 {
 			return invalid("缺少 " + command + " 子命令")
 		}
@@ -285,6 +289,8 @@ func (c *cli) execute(args []string) error {
 		action = c.jobCommand(fs, command)
 	case "report export":
 		action = c.reportCommand(fs)
+	case "secrets request", "secrets list", "secrets apply":
+		action = c.secretsCommand(fs, command)
 	case "file get", "file put", "file patch", "file rollback":
 		action = c.fileCommand(fs, command)
 	case "inspect":
@@ -318,8 +324,12 @@ func (c *cli) execute(args []string) error {
 			return err
 		}
 	}
+	session, caller := resolveAgentContext()
 	if !present(fs, "session") {
-		c.session = resolveDefaultSession(c.caller, present(fs, "caller"))
+		c.session = session
+	}
+	if !present(fs, "caller") {
+		c.caller = caller
 	}
 	if c.session == "" {
 		if command != "status" {
@@ -392,7 +402,7 @@ func (c *cli) call(method string, params, target any, timeout time.Duration) err
 	// A successful final operation has consumed its connection preparation.
 	// Cleanup is only for abandoned/failed submissions, not accepted work.
 	switch method {
-	case "jobs.start", "file.read", "file.change.create", "file.rollback", "file.upload.commit", "terminals.open":
+	case "secrets.apply", "jobs.start", "file.read", "file.change.create", "file.rollback", "file.upload.commit", "terminals.open":
 		c.connectRequest = nil
 	}
 	if target == nil {

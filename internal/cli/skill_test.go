@@ -19,21 +19,38 @@ func TestSkillExamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Exercise the published manifest, not a second copy that can drift from
+	// the user's approval scope or the field-to-key direction in the examples.
+	_, rest, found := strings.Cut(string(source), "```json\n")
+	local, tail, localClosed := strings.Cut(rest, "\n```")
+	_, rest, remoteFound := strings.Cut(tail, "```json\n")
+	body, _, closed := strings.Cut(rest, "\n```")
+	if !found || !localClosed || !remoteFound || !closed {
+		t.Fatal("missing example secret manifest")
+	}
+	var manifest protocol.SecretManifest
+	if err := protocol.DecodeSecretJSON([]byte(body), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if err := manifest.Validate(); err != nil {
+		t.Fatal(err)
+	}
 	t.Chdir(t.TempDir())
-	for name, body := range map[string]string{"task.sh": "true\n", "change.diff": "@@ -1 +1 @@\n-old\n+new\n", "LOCAL": "new\n", "PACKAGE": "\x00artifact"} {
+	for name, body := range map[string]string{"local.json": local, "requirements.json": body, "task.sh": "true\n", "change.diff": "@@ -1 +1 @@\n-old\n+new\n", "LOCAL": "new\n", "PACKAGE": "\x00artifact"} {
 		if err = os.WriteFile(name, []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	hash := strings.Repeat("a", 64)
-	values := map[string]string{"HOST": "host_a", "H1,H2": "host_a,host_b", "UNIT": "demo.service", "JOB_ID": "job_a", "NUMBER": "1", "TERMINAL_ID": "term_a", "CURSOR": "0", "HASH": hash}
+	values := map[string]string{"HOST": "host_a", "H1,H2": "host_a,host_b", "UNIT": "demo.service", "JOB_ID": "job_a", "NUMBER": "1", "TERMINAL_ID": "term_a", "CURSOR": "0", "HASH": hash, "REQUEST_ID": "sreq_example"}
 	token := regexp.MustCompile(`'[^']*'|[^\s']+`)
-	examples := 0
+	var requested, checked, localRequest, localLookup, sudo bool
+	applied := make(map[protocol.SecretTarget]string)
 	for line := range strings.SplitSeq(string(source), "\n") {
+		line = strings.TrimSpace(line)
 		if !strings.HasPrefix(line, "wingsh ") {
 			continue
 		}
-		examples++
 		t.Run(line, func(t *testing.T) {
 			args := token.FindAllString(line, -1)[1:]
 			for i, a := range args {
@@ -52,8 +69,22 @@ func TestSkillExamples(t *testing.T) {
 				case "connections.list":
 					host := decodeParams[protocol.ListParams](t, r).HostID
 					return protocol.Page[protocol.Connection]{Items: []protocol.Connection{{ID: strings.Replace(host, "host_", "conn_", 1), HostID: host, State: "ready"}}}, nil
+				case "secrets.request", "secrets.list":
+					status := protocol.SecretStatus{HostID: "host_a", Environment: manifest.Environment, Items: []protocol.SecretInfo{}}
+					if r.Method == "secrets.request" {
+						status.RequestID, status.State = values["REQUEST_ID"], "pending"
+					} else if decodeParams[protocol.SecretParams](t, r).RequestID != "" {
+						status.RequestID, status.State = values["REQUEST_ID"], "ready"
+					}
+					return status, nil
+				case "secrets.apply":
+					job.State = "pending_approval"
+					return job, nil
 				case "jobs.start":
 					p := decodeParams[protocol.StartParams](t, r)
+					if p.Mode == "sudo" {
+						sudo = p.SudoSecret == "OPS_SUDO_PASSWORD" && p.SudoEnvironment == "production" && p.Script == "/usr/bin/systemctl restart nginx" && p.ConnectionID == "conn_a"
+					}
 					if p.ConnectionID == "conn_b" {
 						job.ID, job.HostID = "job_b", "host_b"
 					}
@@ -86,7 +117,50 @@ func TestSkillExamples(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			t.Setenv("CODEX_THREAD_ID", "skill-test-thread")
 			out, _ := invoke(t, dir, "", 0, args...)
+			for _, req := range f.requests {
+				if req.Caller != "codex" {
+					t.Fatalf("%s: missing automatic Codex label", req.Method)
+				}
+				if !strings.HasPrefix(req.Method, "secrets.") {
+					continue
+				}
+				p := decodeParams[protocol.SecretParams](t, req)
+				if p.HostID == "" {
+					if p.Environment != "production" || p.Validate(req.Method) != nil || slices.Contains(args, "host_a") {
+						t.Fatal("invalid local scope")
+					}
+					if req.Method == "secrets.request" {
+						localRequest = len(p.Items) == 1 && p.Items[0].Key == "OPS_SUDO_PASSWORD" && p.Items[0].Type == "password"
+					}
+					if req.Method == "secrets.list" && p.RequestID != "" {
+						localLookup = localRequest && p.RequestID == values["REQUEST_ID"]
+					}
+					continue
+				}
+				if p.HostID != "host_a" || p.Environment != manifest.Environment || p.Validate(req.Method) != nil {
+					t.Fatal("invalid or inconsistent secret scope")
+				}
+				switch req.Method {
+				case "secrets.request":
+					requested = slices.Equal(p.Items, manifest.Items)
+				case "secrets.list":
+					if p.RequestID != "" {
+						checked = requested && p.RequestID == values["REQUEST_ID"]
+					}
+				case "secrets.apply":
+					if !checked || p.ConnectionID != "conn_a" {
+						t.Fatal("missing exact request lookup or wrong host connection")
+					}
+					if p.From != "" {
+						applied[protocol.SecretTarget{Kind: "file", Path: p.Path}] = p.From
+					}
+					for field, key := range p.Fields {
+						applied[protocol.SecretTarget{Kind: "env", Path: p.Path, Field: field}] = key
+					}
+				}
+			}
 			if len(f.requests) == 0 || !json.Valid([]byte(out)) {
 				t.Fatal("expected one IPC-backed JSON value", out)
 			}
@@ -108,6 +182,8 @@ func TestSkillExamples(t *testing.T) {
 			default:
 				key := "job_id"
 				switch {
+				case args[0] == "secrets" && args[1] != "apply":
+					key = "items"
 				case args[0] == "jobs":
 					key = "items"
 				case args[0] == "term":
@@ -126,7 +202,15 @@ func TestSkillExamples(t *testing.T) {
 			}
 		})
 	}
-	if examples == 0 {
-		t.Fatal("no Skill examples found")
+	if !localLookup || !sudo {
+		t.Fatal("missing local or sudo example")
+	}
+	if len(applied) != len(manifest.Items) {
+		t.Fatalf("example applies %d targets but requests %d", len(applied), len(manifest.Items))
+	}
+	for _, item := range manifest.Items {
+		if applied[item.Target] != item.Key {
+			t.Errorf("application does not match the requested target for %s", item.Key)
+		}
 	}
 }

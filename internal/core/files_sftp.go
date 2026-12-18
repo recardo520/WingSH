@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"reflect"
 	"time"
 	"wingsh/internal/protocol"
 
@@ -28,6 +29,20 @@ func (c *Core) runSFTPFile(t *task, remote *sshconn.Connection) {
 	if err != nil {
 		c.finishExec(t, err, "start_failed", false)
 		return
+	}
+	if record.HostID != t.job.HostID || !reflect.DeepEqual(record.Spec, *t.execution.FileApply) {
+		c.finishExec(t, secretDenied(), "start_failed", false)
+		return
+	}
+	var change secretChange
+	if record.Spec.ProjectSecret {
+		change, record.Candidate, err = c.openSecretTask(t, record)
+		if err != nil {
+			c.finishExec(t, err, "start_failed", false)
+			return
+		}
+		defer clear(record.Candidate)
+		record.Spec = change.Spec
 	}
 	var ctx context.Context
 	var cancel func()
@@ -143,7 +158,22 @@ func (c *Core) runSFTPFile(t *task, remote *sshconn.Connection) {
 			case <-ctx.Done():
 			}
 		}()
-		evidence, err = remote.ApplyFileSFTP(ctx, *t.execution.FileApply, record.Candidate, func(dispatch func() error) error { _, e := c.authorizeAction(t, dispatch); return e })
+		evidence, err = remote.ApplyFileSFTP(ctx, record.Spec, record.Candidate, func(dispatch func() error) error {
+			_, e := c.authorizeCommit(t, &change, dispatch)
+			return e
+		})
+		if t.execution.FileApply.ProjectSecret {
+			evidence.BeforeSHA256, evidence.AfterSHA256 = "", ""
+			if evidence.State == "applied" {
+				current, _, check := remote.ReadEditableFile(ctx, record.Spec.Path)
+				clear(current.Data)
+				if check != nil || !current.Exists || current.SHA256 != record.Spec.AfterSHA256 || current.Mode != record.Spec.Mode {
+					evidence.State = "unknown"
+					evidence.Message = "写入后校验失败，请人工核验，勿直接重试"
+					err = protocol.Fail("REMOTE_STATE_UNKNOWN", evidence.Message)
+				}
+			}
+		}
 	}
 	c.mu.Lock()
 	t.job.FileEvidence = evidence

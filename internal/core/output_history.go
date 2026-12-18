@@ -17,6 +17,7 @@ type historyCost struct {
 	bytes int
 }
 type historyRedaction struct {
+	filter   *redact.SecretFilter
 	gate     sync.Mutex
 	used     time.Time // protected by historyMu
 	stream   *redact.Stream
@@ -114,7 +115,9 @@ func (c *Core) persistentOutput(ctx context.Context, p protocol.ListParams, j pr
 			return protocol.OutputPage{}, e
 		}
 		defer h.gate.Unlock()
-		if h.stream == nil || h.revision != privacy.config.Revision || h.epoch != privacy.epoch || h.version != privacy.engine.CacheVersion() || p.After+1 < h.stream.First {
+		filter := c.secrets.filter(j.HostID)
+		if h.filter != filter || h.stream == nil || h.revision != privacy.config.Revision || h.epoch != privacy.epoch || h.version != privacy.engine.CacheVersion() || p.After+1 < h.stream.First {
+			h.filter = filter
 			h.stream = redact.NewStream(privacy.engine)
 			h.costs = nil
 			h.bytes = 0
@@ -145,6 +148,7 @@ func (c *Core) persistentOutput(ctx context.Context, p protocol.ListParams, j pr
 			// A missing suffix is not a logical EOF: an unfinished secret must remain
 			// masked/pending instead of being finalized across an unknown gap.
 			final := more.Log.State == "complete" && more.NextAfter == more.Log.CommittedSeq
+			maskSecretEvents(filter, more.Events)
 			if e = h.stream.AppendContext(bounded, more.Events, h.stream.First, final); e != nil {
 				// Processing can mutate stream state before reporting a model
 				// failure. A retry must reconstruct verified context from disk.

@@ -65,6 +65,8 @@ func (r *terminalRuntime) registerLocked(next *liveTerminal) error {
 }
 
 type liveTerminal struct {
+	secretRuntime          *secretRuntime
+	secretStream           redact.SecretStream
 	workspaceAuthorization *store.WorkspaceSession
 	protectionFailed       bool
 	outputMu               sync.Mutex
@@ -203,7 +205,7 @@ func (c *Core) terminalOpen(p protocol.TerminalParams, gui bool, auth *store.Wor
 	if !gui {
 		owner, lease = "ai", protocol.ID("lease")
 	}
-	t := &liveTerminal{view: protocol.TerminalView{ID: protocol.ID("term"), AIAccess: "default", HostID: host, ConnectionID: p.ConnectionID, State: "opening", ReadAllowed: true, InputOwner: owner, InputLease: lease, CreatedByAI: !gui, CreatedAt: time.Now().UTC()}, model: model, cancel: cancel}
+	t := &liveTerminal{secretRuntime: &c.secrets, view: protocol.TerminalView{ID: protocol.ID("term"), AIAccess: "default", HostID: host, ConnectionID: p.ConnectionID, State: "opening", ReadAllowed: true, InputOwner: owner, InputLease: lease, CreatedByAI: !gui, CreatedAt: time.Now().UTC()}, model: model, cancel: cancel}
 	t.view.ControlMode = "human"
 	if !gui {
 		t.boundToken = sessionKey(p.SessionToken)
@@ -261,15 +263,27 @@ func (w terminalOutput) Write(p []byte) (int, error) {
 	t := w.terminal
 	t.outputMu.Lock()
 	defer t.outputMu.Unlock()
-	if err := t.model.Append(p); err != nil {
-		return 0, err
-	}
-	if t.aiModel != nil && !t.shield.Load() {
-		if err := t.aiModel.Append(p); err != nil {
-			return 0, err
+	n := len(p)
+	if t.secretRuntime != nil {
+		p = t.secretStream.Push(t.secretRuntime.filter(t.view.HostID), p, false)
+		if len(p) == 0 {
+			return n, nil
 		}
 	}
-	return len(p), nil
+	if err := t.appendVisible(p); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+func (t *liveTerminal) appendVisible(p []byte) error {
+	if err := t.model.Append(p); err != nil {
+		return err
+	}
+	if t.aiModel != nil && !t.shield.Load() {
+		return t.aiModel.Append(p)
+	}
+	return nil
 }
 
 func (c *Core) runTerminal(ctx context.Context, t *liveTerminal, lc *liveConnection, columns, rows int) {
@@ -529,6 +543,10 @@ func (c *Core) terminalInput(p protocol.TerminalParams, gui bool, auth *store.Wo
 			defer aliasUse.Close()
 			aliasUse.Pin(data)
 			restored, err = c.privacyState.privacyMapper.RestoreWithReport(data, t.view.HostID, 64<<10, state.config, true)
+			if err == nil && restored.Count > 0 && c.secrets.filter(t.view.HostID).Mask(restored.Text) != restored.Text {
+				t.inputTail = ""
+				return result, secretDenied()
+			}
 			data = restored.Text
 			restoreAliases = restored.Aliases
 			if err != nil {
@@ -682,6 +700,20 @@ func (c *Core) confirmTerminalRead(ctx context.Context, p protocol.TerminalParam
 }
 
 func (c *Core) privateTerminal(ctx context.Context, result protocol.TerminalRead, state privacyState) (protocol.TerminalRead, error) {
+	if f := c.secrets.filter(result.Terminal.HostID); f != nil {
+		if result.Raw != nil {
+			return protocol.TerminalRead{}, secretDenied()
+		}
+		if result.Screen != nil {
+			screen := *result.Screen
+			screen.Lines = append([]string(nil), screen.Lines...)
+			for i, line := range screen.Lines {
+				screen.Lines[i] = f.Mask(line)
+			}
+			screen.ANSI = f.Mask(screen.ANSI)
+			result.Screen = &screen
+		}
+	}
 	result.PrivacyRevision = state.config.Revision
 	result.PrivacyEpoch = state.epoch
 	if !state.config.Enabled() {
@@ -976,6 +1008,16 @@ func (c *Core) ExpandTerminalConnection(host string) (protocol.Connection, error
 
 func (c *Core) finishTerminal(t *liveTerminal, runErr error, complete bool) {
 	t.cancel()
+	t.outputMu.Lock()
+	if t.secretRuntime != nil {
+		if b := t.secretStream.Finish(t.secretRuntime.filter(t.view.HostID), complete); len(b) > 0 {
+			if err := t.appendVisible(b); err != nil {
+				runErr = errors.Join(runErr, err)
+				complete = false
+			}
+		}
+	}
+	t.outputMu.Unlock()
 	t.model.Close()
 	t.persistMu.Lock()
 	defer t.persistMu.Unlock()
@@ -996,7 +1038,7 @@ func (c *Core) finishTerminal(t *liveTerminal, runErr error, complete bool) {
 	t.view.InputLease = ""
 	c.invalidateTerminalRequestsLocked("", t.view.ID, "终端已结束，接管请求已取消")
 	if runErr != nil && !errors.Is(runErr, context.Canceled) {
-		t.view.Error = asError(runErr)
+		t.view.Error = c.secrets.safeError(asError(runErr))
 	}
 	history := t.history
 	history.Terminal = t.view

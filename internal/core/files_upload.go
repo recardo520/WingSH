@@ -186,6 +186,9 @@ func (c *Core) prepareUpload(ctx context.Context, r store.UploadRecord, gui bool
 	if err != nil {
 		return store.FileRecord{}, err
 	}
+	if c.secrets.protected(host, name) {
+		return store.FileRecord{}, secretDenied()
+	}
 	bounded, pulse, closeMonitor := uploadContext(ctx, uploadIdleTimeout)
 	defer closeMonitor()
 	before, metadata, err := remote.UploadSnapshot(bounded, name, "checking_target", func(phase string, n, total int64) error { pulse(phase, n, total); return c.checkUploadAccess(r, gui) })

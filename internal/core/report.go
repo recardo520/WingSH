@@ -26,6 +26,7 @@ const reportInputLimit = 16 << 20
 const reportPageBytes = 128 << 10
 
 type reportExport struct {
+	protection   *secretProtection
 	text, mode   string
 	jobs         []string
 	workspace    string
@@ -78,6 +79,7 @@ func (c *Core) ReportStart(ctx context.Context, p protocol.ReportParams, gui boo
 		return protocol.ReportPage{}, err
 	}
 	c.privacyState.privacyMu.RLock()
+	protection := c.secrets.guard.Load()
 	config, epoch := c.privacyState.privacy.Config, c.privacyState.privacyEpoch
 	c.privacyState.privacyMu.RUnlock()
 	if config.Mode != "rules+model" {
@@ -109,7 +111,8 @@ func (c *Core) ReportStart(ctx context.Context, p protocol.ReportParams, gui boo
 		h := c.hostState.hosts[j.HostID]
 		engine := c.privacyProjection(baseEngine, j.HostID).WithHost(h)
 		c.mu.Unlock()
-		name, nameReport, e := engine.FilterWithReport(ctx, j.Name)
+		filter := c.secrets.filter(j.HostID)
+		name, nameReport, e := engine.FilterWithReport(ctx, filter.Mask(j.Name))
 		modelPartial = modelPartial || nameReport.ModelPartial
 		if e != nil {
 			return protocol.ReportPage{}, e
@@ -137,7 +140,7 @@ func (c *Core) ReportStart(ctx context.Context, p protocol.ReportParams, gui boo
 				break
 			}
 			input += len(script)
-			safe, scriptReport, e := engine.FilterWithReport(ctx, script)
+			safe, scriptReport, e := engine.FilterWithReport(ctx, filter.Mask(script))
 			modelPartial = modelPartial || scriptReport.ModelPartial
 			if e != nil {
 				return protocol.ReportPage{}, e
@@ -167,6 +170,7 @@ func (c *Core) ReportStart(ctx context.Context, p protocol.ReportParams, gui boo
 			}
 			input += cost
 			final := page.Log != nil && page.Log.State == "complete" && page.NextAfter == page.Log.CommittedSeq
+			maskSecretEvents(filter, page.Events)
 			if e = stream.AppendContext(ctx, page.Events, 1, final); e != nil {
 				return protocol.ReportPage{}, e
 			}
@@ -241,11 +245,11 @@ func (c *Core) ReportStart(ctx context.Context, p protocol.ReportParams, gui boo
 	}
 	c.privacyState.privacyMu.RLock()
 	defer c.privacyState.privacyMu.RUnlock()
-	if c.privacyState.privacy.Revision != config.Revision || c.privacyState.privacyEpoch != epoch {
+	if protection != c.secrets.guard.Load() || c.privacyState.privacy.Revision != config.Revision || c.privacyState.privacyEpoch != epoch {
 		return protocol.ReportPage{}, protocol.Fail("REDACTION_CONFIG_CHANGED", "生成期间隐私配置已变化，请重新导出")
 	}
 	id := protocol.ID("report")
-	r := &reportExport{text: out.String(), mode: config.Mode, jobs: slices.Clone(p.JobIDs), workspace: p.WorkspaceID, revision: config.Revision, epoch: epoch, expires: time.Now().Add(5 * time.Minute), truncated: truncated, gui: gui}
+	r := &reportExport{protection: protection, text: out.String(), mode: config.Mode, jobs: slices.Clone(p.JobIDs), workspace: p.WorkspaceID, revision: config.Revision, epoch: epoch, expires: time.Now().Add(5 * time.Minute), truncated: truncated, gui: gui}
 	r.modelPartial = modelPartial
 	c.reportState.add(id, r)
 	if !gui {
@@ -287,7 +291,7 @@ func (c *Core) ReportRead(ctx context.Context, p protocol.ReportParams, gui bool
 	}
 	c.privacyState.privacyMu.RLock()
 	defer c.privacyState.privacyMu.RUnlock()
-	if c.privacyState.privacy.Revision != r.revision || c.privacyState.privacyEpoch != r.epoch {
+	if r.protection != c.secrets.guard.Load() || c.privacyState.privacy.Revision != r.revision || c.privacyState.privacyEpoch != r.epoch {
 		return protocol.ReportPage{}, protocol.Fail("REDACTION_CONFIG_CHANGED", "隐私配置已变化，请重新导出")
 	}
 	return reportPage(p.ID, r, p.After), nil

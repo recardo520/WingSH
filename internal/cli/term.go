@@ -507,8 +507,8 @@ func (c *cli) attachTerminal(args []string, id string, idExplicit, readOnly, noU
 			if granted == "read_only" {
 				fmt.Fprintln(c.errOut, "当前仅选择读取目标，未接管输入；需要操作时使用 term attach")
 			}
-			if c.caller == "unspecified" && c.session == "default" {
-				fmt.Fprintln(c.errOut, "session=default（并行运行多个 AI 时请传 --caller/--session 或设置 WINGSH_SESSION）")
+			if c.session == "default" {
+				fmt.Fprintln(c.errOut, "session=default（并行运行多个 AI 时请分别指定 --session 或设置 WINGSH_SESSION）")
 			}
 			if err = c.readScreenWithMeta(term.ID, false, 300*time.Millisecond, 10*time.Second, nil, granted, result.Reused); err != nil {
 				return fmt.Errorf("终端 %s 已获 %s 权限，但首屏读取失败；请继续 term screen，不要重新发送输入: %w", term.ID, granted, err)

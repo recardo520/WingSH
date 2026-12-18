@@ -153,3 +153,38 @@ func TestSchemaRejectsUnrecognizedDatabaseWithoutRewritingIt(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectSecretSchemaUpgrade(t *testing.T) {
+	dir := t.TempDir()
+	aead, err := credential.Cipher(bytes.Repeat([]byte{9}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(dir, aead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.Exec("DROP TABLE project_secrets; UPDATE app_schema SET version=2"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(dir, aead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if id, data, err := s.SecretCatalog(); err != nil || id != "" || data != nil {
+		t.Fatal("upgrade must not create a key", err)
+	}
+	if err = s.SaveSecretCatalog("first", []byte("sealed-catalog"), protocol.Activity{Method: "secrets.save"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.Exec("UPDATE project_secrets SET account='second'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = s.SecretCatalog(); err == nil {
+		t.Fatal("catalog account substitution was accepted")
+	}
+}

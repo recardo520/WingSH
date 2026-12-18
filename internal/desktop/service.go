@@ -313,6 +313,8 @@ func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 	switch purpose {
 	case "config":
 		title = s.tr("选择 SSH 配置文件", "Select SSH Config File")
+	case "secret_bundle":
+		title = s.tr("选择 WingSH 项目机密文件", "Select WingSH Project Secrets")
 	case "host_bundle":
 		title = s.tr("选择 WingSH 主机文件", "Select WingSH Host Bundle")
 	case "private_key":
@@ -336,7 +338,7 @@ func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 	if dir == "" {
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
 			sshDir := filepath.Join(home, ".ssh")
-			if info, statErr := os.Stat(sshDir); purpose != "host_bundle" && statErr == nil && info.IsDir() {
+			if info, statErr := os.Stat(sshDir); purpose != "host_bundle" && purpose != "secret_bundle" && statErr == nil && info.IsDir() {
 				dir = sshDir
 			} else {
 				dir = home
@@ -348,7 +350,7 @@ func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 		CanChooseFiles(true).
 		CanChooseDirectories(false).
 		ShowHiddenFiles(true)
-	if purpose == "host_bundle" {
+	if purpose == "host_bundle" || purpose == "secret_bundle" {
 		dialog.AddFilter("WingSH", "*.wingsh")
 	}
 	if dir != "" {

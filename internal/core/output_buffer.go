@@ -3,6 +3,7 @@ package core
 import (
 	"container/heap"
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -115,7 +116,39 @@ func (c *Core) outputContext(ctx context.Context, p protocol.ListParams, gui boo
 	return protocol.OutputPage{}, protocol.Fail("REDACTION_CONFIG_CHANGED", "隐私配置或映射持续变化，请重试读取")
 }
 
-func (c *Core) outputSnapshot(ctx context.Context, p protocol.ListParams, gui bool, stamp *privacyStamp) (protocol.OutputPage, error) {
+// Live output is already masked before buffering. Recheck archived and
+// cached text against newly enrolled literals as well, before delivery.
+func maskSecretEvents(f *redact.SecretFilter, events []protocol.OutputEvent) {
+	if f == nil {
+		return
+	}
+	streams := map[string]*redact.SecretStream{}
+	last := map[string]int{}
+	for i, e := range events {
+		last[e.Stream] = i
+	}
+	for i, e := range events {
+		stream := streams[e.Stream]
+		if stream == nil {
+			stream = &redact.SecretStream{}
+			streams[e.Stream] = stream
+		}
+		events[i].Text = string(stream.Push(f, []byte(e.Text), last[e.Stream] == i))
+		events[i].Data = nil
+	}
+}
+
+func (c *Core) outputSnapshot(ctx context.Context, p protocol.ListParams, gui bool, stamp *privacyStamp) (page protocol.OutputPage, failure error) {
+	defer func() {
+		if f := c.secrets.filter(stamp.host); f != nil && failure == nil {
+			page.Events = slices.Clone(page.Events)
+			maskSecretEvents(f, page.Events)
+		}
+	}()
+	return c.readOutputSnapshot(ctx, p, gui, stamp)
+}
+
+func (c *Core) readOutputSnapshot(ctx context.Context, p protocol.ListParams, gui bool, stamp *privacyStamp) (protocol.OutputPage, error) {
 	scope, err := c.workspaceHostSet(p.WorkspaceID)
 	if err != nil {
 		return protocol.OutputPage{}, err
@@ -127,6 +160,9 @@ func (c *Core) outputSnapshot(ctx context.Context, p protocol.ListParams, gui bo
 	c.mu.Unlock()
 	if err != nil {
 		return protocol.OutputPage{}, err
+	}
+	if p.Raw && c.secrets.filter(j.HostID) != nil {
+		return protocol.OutputPage{}, secretDenied()
 	}
 	initialPrivacy := c.requestPrivacy(ctx, j.HostID)
 	stamp.host, stamp.revision, stamp.epoch = j.HostID, initialPrivacy.config.Revision, initialPrivacy.epoch
@@ -221,7 +257,9 @@ func (c *Core) outputSnapshot(ctx context.Context, p protocol.ListParams, gui bo
 func (c *Core) redactedOutput(ctx context.Context, t *task, j protocol.Job, p protocol.ListParams, privacy privacyState) (protocol.OutputPage, error) {
 	t.redactMu.Lock()
 	defer t.redactMu.Unlock()
-	if t.redactStream == nil || t.redactRevision != privacy.config.Revision || t.redactEpoch != privacy.epoch || t.redactVersion != privacy.engine.CacheVersion() {
+	filter := c.secrets.filter(j.HostID)
+	if t.secretProjection != filter || t.redactStream == nil || t.redactRevision != privacy.config.Revision || t.redactEpoch != privacy.epoch || t.redactVersion != privacy.engine.CacheVersion() {
+		t.secretProjection = filter
 		t.redactStream = redact.NewStream(privacy.engine)
 		t.redactRevision = privacy.config.Revision
 		t.redactEpoch = privacy.epoch
@@ -244,6 +282,7 @@ func (c *Core) redactedOutput(ctx context.Context, t *task, j protocol.Job, p pr
 	t.outputMu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, protocol.PrivacyReadTimeout)
 	defer cancel()
+	maskSecretEvents(filter, events)
 	modelCalls := cache.ModelCalls
 	if err := cache.AppendContext(ctx, events, first, j.Terminal()); err != nil {
 		// Append may already have consumed bytes before inference failed. As
@@ -303,10 +342,16 @@ func (c *Core) privateOutputPage(ctx context.Context, stream *redact.Stream, bef
 
 // Serialize the last decoder flush with late SSH writes, without holding
 // Core.mu or taking the global output budget lock during decoding.
-func (c *Core) sealOutput(t *task) {
+func (c *Core) sealOutput(t *task, complete bool) {
 	t.decodeMu.Lock()
 	defer t.decodeMu.Unlock()
 	t.outputSealed = true
+	for stream, mask := range t.secretStreams {
+		if b := mask.Finish(c.secrets.filter(t.host.ID), complete); len(b) > 0 {
+			c.appendFilteredOutput(t, stream, b)
+		}
+	}
+	t.secretStreams = nil
 	for stream, decoder := range t.decoders {
 		text, invalid := decoder.Finish()
 		if text != "" || invalid {
@@ -323,6 +368,22 @@ func (c *Core) appendOutput(t *task, stream string, b []byte) {
 	if t.outputSealed {
 		return
 	}
+	filter := c.secrets.filter(t.host.ID)
+	if filter != nil || t.secretStreams != nil {
+		if t.secretStreams == nil {
+			t.secretStreams = map[string]*redact.SecretStream{}
+		}
+		if t.secretStreams[stream] == nil {
+			t.secretStreams[stream] = &redact.SecretStream{}
+		}
+		b = t.secretStreams[stream].Push(filter, b, false)
+		if len(b) == 0 {
+			return
+		}
+	}
+	c.appendFilteredOutput(t, stream, b)
+}
+func (c *Core) appendFilteredOutput(t *task, stream string, b []byte) {
 	if t.decoders == nil {
 		t.decoders = map[string]*output.Decoder{}
 	}

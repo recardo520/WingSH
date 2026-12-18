@@ -26,6 +26,8 @@ func (c *Core) RPC(ctx context.Context, req protocol.Request) (r protocol.Respon
 	defer releaseAliases()
 	ctx = c.privacyRequestContext(ctx)
 	r = protocol.Response{ProtocolVersion: protocol.Version, RequestID: req.RequestID}
+	protection := c.secrets.guard.Load()
+	defer func() { r.Error = c.secrets.safeError(r.Error) }()
 	defer func() {
 		if r.OK && req.Method == "workspaces.resolve" {
 			if result, ok := r.Data.(protocol.WorkspaceAccessResult); ok && result.Workspace != nil {
@@ -48,7 +50,11 @@ func (c *Core) RPC(ctx context.Context, req protocol.Request) (r protocol.Respon
 				req = scoped
 			}
 		}
+		r.Error = c.secrets.safeError(r.Error)
 		c.redactResponse(ctx, &r, req)
+		if r.OK && workspaceRPCRead(req.Method) && c.secrets.guard.Load() != protection {
+			r.OK, r.Data, r.Error = false, nil, protocol.Fail("REDACTION_CONFIG_CHANGED", "机密保护已变化，请重新读取")
+		}
 		if !r.OK {
 			c.commitPrivacyResponse(ctx, false)
 			return
@@ -218,6 +224,9 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 		return c.ResolveWorkspaceAccess(ctx, req, p)
 	}
 	var workspace protocol.Workspace
+	if c.secrets.locked() && req.Method != "status" {
+		return nil, secretLocked()
+	}
 	if req.Method != "status" {
 		if !workspaceRPCMethod(req.Method) {
 			return nil, protocol.Fail("CAPABILITY_UNSUPPORTED", "不提供此 AI 方法: "+req.Method)
@@ -244,6 +253,9 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 			return struct{}{}, c.CancelConnectRequest(p, req.Caller)
 		}
 		return c.ensureConnection(ctx, p, req.Caller, workspaceAuthorization(ctx))
+	}
+	if strings.HasPrefix(req.Method, "secrets.") {
+		return c.secretRPC(ctx, req)
 	}
 	if strings.HasPrefix(req.Method, "file.upload.") {
 		p, e := protocol.Decode[protocol.UploadParams](req.Params)
@@ -321,6 +333,9 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 		p, e := protocol.Decode[protocol.StartParams](req.Params)
 		if e != nil {
 			return nil, e
+		}
+		if p.FileApply != nil && p.FileApply.ProjectSecret {
+			return nil, secretDenied()
 		}
 		return c.startAuthorized(p, req.Caller, workspaceAuthorization(ctx))
 	case "connections.open":

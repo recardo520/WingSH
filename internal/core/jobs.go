@@ -67,43 +67,47 @@ func (s *jobRuntime) checkQuotaLocked(host string, size int) error {
 }
 
 type task struct {
-	workspaceAuthorization *store.WorkspaceSession
-	outputLog              *store.OutputWriter
-	restoredAliases        int
-	sourceHostIDs          []string
-	redactMu               sync.Mutex
-	redactStream           *redact.Stream
-	redactRevision         int64
-	redactEpoch            uint64
-	redactVersion          string
-	decodeMu               sync.Mutex
-	outputSealed           bool
-	decoders               map[string]*output.Decoder
-	job                    protocol.Job
-	finalizing             bool
-	authorizing            bool
-	cancelPending          bool
-	commitFailed           bool
-	cancelAuditFailed      bool
-	script                 string
-	execution              protocol.Execution
-	host                   protocol.Host
-	cancel                 chan struct{}
-	output                 eventRing
-	outputMu               sync.Mutex
-	persistMu              sync.Mutex
-	changed                chan struct{}
-	heapIndex              int
-	inHeap                 bool
-	oldestOrder            uint64
-	retired                bool
-	busy                   bool
-	queued                 bool
-	approvalDeadline       *taskDeadline
-	retentionDeadline      *taskDeadline
-	bytes                  int
-	seq                    uint64
-	delivered              uint64
+	secretUse                     *secretChange
+	secretApproved, rememberScope bool
+	secretProjection              *redact.SecretFilter
+	secretStreams                 map[string]*redact.SecretStream
+	workspaceAuthorization        *store.WorkspaceSession
+	outputLog                     *store.OutputWriter
+	restoredAliases               int
+	sourceHostIDs                 []string
+	redactMu                      sync.Mutex
+	redactStream                  *redact.Stream
+	redactRevision                int64
+	redactEpoch                   uint64
+	redactVersion                 string
+	decodeMu                      sync.Mutex
+	outputSealed                  bool
+	decoders                      map[string]*output.Decoder
+	job                           protocol.Job
+	finalizing                    bool
+	authorizing                   bool
+	cancelPending                 bool
+	commitFailed                  bool
+	cancelAuditFailed             bool
+	script                        string
+	execution                     protocol.Execution
+	host                          protocol.Host
+	cancel                        chan struct{}
+	output                        eventRing
+	outputMu                      sync.Mutex
+	persistMu                     sync.Mutex
+	changed                       chan struct{}
+	heapIndex                     int
+	inHeap                        bool
+	oldestOrder                   uint64
+	retired                       bool
+	busy                          bool
+	queued                        bool
+	approvalDeadline              *taskDeadline
+	retentionDeadline             *taskDeadline
+	bytes                         int
+	seq                           uint64
+	delivered                     uint64
 }
 
 // save is called with mu held and returns with mu held. Per-task persistence
@@ -284,6 +288,11 @@ func (c *Core) jobAccessError(j protocol.Job, err error, gui bool, scope map[str
 }
 
 func (c *Core) Approve(id, digest string, approve bool) (protocol.Job, error) {
+	return c.approve(id, digest, approve, SecretDecision{}, nil)
+}
+
+func (c *Core) approve(id, digest string, approve bool, d SecretDecision, files map[string][]byte) (protocol.Job, error) {
+	remember := d.Action == "job_remember"
 	c.mu.Lock()
 	t0 := c.jobState.tasks[id]
 	hostID := ""
@@ -301,6 +310,9 @@ func (c *Core) Approve(id, digest string, approve bool) (protocol.Job, error) {
 	}
 	if time.Now().After(t.job.ApprovalExpiresAt) {
 		err := c.transitionUnstarted(t, "expired", "", nil, "approval_expired")
+		if err == nil && d.Action != "" {
+			err = protocol.Fail("APPROVAL_EXPIRED", "机密使用审批已过期，未保存或执行")
+		}
 		return c.taskView(t), err
 	}
 	if !c.allowed(t.job.HostID) {
@@ -316,13 +328,36 @@ func (c *Core) Approve(id, digest string, approve bool) (protocol.Job, error) {
 	if c.closed || (approve && c.storageError != "") {
 		return c.taskView(t), protocol.Fail("STORAGE_UNAVAILABLE", "任务受理已停止")
 	}
+	if d.Action != "" && (t.secretUse == nil || !t.secretUse.newScope()) {
+		return protocol.Job{}, secretDenied()
+	}
+	if t.secretUse != nil && len(t.secretUse.missing()) > 0 && (approve || d.Action == "job_save") {
+		if d.Action == "" {
+			return protocol.Job{}, protocol.Fail("INVALID_ARGUMENT", "请在 AI 审批中填写缺失的机密")
+		}
+		c.mu.Unlock()
+		err := c.provisionJob(t, d, files)
+		c.mu.Lock()
+		if err != nil {
+			return c.taskView(t), err
+		}
+		if t.job.State != "pending_approval" || c.closed || time.Now().After(t.job.ApprovalExpiresAt) {
+			return c.taskView(t), protocol.Fail("APPROVAL_EXPIRED", "机密已保存，任务已失效，未授权执行")
+		}
+	} else if d.Action == "job_save" || len(d.Values)+len(files) != 0 {
+		return protocol.Job{}, secretDenied()
+	}
 	state := "rejected"
+	if d.Action == "job_save" {
+		state = "cancelled"
+	}
 	if approve {
 		state = "queued"
 	}
 	if err := c.transitionUnstarted(t, state, "", nil, state); err != nil {
 		return c.taskView(t), err
 	}
+	t.secretApproved, t.rememberScope = approve, remember
 	c.schedule()
 	return c.taskView(t), nil
 }

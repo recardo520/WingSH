@@ -118,7 +118,7 @@ func (c *Core) Pulse(ctx context.Context, p protocol.PulseParams, gui bool) (pro
 	var report redact.RedactReport
 	engine := state.engine.WithReport(&report)
 	if e != nil {
-		page.Message = e.Error()
+		page.Message = c.secrets.filter(host).Mask(e.Error())
 		if !gui && state.config.Enabled() {
 			page.Message, e = engine.Filter(ctx, page.Message)
 			if e != nil {
@@ -138,7 +138,7 @@ func (c *Core) Pulse(ctx context.Context, p protocol.PulseParams, gui bool) (pro
 	}
 	page.State = result.State
 	page.SampledAt = result.SampledAt
-	page.Text = string(raw)
+	page.Text = c.secrets.filter(host).Mask(string(raw))
 	c.mu.Lock()
 	allowed = c.inspectAllowed(host, "pulse", gui) && !c.closed
 	c.mu.Unlock()

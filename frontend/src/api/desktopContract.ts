@@ -18,6 +18,7 @@ export interface DesktopMethods {
   ConnectionSummaries: { args: [arg0: string]; result: (Array<core_ConnectionSummary> | null) };
   ConnectionTest: { args: [arg0: string]; result: protocol_TestConnectionResult };
   ContinueHostConnectionTest: { args: [arg0: string, arg1: string, arg2: string, arg3: string]; result: protocol_TestConnectionResult };
+  DecideProjectSecrets: { args: [arg0: core_SecretDecision]; result: void };
   DeleteFileBackup: { args: [arg0: string]; result: void };
   DeleteHost: { args: [arg0: string]; result: void };
   DeleteWorkspace: { args: [arg0: string]; result: void };
@@ -28,6 +29,7 @@ export interface DesktopMethods {
   EnableNotifications: { args: []; result: boolean };
   ExpandTerminalConnection: { args: [arg0: string]; result: protocol_Connection };
   ExportHostBundle: { args: [arg0: (Array<string> | null), arg1: string]; result: core_HostBundleResult };
+  ExportSecretBundle: { args: [arg0: string, arg1: string, arg2: (Array<core_SecretBundleSelection> | null), arg3: string]; result: number };
   FileBackupIDs: { args: [arg0: Partial<store_FileBackupQuery>]; result: (Array<string> | null) };
   FileBackupUsage: { args: []; result: store_FileBackupUsage };
   FileBackups: { args: [arg0: Partial<store_FileBackupQuery>]; result: store_FileBackupPage };
@@ -39,6 +41,7 @@ export interface DesktopMethods {
   GetOnboardingStatus: { args: []; result: desktop_OnboardingStatus };
   ImportHostBundle: { args: [arg0: string, arg1: string, arg2: string, arg3: (Array<string> | null), arg4: string]; result: core_HostBundleResult };
   ImportKnownHost: { args: [arg0: string, arg1: string, arg2: string]; result: protocol_Host };
+  ImportSecretBundle: { args: [arg0: string, arg1: string, arg2: string, arg3: string, arg4: string, arg5: (Array<core_SecretBundleSelection> | null)]; result: number };
   Inspect: { args: [arg0: Input<protocol_StartParams, "connection_id" | "inspection">]; result: protocol_Job };
   InspectPrivateKeyFile: { args: [arg0: string]; result: core_PrivateKeyInspection };
   InstallCLI: { args: []; result: desktop_InstallResult };
@@ -58,6 +61,7 @@ export interface DesktopMethods {
   PickSSHFile: { args: [arg0: string, arg1: string]; result: string };
   PreviewHostBundle: { args: [arg0: string, arg1: string]; result: core_HostBundlePreview };
   PreviewPrivacy: { args: [arg0: privacyconfig_Config, arg1: string]; result: string };
+  PreviewSecretBundle: { args: [arg0: string, arg1: string]; result: core_SecretBundlePreview };
   PreviewSkillChange: { args: [arg0: string]; result: desktop_SkillChange };
   PrivacyMappings: { args: [arg0: Partial<core_PrivacyMappingQuery>]; result: core_PrivacyMappingPage };
   PrivacyModelStatus: { args: []; result: privacymodel_Status };
@@ -125,6 +129,7 @@ export interface DesktopMethods {
   TerminalWrite: { args: [arg0: Input<protocol_TerminalParams, "id" | "data">]; result: void };
   Terminals: { args: [arg0: Partial<protocol_ListParams>]; result: protocol_Page_wingsh_internal_protocol_TerminalView_ };
   TestHostConnection: { args: [arg0: Input<core_HostInput, "name" | "address" | "user" | "port" | "policy" | "production">]; result: protocol_TestConnectionResult };
+  UnlockProjectSecrets: { args: []; result: void };
   UpdateSkill: { args: [arg0: string, arg1: string]; result: desktop_InstallResult };
 }
 
@@ -246,7 +251,22 @@ export type protocol_TestConnectionResult = {
   "error"?: protocol_Error;
 };
 
+export type core_SecretDecision = {
+  "digest"?: string;
+  "policy"?: string;
+  "environment"?: string;
+  "key"?: string;
+  "type"?: string;
+  "purpose"?: string;
+  "id": string;
+  "action": string;
+  "version"?: number;
+  "values"?: (Record<string, string> | null);
+  "files"?: (Array<string> | null);
+};
+
 export type core_Details = {
+  "secret_review"?: core_SecretReview;
   "file_backup_missing"?: boolean;
   "file_before"?: string;
   "file_after"?: string;
@@ -281,6 +301,12 @@ export type core_HostBundleResult = {
   "path": string;
   "count": number;
   "warnings": (Array<string> | null);
+};
+
+export type core_SecretBundleSelection = {
+  "key": string;
+  "id"?: string;
+  "version"?: number;
 };
 
 export type store_FileBackupQuery = {
@@ -367,6 +393,9 @@ export type protocol_Host = {
 };
 
 export type protocol_StartParams = {
+  "provision_purpose"?: string;
+  "sudo_secret"?: string;
+  "sudo_environment"?: string;
   "workspace_id"?: string;
   "connect_request_id"?: string;
   "file_apply"?: protocol_FileApply;
@@ -484,6 +513,13 @@ export type privacyconfig_Config = {
   "custom_terms": (Array<string> | null);
   "allow_terms": (Array<privacyconfig_AllowTerm> | null);
   "revision": number;
+};
+
+export type core_SecretBundlePreview = {
+  "digest": string;
+  "workspace": string;
+  "environment": string;
+  "items": (Array<core_SecretBundleItem> | null);
 };
 
 export type desktop_SkillChange = {
@@ -922,6 +958,7 @@ export type protocol_FileEvidence = {
 };
 
 export type protocol_FileApply = {
+  "project_secret"?: boolean;
   "upload_id"?: string;
   "metadata"?: protocol_FileMetadata;
   "change_id": string;
@@ -955,6 +992,18 @@ export type protocol_TestAuthChallenge = {
   "echo": (Array<boolean> | null);
 };
 
+export type core_SecretReview = {
+  "missing"?: (Array<protocol_SecretItem> | null);
+  "new_scope"?: boolean;
+  "whole_file": boolean;
+  "workspace": string;
+  "environment": string;
+  "path": string;
+  "fields": (Array<string> | null);
+  "overwrite": boolean;
+  "mode": number;
+};
+
 export type protocol_RiskFinding = {
   "level": string;
   "line": number;
@@ -963,6 +1012,9 @@ export type protocol_RiskFinding = {
 };
 
 export type protocol_Execution = {
+  "secret_digest"?: string;
+  "sudo_secret"?: string;
+  "sudo_environment"?: string;
   "exec_protocol"?: string;
   "interpreter_args"?: (Array<string> | null);
   "supervision"?: string;
@@ -1047,6 +1099,12 @@ export type core_HostBundleCandidate = {
   "auth_method": string;
   "jump_host_id": string;
   "warnings": (Array<string> | null);
+};
+
+export type core_SecretBundleItem = {
+  "key": string;
+  "type": string;
+  "purpose": string;
 };
 
 export type core_PrivacyMappingEntry = {
@@ -1219,6 +1277,7 @@ export type protocol_SSHSettings = {
 };
 
 export type core_Snapshot = {
+  "project_secrets": core_SecretOverview;
   "pending_workspace_requests"?: (Array<protocol_WorkspaceAccessRequest> | null);
   "pending_connect_requests"?: (Array<protocol_ConnectRequestItem> | null);
   "pending_terminal_requests"?: (Array<protocol_TerminalAttachRequestItem> | null);
@@ -1305,12 +1364,25 @@ export type protocol_FileMetadata = {
   "mode": number;
 };
 
+export type protocol_SecretItem = {
+  "key": string;
+  "type": string;
+  "purpose": string;
+  "target": protocol_SecretTarget;
+};
+
 export type redact_MappingContext = {
   "before": string;
   "after": string;
   "host_id": string;
   "channel": string;
   "source_id": string;
+};
+
+export type core_SecretOverview = {
+  "locked": boolean;
+  "requests"?: (Array<core_SecretPrompt> | null);
+  "entries"?: (Array<core_SecretSummary> | null);
 };
 
 export type protocol_WorkspaceAccessRequest = {
@@ -1362,4 +1434,36 @@ export type core_TrustView = {
   "fingerprint": string;
   "changed": boolean;
   "type_changed": boolean;
+};
+
+export type protocol_SecretTarget = {
+  "kind": string;
+  "path": string;
+  "field"?: string;
+};
+
+export type core_SecretPrompt = {
+  "id": string;
+  "caller": string;
+  "workspace": string;
+  "host": string;
+  "environment": string;
+  "items": (Array<protocol_SecretItem> | null);
+};
+
+export type core_SecretSummary = {
+  "policy"?: string;
+  "id": string;
+  "workspace": string;
+  "environment": string;
+  "key": string;
+  "type": string;
+  "purpose": string;
+  "version": number;
+  "locations"?: (Array<core_SecretLocation> | null);
+};
+
+export type core_SecretLocation = {
+  "host": string;
+  "target": protocol_SecretTarget;
 };

@@ -16,7 +16,7 @@ func workspaceRPCMethod(method string) bool {
 	case "workspaces.list", "hosts.list", "connections.list", "connections.open", "connections.ensure", "connections.cancel_request", "connections.status", "connections.wait", "connections.close",
 		"jobs.start", "jobs.list", "jobs.status", "jobs.wait", "jobs.cancel", "jobs.output",
 		"terminals.list", "terminals.attach", "terminals.cancel_attach", "terminals.session", "terminals.open", "terminals.read", "terminals.write", "terminals.close",
-		"file.read", "file.change.create", "file.rollback", "file.upload.init", "file.upload.status", "file.upload.chunk", "file.upload.abort", "file.upload.commit",
+		"secrets.request", "secrets.list", "secrets.apply", "file.read", "file.change.create", "file.rollback", "file.upload.init", "file.upload.status", "file.upload.chunk", "file.upload.abort", "file.upload.commit",
 		"inspect.pulse", "reports.start", "reports.read", "reports.close":
 		return true
 	}
@@ -25,7 +25,7 @@ func workspaceRPCMethod(method string) bool {
 
 func workspaceRPCRead(method string) bool {
 	switch method {
-	case "workspaces.list", "hosts.list", "connections.list", "connections.status", "connections.wait", "jobs.list", "jobs.status", "jobs.wait", "jobs.output", "terminals.list", "terminals.session", "terminals.read", "file.read", "file.upload.status", "inspect.pulse", "reports.start", "reports.read":
+	case "secrets.list", "secrets.request", "workspaces.list", "hosts.list", "connections.list", "connections.status", "connections.wait", "jobs.list", "jobs.status", "jobs.wait", "jobs.output", "terminals.list", "terminals.session", "terminals.read", "file.read", "file.upload.status", "inspect.pulse", "reports.start", "reports.read":
 		return true
 	}
 	return false
@@ -229,6 +229,10 @@ func (c *Core) checkWorkspaceResponse(ctx context.Context, req protocol.Request,
 		hosts = append(hosts, v.Terminal.HostID)
 	case protocol.TerminalView:
 		hosts = append(hosts, v.HostID)
+	case protocol.SecretStatus:
+		if v.HostID != "" {
+			hosts = append(hosts, v.HostID)
+		}
 	case protocol.FilePage:
 		hosts = append(hosts, v.HostID)
 	case protocol.Pulse:

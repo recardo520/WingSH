@@ -24,6 +24,11 @@ import (
 // deletion. Its gate precedes host gates and Core.mu across every entry point.
 type fileRuntime struct{ gate sync.Mutex }
 
+func (c *Core) lockFileAdmission() func() {
+	c.fileState.gate.Lock()
+	return c.fileState.gate.Unlock
+}
+
 func (c *Core) FileUpload(ctx context.Context, method string, p protocol.UploadParams, caller string, gui bool) (any, error) {
 	admit := func(prepared *store.FileRecord) (any, error) {
 		c.fileState.gate.Lock()
@@ -122,6 +127,9 @@ func (c *Core) FileRead(ctx context.Context, p protocol.FileParams, gui bool) (p
 		}
 		return page, e
 	}
+	if c.secrets.protected(host, name) || !gui && p.Binary && c.secrets.filter(host) != nil {
+		return page, secretDenied()
+	}
 	state := c.requestPrivacy(ctx, host)
 	if !gui && p.Binary && state.config.Enabled() {
 		return page, protocol.Fail("PERMISSION_DENIED", "隐私保护主机禁止向 AI 下载二进制原始内容")
@@ -149,7 +157,10 @@ func (c *Core) FileRead(ctx context.Context, p protocol.FileParams, gui bool) (p
 		if p.After != 0 {
 			return page, protocol.Fail("INVALID_ARGUMENT", "文本文件不使用分片偏移")
 		}
-		page.Text = string(data.Data)
+		page.Text = c.secrets.filter(host).Mask(string(data.Data))
+		if page.Text != string(data.Data) {
+			return protocol.FilePage{}, secretDenied()
+		}
 		if !gui && state.config.Enabled() {
 			var report redact.RedactReport
 			engine := state.engine.WithReport(&report)
@@ -235,6 +246,14 @@ func (c *Core) fileStart(ctx context.Context, r store.FileRecord, connection, re
 		name = append(name[:99], '…')
 	}
 	workspace := ""
+	if r.Spec.ProjectSecret {
+		auth := workspaceAuthorization(ctx)
+		if auth == nil {
+			return protocol.Job{}, secretDenied()
+		}
+		workspace = auth.WorkspaceID
+		name = []rune("项目机密 · 受控写入")
+	}
 	if r.Spec.UploadID != "" {
 		up, err := c.db.Upload(r.Spec.UploadID)
 		if err != nil {
@@ -323,9 +342,15 @@ func (c *Core) fileCreate(ctx context.Context, p protocol.FileParams, caller str
 	if e != nil {
 		return protocol.Job{}, e
 	}
+	if c.secrets.protected(host, name) {
+		return protocol.Job{}, secretDenied()
+	}
 	before, metadata, e := remote.ReadEditableFile(ctx, name)
 	if e != nil {
 		return protocol.Job{}, e
+	}
+	if f := c.secrets.filter(host); f != nil && f.Mask(string(before.Data)) != string(before.Data) {
+		return protocol.Job{}, secretDenied()
 	}
 	if p.ExpectedSHA256 != "" && before.SHA256 != p.ExpectedSHA256 {
 		return protocol.Job{}, protocol.Fail("FILE_CONFLICT", "原文件哈希已变化")
@@ -351,6 +376,9 @@ func (c *Core) fileCreate(ctx context.Context, p protocol.FileParams, caller str
 	}
 	if len(text) > protocol.MaxTextFileBytes || !utf8.ValidString(text) || strings.ContainsRune(text, 0) {
 		return protocol.Job{}, protocol.Fail("INVALID_ARGUMENT", "候选文本必须为 256 KiB 内的 UTF-8")
+	}
+	if c.secrets.filter(host).Mask(text) != text {
+		return protocol.Job{}, secretDenied()
 	}
 	content := []byte(text)
 	mode := p.Mode
@@ -402,6 +430,9 @@ func (c *Core) FileRollback(ctx context.Context, p protocol.FileParams, caller s
 	if e != nil {
 		return protocol.Job{}, e
 	}
+	if original.Spec.ProjectSecret || c.secrets.protected(host, original.Spec.Path) {
+		return protocol.Job{}, secretDenied()
+	}
 	if original.Spec.UploadID != "" {
 		return protocol.Job{}, protocol.Fail("INVALID_ARGUMENT", "普通上传不提供配置备份回滚")
 	}
@@ -425,6 +456,9 @@ func (c *Core) FileRollback(ctx context.Context, p protocol.FileParams, caller s
 	current, metadata, e := remote.ReadEditableFile(ctx, original.Spec.Path)
 	if e != nil {
 		return protocol.Job{}, e
+	}
+	if f := c.secrets.filter(host); f != nil && (f.Mask(string(current.Data)) != string(current.Data) || f.Mask(string(original.Before)) != string(original.Before)) {
+		return protocol.Job{}, secretDenied()
 	}
 	if !current.Exists || current.SHA256 != original.Spec.AfterSHA256 || original.Spec.Delete {
 		return protocol.Job{}, protocol.Fail("FILE_CONFLICT", "当前文件不匹配该变更的写后哈希，拒绝覆盖后续修改")

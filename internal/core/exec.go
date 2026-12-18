@@ -33,7 +33,8 @@ func (w execOutput) Write(p []byte) (int, error) {
 }
 
 func (c *Core) runExec(t *task, remote *sshconn.Connection) {
-	if t.execution.ExecProtocol != "stdin_v1" {
+	sudo := t.execution.ExecProtocol == "sudo_v1"
+	if sudo != (t.execution.SudoSecret != "") || !sudo && t.execution.ExecProtocol != "stdin_v1" {
 		c.finishExec(t, errors.New("执行协议必须为 stdin_v1"), "start_failed", false)
 		return
 	}
@@ -61,7 +62,14 @@ func (c *Core) runExec(t *task, remote *sshconn.Connection) {
 	session.Stdout = execOutput{c, t, "stdout"}
 	session.Stderr = execOutput{c, t, "stderr"}
 	script := t.script
-	command, input, err := sshconn.StdinExec(t.execution, script)
+	var command string
+	if sudo {
+		command, err = c.prepareSudo(t, session)
+	} else {
+		var input string
+		command, input, err = sshconn.StdinExec(t.execution, script)
+		session.Stdin = strings.NewReader(input)
+	}
 	if err != nil {
 		c.finishExec(t, err, "start_failed", false)
 		return
@@ -97,7 +105,6 @@ func (c *Core) runExec(t *task, remote *sshconn.Connection) {
 		c.finishExec(t, err, "storage_failed", false)
 		return
 	}
-	session.Stdin = strings.NewReader(input)
 	mayHaveStarted, err := c.authorizeAction(t, func() error {
 		return sessionAction(ctx, session, func() error { return session.Start(command) })
 	})
@@ -302,12 +309,12 @@ func (c *Core) finishExec(t *task, runErr error, reason string, mayHaveStarted b
 		}
 	}
 	if runErr != nil && next.State == "unknown" {
-		next.Error = protocol.Fail("REMOTE_STATE_UNKNOWN", runErr.Error())
+		next.Error = c.secrets.safeError(protocol.Fail("REMOTE_STATE_UNKNOWN", runErr.Error()))
 	} else if runErr != nil && next.State == "failed" {
-		next.Error = asError(runErr)
+		next.Error = c.secrets.safeError(asError(runErr))
 	}
 	c.mu.Unlock()
-	c.sealOutput(t)
+	c.sealOutput(t, reason == "natural" && next.RemoteExitCode != nil)
 	c.mu.Lock()
 	saveErr := c.persistJob(t, &next, "finished", nil)
 	t.finalizing = false

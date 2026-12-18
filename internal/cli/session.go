@@ -36,19 +36,35 @@ func validSessionName(s string) bool {
 	return true
 }
 
-// Caller names identify tools, not conversations. Without a stable conversation
-// ID the caller must select a unique session before taking terminal control.
-func resolveDefaultSession(_ string, _ bool) string {
-	if env := strings.TrimSpace(os.Getenv("WINGSH_SESSION")); env != "" {
-		return env
-	}
-	for _, key := range []string{"CODEX_THREAD_ID", "CLAUDE_SESSION_ID", "CURSOR_SESSION_ID", "OPENCODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"} {
-		if val := strings.TrimSpace(os.Getenv(key)); val != "" {
-			sum := sha256.Sum256([]byte(key + "=" + val))
-			return "agent-" + hex.EncodeToString(sum[:16])
+// Session overrides select a conversation, not the tool that launched us.
+// Keep the original hash and precedence; never send the raw conversation ID.
+func resolveAgentContext() (session, caller string) {
+	session = strings.TrimSpace(os.Getenv("WINGSH_SESSION"))
+	for _, source := range []struct{ key, tool string }{
+		{"CODEX_THREAD_ID", "codex"},
+		{"CLAUDE_SESSION_ID", "claude-code"},
+		{"CURSOR_SESSION_ID", "cursor"},
+		{"OPENCODE_SESSION_ID", "opencode"},
+		{"ANTIGRAVITY_CONVERSATION_ID", "antigravity"},
+	} {
+		val := strings.TrimSpace(os.Getenv(source.key))
+		if val == "" {
+			continue
+		}
+		if caller != "" {
+			// Nested tools can inherit another agent's environment.
+			return session, "unspecified"
+		}
+		caller = source.tool
+		if session == "" {
+			sum := sha256.Sum256([]byte(source.key + "=" + val))
+			session = "agent-" + hex.EncodeToString(sum[:16])
 		}
 	}
-	return ""
+	if caller == "" {
+		caller = "unspecified"
+	}
+	return session, caller
 }
 func (c *cli) sessionPath() string { return filepath.Join(c.dir, "cli-sessions", c.session+".json") }
 func (c *cli) loadSession() (sessionContext, error) {

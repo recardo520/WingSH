@@ -136,6 +136,19 @@ func (c *Core) startWithFileConsent(p protocol.StartParams, caller string, deskt
 	denialHost := ""
 	defer func() { c.commitPrivacyDenial(generation, denialHost, "job_start", failure) }()
 	var restoredTokens []string
+	if p.SudoSecret != "" || p.SudoEnvironment != "" || p.ProvisionPurpose != "" || p.Mode == "sudo" {
+		if p.Mode != "sudo" || p.ProvisionPurpose != "" && !protocol.ValidSecretDefinition(p.SudoEnvironment, p.SudoSecret, "password", p.ProvisionPurpose) {
+			return protocol.Job{}, secretDenied()
+		}
+		p.Mode = "exec"
+		if auth == nil || p.FileApply != nil || p.Inspection != nil || p.Interpreter != "" || p.Cwd != "" || len(p.Env) != 0 || redact.HasPlaceholder(p.Script) {
+			return protocol.Job{}, secretDenied()
+		}
+		if err := protocol.ValidateSudo(p.SudoEnvironment, p.SudoSecret, p.Script); err != nil {
+			return protocol.Job{}, err
+		}
+		p.Name = "sudo · " + p.SudoSecret
+	}
 	if err := c.normalizeFileStart(&p); err != nil {
 		return protocol.Job{}, err
 	}
@@ -239,6 +252,11 @@ func (c *Core) startWithFileConsent(p protocol.StartParams, caller string, deskt
 		c.mu.Lock() // Balance the registry unlock above and the deferred unlock.
 		return protocol.Job{}, err
 	}
+	use, forceReview, err := c.secretAdmission(p, hostID, auth)
+	if err != nil {
+		c.mu.Lock()
+		return protocol.Job{}, err
+	}
 	// Serialize privacy changes through admission, without holding publication
 	// or registry locks across database I/O.
 	c.privacyState.privacyWrite.Lock()
@@ -299,6 +317,9 @@ func (c *Core) startWithFileConsent(p protocol.StartParams, caller string, deskt
 		}
 		aliasUse.Pin(value)
 		outcome, e := c.privacyState.privacyMapper.RestoreWithReport(value, h.ID, limit, privacy.config, shell)
+		if e == nil && outcome.Count > 0 && c.secrets.filter(h.ID).Mask(outcome.Text) != outcome.Text {
+			return "", secretDenied()
+		}
 		restored += outcome.Count
 		if e == nil {
 			restoredTokens = append(restoredTokens, outcome.Aliases...)
@@ -392,6 +413,18 @@ func (c *Core) startWithFileConsent(p protocol.StartParams, caller string, deskt
 		Env:             environment,
 		RunTimeoutMS:    p.RunTimeoutMS,
 	}
+	if use != nil {
+		x.SecretDigest, err = protocol.Digest(use)
+		if err != nil {
+			return protocol.Job{}, err
+		}
+		if use.Command != "" {
+			x.SudoSecret, x.SudoEnvironment = p.SudoSecret, p.SudoEnvironment
+			x.ExecProtocol = "sudo_v1"
+			x.Supervision = "ssh"
+			p.Script = use.Command
+		}
+	}
 	encodedExecution, err := json.Marshal(x)
 	if err != nil || len(encodedExecution) > 1<<20 {
 		return protocol.Job{}, protocol.Fail("INVALID_ARGUMENT", "冻结后的 exec 元数据超过 1 MiB 上限")
@@ -415,6 +448,10 @@ func (c *Core) startWithFileConsent(p protocol.StartParams, caller string, deskt
 		state, j.State = "queued", "queued"
 		j.InspectionAuto = false
 		j.ApprovalGrantID, j.GrantExpiresAt = grant.ID, grant.ExpiresAt
+	}
+	if forceReview {
+		state, j.State = "pending_approval", "pending_approval"
+		j.ApprovalGrantID, j.GrantExpiresAt = "", time.Time{}
 	}
 	if state == "queued" {
 		j.ApprovalExpiresAt = time.Time{}
@@ -466,7 +503,7 @@ func (c *Core) startWithFileConsent(p protocol.StartParams, caller string, deskt
 		return j, nil
 	}
 	c.commitPrivacyRestore(generation, h.ID, "job_start", restoredTokens, privacy.engine.Map)
-	t := &task{workspaceAuthorization: auth, outputLog: outputLog, restoredAliases: restored, sourceHostIDs: sources, job: j, script: p.Script, execution: x, host: h, cancel: make(chan struct{}, 1), changed: make(chan struct{})}
+	t := &task{secretUse: use, workspaceAuthorization: auth, outputLog: outputLog, restoredAliases: restored, sourceHostIDs: sources, job: j, script: p.Script, execution: x, host: h, cancel: make(chan struct{}, 1), changed: make(chan struct{})}
 	c.jobState.tasks[id] = t
 	if requestErr := c.validateConnectRequestLocked(p.ConnectRequestID, h.ID, auth); requestErr != nil {
 		if err := c.transitionUnstarted(t, "cancelled", "connect_request_invalidated", asError(requestErr), "connect_request_invalidated"); err != nil {

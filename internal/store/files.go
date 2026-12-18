@@ -16,14 +16,15 @@ import (
 const FileBackupMaxBytes int64 = 2 << 30
 
 type FileRecord struct {
-	Spec         protocol.FileApply `json:"spec"`
-	HostID       string             `json:"host_id"`
-	ConnectionID string             `json:"connection_id"`
-	Key          string             `json:"key"`
-	Submission   string             `json:"submission"`
-	Before       []byte             `json:"before,omitempty"`
-	Candidate    []byte             `json:"candidate,omitempty"`
-	CreatedAt    time.Time          `json:"created_at"`
+	SecretEnvelope []byte             `json:"secret_envelope,omitempty"`
+	Spec           protocol.FileApply `json:"spec"`
+	HostID         string             `json:"host_id"`
+	ConnectionID   string             `json:"connection_id"`
+	Key            string             `json:"key"`
+	Submission     string             `json:"submission"`
+	Before         []byte             `json:"before,omitempty"`
+	Candidate      []byte             `json:"candidate,omitempty"`
+	CreatedAt      time.Time          `json:"created_at"`
 }
 
 func (s *Store) FileRecord(id string) (FileRecord, error)       { return s.fileRecord("id", id) }

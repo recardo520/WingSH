@@ -14,16 +14,17 @@ const UploadChunkBytes = 512 << 10
 // FileApply is frozen in the execution digest. Content stays encrypted locally
 // in the configuration record or the upload spool until the file task runs.
 type FileApply struct {
-	UploadID     string        `json:"upload_id,omitempty"`
-	Metadata     *FileMetadata `json:"metadata,omitempty"`
-	ChangeID     string        `json:"change_id"`
-	Path         string        `json:"path"`
-	BeforeSHA256 string        `json:"before_sha256,omitempty"`
-	AfterSHA256  string        `json:"after_sha256,omitempty"`
-	Size         int64         `json:"size"`
-	Mode         uint32        `json:"mode"`
-	Delete       bool          `json:"delete,omitempty"`
-	Binary       bool          `json:"binary,omitempty"`
+	ProjectSecret bool          `json:"project_secret,omitempty"`
+	UploadID      string        `json:"upload_id,omitempty"`
+	Metadata      *FileMetadata `json:"metadata,omitempty"`
+	ChangeID      string        `json:"change_id"`
+	Path          string        `json:"path"`
+	BeforeSHA256  string        `json:"before_sha256,omitempty"`
+	AfterSHA256   string        `json:"after_sha256,omitempty"`
+	Size          int64         `json:"size"`
+	Mode          uint32        `json:"mode"`
+	Delete        bool          `json:"delete,omitempty"`
+	Binary        bool          `json:"binary,omitempty"`
 }
 
 // Only files with fully detected, reproducible metadata may use SFTP editing.
@@ -96,6 +97,13 @@ func ValidRemoteFile(p string) bool {
 	return path.IsAbs(p) && path.Clean(p) == p && p != "/" && len(p) < 2048 && !strings.ContainsAny(p, "\x00\r\n")
 }
 func FileScript(s FileApply) (string, error) {
+	if s.ProjectSecret {
+		if s.ChangeID == "" || s != (FileApply{ProjectSecret: true, ChangeID: s.ChangeID}) {
+			return "", Fail("INVALID_ARGUMENT", "机密任务仅允许引用已冻结的变更")
+		}
+		b, e := json.Marshal(s)
+		return string(b), e
+	}
 	if !ValidRemoteFile(s.Path) || s.ChangeID == "" || s.Size < 0 || s.UploadID == "" && s.Size > MaxFileBytes || s.UploadID != "" && (!s.Binary || s.Delete || s.UploadID != s.ChangeID) || s.Mode&^0777 != 0 || s.Mode == 0 || s.BeforeSHA256 != "" && !ValidSHA256(s.BeforeSHA256) || !s.Delete && !ValidSHA256(s.AfterSHA256) || s.Delete && (s.BeforeSHA256 == "" || s.Size != 0 || s.AfterSHA256 != "") {
 		return "", Fail("INVALID_ARGUMENT", "文件变更参数无效")
 	}

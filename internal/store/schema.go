@@ -6,10 +6,13 @@ import (
 	"fmt"
 )
 
-const schemaVersion = 2
+const schemaVersion = 3
+
+const secretSchema = `CREATE TABLE IF NOT EXISTS project_secrets(
+ id INTEGER PRIMARY KEY CHECK(id=1), account TEXT NOT NULL, sealed BLOB NOT NULL);`
 
 const controlSchema = `CREATE TABLE app_schema(version INTEGER NOT NULL);
-INSERT INTO app_schema VALUES(2);
+INSERT INTO app_schema VALUES(3);
 CREATE TABLE hosts(id TEXT PRIMARY KEY, body BLOB NOT NULL, trusted_key TEXT NOT NULL DEFAULT '');
 CREATE TABLE jobs(id TEXT PRIMARY KEY, host_id TEXT NOT NULL, idem_key TEXT NOT NULL UNIQUE, submission_digest TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, body BLOB NOT NULL, script_cipher BLOB, audit_expires_at TEXT, archived INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX jobs_order ON jobs(created_at DESC,id DESC);
@@ -69,7 +72,7 @@ func initializeSchema(db *sql.DB, aead cipher.AEAD) error {
 		return err
 	}
 	if tables == 0 {
-		if _, err = tx.Exec(controlSchema + appPrivacySchema); err != nil {
+		if _, err = tx.Exec(controlSchema + appPrivacySchema + secretSchema); err != nil {
 			return err
 		}
 		if _, err = writePrivacy(tx, aead, DefaultPrivacy()); err != nil {
@@ -86,6 +89,11 @@ func initializeSchema(db *sql.DB, aead cipher.AEAD) error {
 		if version == 1 {
 			if _, err = tx.Exec("ALTER TABLE workspace_sessions ADD COLUMN generation INTEGER NOT NULL DEFAULT 1; UPDATE app_schema SET version=2"); err != nil {
 				return fmt.Errorf("升级项目授权结构失败: %w", err)
+			}
+		}
+		if version < 3 {
+			if _, err = tx.Exec(secretSchema + "UPDATE app_schema SET version=3"); err != nil {
+				return fmt.Errorf("升级项目机密存储失败: %w", err)
 			}
 		}
 		if _, err = decodePrivacy(tx.QueryRow("SELECT "+privacyColumns+" FROM app_privacy WHERE id=1"), aead); err != nil {
