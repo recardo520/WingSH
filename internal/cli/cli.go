@@ -21,6 +21,8 @@ import (
 
 const help = `wingsh — WingSH Skill 的本地执行入口
   version | status | workspaces | ls
+  describe [COMMAND [SUBCOMMAND]] [--json]
+  pending [--limit N] [--page-token T] [--json]
   connect HOST [--connection C] [--timeout 30s | --no-wait]
   disconnect HOST|CONN [--connection C]
   run HOST (SCRIPT | --stdin | --file PATH) [--name NAME] [--connection C]
@@ -31,9 +33,9 @@ const help = `wingsh — WingSH Skill 的本地执行入口
   inspect (HOST | --hosts H1,H2 [--parallel N]) disk|memory|service|processes|logs|containers|pulse
       [--unit UNIT] [--limit N] [--async] [--idempotency-key K]
   run HOST --sudo-secret KEY --environment ENV [--provision-purpose PURPOSE] -- /usr/bin/systemctl ACTION SERVICE
-  secrets request [HOST] [--environment ENV] --file MANIFEST [--idempotency-key K]
-  secrets list [HOST] --environment ENV [--request-id ID]
-  secrets list [HOST] [--environment ENV] --idempotency-key K --file MANIFEST
+  secrets request [HOST] [--environment ENV] --file MANIFEST [--idempotency-key K] [--wait [--timeout 60s]]
+  secrets list [HOST] --environment ENV [--request-id ID [--wait [--timeout 60s]]]
+  secrets list [HOST] [--environment ENV] --idempotency-key K --file MANIFEST [--wait [--timeout 60s]]
   secrets apply HOST --environment ENV [--provision-purpose PURPOSE] (--env ABS --set FIELD=KEY ... | --file ABS --from KEY) [--idempotency-key K]
   file get HOST ABS [--if-sha256 HASH] [--out LOCAL [--binary]]
   file put HOST ABS --file LOCAL|- [--binary] [--mode 0600] [--if-sha256 HASH]
@@ -51,7 +53,7 @@ const help = `wingsh — WingSH Skill 的本地执行入口
 `
 
 func cliCapabilities() []string {
-	return []string{"agent-recovery-v1", "private-terminal-leases", "structured-inspection", "secret-request-lookup", "remote-file-hash"}
+	return []string{"agent-recovery-v1", "private-terminal-leases", "structured-inspection", "secret-request-lookup", "remote-file-hash", "describe-v1", "secret-wait", protocol.PendingCapability}
 }
 
 type cli struct {
@@ -69,6 +71,7 @@ type cli struct {
 	lookupJobID                            string // requested ID is not an admission receipt
 	lookupByKey                            bool
 	secretLookup                           bool
+	secretAccepted                         bool
 	secretRequestID                        string
 	inputReceipt                           *protocol.TerminalWriteResult
 
@@ -106,6 +109,9 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) int {
 		if c.json {
 			recovery := c.recovery(failure)
 			body := map[string]any{"error": failure, "recovery": recovery}
+			if c.secretAccepted {
+				body["request_id"] = c.secretRequestID
+			}
 			if recovery.JobID != "" {
 				body["job_id"] = recovery.JobID
 			}
@@ -278,50 +284,8 @@ func (c *cli) execute(args []string) error {
 		}
 		rest = rest[1:]
 	}
-	var action func([]string) error
-	switch command {
-	case "workspaces":
-		action = func(p []string) error {
-			if len(p) != 0 {
-				return invalid("workspaces 不接受位置参数")
-			}
-			return c.listWorkspaces()
-		}
-	case "help":
-		action = func(p []string) error {
-			if len(p) != 0 {
-				return invalid("help 不接受位置参数")
-			}
-			return c.printHelp()
-		}
-	case "version":
-		action = func(p []string) error {
-			if len(p) != 0 {
-				return invalid("version 不接受位置参数")
-			}
-			return c.emit(struct {
-				buildinfo.Info
-				Capabilities []string `json:"capabilities"`
-			}{buildinfo.Current(), cliCapabilities()}, func() error {
-				_, err := fmt.Fprintf(c.out, "wingsh %s (protocol %s, build %s)\n", protocol.AppVersion, protocol.Version, buildinfo.ID)
-				return err
-			})
-		}
-	case "status", "ls", "connect", "disconnect":
-		action = c.hostCommand(fs, command)
-	case "run", "jobs", "job":
-		action = c.jobCommand(fs, command)
-	case "report export":
-		action = c.reportCommand(fs)
-	case "secrets request", "secrets list", "secrets apply":
-		action = c.secretsCommand(fs, command)
-	case "file get", "file put", "file patch", "file rollback":
-		action = c.fileCommand(fs, command)
-	case "inspect":
-		action = c.inspectCommand(fs)
-	case "term open", "term attach", "term use", "term send", "term screen", "term ls", "term close":
-		action = c.termCommand(fs, command)
-	default:
+	action := c.registerCommand(fs, command)
+	if action == nil {
 		if _, err := parse(fs, rest); err != nil {
 			return err
 		}
@@ -336,7 +300,7 @@ func (c *cli) execute(args []string) error {
 	if fs.Lookup("help").Value.String() == "true" || fs.Lookup("h").Value.String() == "true" {
 		return c.printHelp()
 	}
-	if command == "version" || command == "help" {
+	if command == "version" || command == "help" || command == "describe" {
 		return action(p)
 	}
 	if present(fs, "ansi") && command != "term screen" && command != "term open" && command != "term attach" && command != "term send" {
@@ -502,4 +466,57 @@ func present(fs *flag.FlagSet, name string) bool {
 		}
 	})
 	return found
+}
+
+// registerCommand only binds options. Discovery must not initialize a session or perform I/O.
+func (c *cli) registerCommand(fs *flag.FlagSet, command string) func([]string) error {
+	var action func([]string) error
+	switch command {
+	case "describe":
+		action = c.describe
+	case "pending":
+		action = c.pendingCommand(fs)
+	case "workspaces":
+		action = func(p []string) error {
+			if len(p) != 0 {
+				return invalid("workspaces 不接受位置参数")
+			}
+			return c.listWorkspaces()
+		}
+	case "help":
+		action = func(p []string) error {
+			if len(p) != 0 {
+				return invalid("help 不接受位置参数")
+			}
+			return c.printHelp()
+		}
+	case "version":
+		action = func(p []string) error {
+			if len(p) != 0 {
+				return invalid("version 不接受位置参数")
+			}
+			return c.emit(struct {
+				buildinfo.Info
+				Capabilities []string `json:"capabilities"`
+			}{buildinfo.Current(), cliCapabilities()}, func() error {
+				_, err := fmt.Fprintf(c.out, "wingsh %s (protocol %s, build %s)\n", protocol.AppVersion, protocol.Version, buildinfo.ID)
+				return err
+			})
+		}
+	case "status", "ls", "connect", "disconnect":
+		action = c.hostCommand(fs, command)
+	case "run", "jobs", "job":
+		action = c.jobCommand(fs, command)
+	case "report export":
+		action = c.reportCommand(fs)
+	case "secrets request", "secrets list", "secrets apply":
+		action = c.secretsCommand(fs, command)
+	case "file get", "file put", "file patch", "file rollback":
+		action = c.fileCommand(fs, command)
+	case "inspect":
+		action = c.inspectCommand(fs)
+	case "term open", "term attach", "term use", "term send", "term screen", "term ls", "term close":
+		action = c.termCommand(fs, command)
+	}
+	return action
 }

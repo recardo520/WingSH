@@ -43,6 +43,11 @@ func (c *cli) recovery(e *protocol.Error) recoveryInfo {
 		r.Manual, r.Next = true, "verify_remote"
 	}
 	switch {
+	case c.stage == "pending.list":
+		r.Admission, r.Next, r.Manual = "unknown", "check_desktop", true
+	case c.secretAccepted:
+		// A failed poll cannot undo the original pending receipt.
+		r.RequestID, r.Admission, r.Next, r.Manual = c.secretRequestID, "accepted", "check_desktop", true
 	case c.secretLookup:
 		// A failed read cannot establish whether the original request committed.
 		r.RequestID, r.Admission = c.secretRequestID, "unknown"

@@ -24,12 +24,27 @@ func publicTerminal(t protocol.TerminalView) protocol.TerminalView {
 	return t
 }
 
+// Preserve legacy evidence paths. Only project the already filtered receipt;
+// no evidence is synthesized from a successful exit or an accepted submission.
+type jobEvidence struct {
+	File *protocol.FileEvidence `json:"file,omitempty"`
+	Exec *protocol.ExecEvidence `json:"exec,omitempty"`
+}
+
+func evidenceFor(job protocol.Job) *jobEvidence {
+	if job.FileEvidence == nil && job.ExecEvidence == nil {
+		return nil
+	}
+	return &jobEvidence{File: job.FileEvidence, Exec: job.ExecEvidence}
+}
+
 func (c *cli) emitJobReceipt(job protocol.Job, text func() error) error {
 	job.Redacted = job.Redacted || c.redacted
 	return c.emit(struct {
 		jobView
+		Evidence *jobEvidence  `json:"evidence,omitempty"`
 		Recovery *recoveryInfo `json:"recovery,omitempty"`
-	}{viewJob(job), c.jobRecovery(job)}, text)
+	}{viewJob(job), evidenceFor(job), c.jobRecovery(job)}, text)
 }
 
 func (c *cli) emit(data any, text func() error) error {
@@ -47,11 +62,12 @@ func (c *cli) emit(data any, text func() error) error {
 	case jobResult:
 		data = struct {
 			jobResult
-			Job      jobView `json:"job"`
-			JobID    string  `json:"job_id"`
-			State    string  `json:"state"`
-			Redacted bool    `json:"redacted,omitempty"`
-		}{v, viewJob(v.Job), v.Job.ID, v.Job.State, c.redacted}
+			Evidence *jobEvidence `json:"evidence,omitempty"`
+			Job      jobView      `json:"job"`
+			JobID    string       `json:"job_id"`
+			State    string       `json:"state"`
+			Redacted bool         `json:"redacted,omitempty"`
+		}{v, evidenceFor(v.Job), viewJob(v.Job), v.Job.ID, v.Job.State, c.redacted}
 	case protocol.Page[protocol.Job]:
 		page := protocol.Page[jobView]{Redacted: v.Redacted || c.redacted, NextPageToken: v.NextPageToken}
 		if v.Items != nil {

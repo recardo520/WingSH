@@ -17,6 +17,7 @@ import (
 )
 
 type inspectionOutcome struct {
+	Evidence          *jobEvidence    `json:"evidence,omitempty"`
 	Recovery          *recoveryInfo   `json:"recovery,omitempty"`
 	WaitTimedOut      bool            `json:"wait_timed_out,omitempty"`
 	RemoteExitCode    *int            `json:"remote_exit_code,omitempty"`
@@ -41,6 +42,7 @@ type inspectionOutcome struct {
 
 func (r *inspectionOutcome) collectJob(job protocol.Job) {
 	r.JobID, r.State = job.ID, job.State
+	r.Evidence = evidenceFor(job)
 	r.WaitTimedOut, r.RemoteExitCode, r.TerminationReason = job.WaitTimedOut, job.RemoteExitCode, job.TerminationReason
 	r.Redacted = r.Redacted || job.Redacted
 	if job.Error != nil {
@@ -254,6 +256,7 @@ func (c *cli) inspectOne(host string, spec protocol.InspectSpec, connection stri
 	c.redacted = c.redacted || job.Redacted
 	reusedJob := job.Reused
 	r.JobID, r.State = job.ID, job.State
+	r.Evidence = evidenceFor(job)
 	fmt.Fprintln(c.errOut, "job_id="+job.ID)
 	if !async && job.AuditWarning == nil && job.State != "pending_approval" && !job.Terminal() {
 		err = c.call("jobs.wait", protocol.ListParams{ID: job.ID, WorkspaceID: c.workspaceID(), TimeoutMS: 60000}, &job, time.Minute)

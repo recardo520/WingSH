@@ -113,6 +113,11 @@ func (c *Core) secretTrust(workspace, host string) (string, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.secretTrustLocked(host)
+}
+
+// Caller has already checked workspace membership and holds c.mu.
+func (c *Core) secretTrustLocked(host string) (string, error) {
 	h := c.hostState.hosts[host]
 	if !c.allowed(host) || c.closed || c.storageError != "" {
 		return "", secretDenied()

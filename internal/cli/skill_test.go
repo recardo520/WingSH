@@ -66,6 +66,8 @@ func TestSkillExamples(t *testing.T) {
 			dir, f := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
 				job := protocol.Job{ID: "job_a", HostID: "host_a", State: "succeeded"}
 				switch r.Method {
+				case "pending.list":
+					return protocol.Page[protocol.PendingItem]{Items: []protocol.PendingItem{{Kind: "job", ID: "job_a", HostID: "host_a", State: "running"}}}, nil
 				case "connections.list":
 					host := decodeParams[protocol.ListParams](t, r).HostID
 					return protocol.Page[protocol.Connection]{Items: []protocol.Connection{{ID: strings.Replace(host, "host_", "conn_", 1), HostID: host, State: "ready"}}}, nil
@@ -167,6 +169,13 @@ func TestSkillExamples(t *testing.T) {
 					}
 				}
 			}
+			if args[0] == "describe" {
+				var spec struct{ Commands []commandSpec }
+				if len(f.requests) != 0 || json.Unmarshal([]byte(out), &spec) != nil || len(spec.Commands) == 0 {
+					t.Fatal("expected offline contract", out)
+				}
+				return
+			}
 			if len(f.requests) == 0 || !json.Valid([]byte(out)) {
 				t.Fatal("expected one IPC-backed JSON value", out)
 			}
@@ -193,7 +202,7 @@ func TestSkillExamples(t *testing.T) {
 				switch {
 				case args[0] == "secrets" && args[1] != "apply":
 					key = "items"
-				case args[0] == "jobs":
+				case args[0] == "jobs" || args[0] == "pending":
 					key = "items"
 				case args[0] == "term":
 					key = "screen"

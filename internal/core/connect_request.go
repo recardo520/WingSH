@@ -46,7 +46,7 @@ func connectRequestEnded(state string) bool {
 
 func (c *Core) expireConnectRequestsLocked(now time.Time) {
 	for id, r := range c.connectionState.connectRequests {
-		if !connectRequestEnded(r.view.State) && (now.After(r.view.ExpiresAt) || now.Sub(r.lastPoll) > 20*time.Second) {
+		if !connectRequestEnded(r.view.State) && approvalPollExpired(now, r.view.ExpiresAt, r.lastPoll) {
 			r.view.State = "expired"
 			r.failure = protocol.Fail("CONNECT_REQUEST_EXPIRED", "连接请求已过期；原操作没有被后台执行")
 			c.signalDomains(SnapshotDomains{Connections: true})
@@ -408,4 +408,17 @@ func (c *Core) acceptRequestTrustLocked(host, connection string) {
 			r.failure = protocol.Fail("CONNECT_REQUEST_INVALIDATED", "主机信任已变化")
 		}
 	}
+}
+
+func (c *Core) appendPendingConnectionsLocked(items []protocol.PendingItem, workspace string, allowed map[string]bool, now time.Time) []protocol.PendingItem {
+	for _, r := range c.connectionState.connectRequests {
+		if r.workspace == workspace && allowed[r.view.HostID] && r.view.State == "pending" && !approvalPollExpired(now, r.view.ExpiresAt, r.lastPoll) {
+			items = append(items, protocol.PendingItem{Kind: "connection_request", ID: r.view.RequestID, HostID: r.view.HostID, State: "pending"})
+		}
+	}
+	return items
+}
+
+func approvalPollExpired(now, expires, lastPoll time.Time) bool {
+	return now.After(expires) || now.Sub(lastPoll) > 20*time.Second
 }

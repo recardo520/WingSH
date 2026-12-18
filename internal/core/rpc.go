@@ -311,7 +311,7 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 		w, accessErr := c.workspaceForSession(req)
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		health := map[string]any{"build_id": buildinfo.ID, "app_version": protocol.AppVersion, "protocol_major": 1, "protocol_minor": 1, "capabilities": []string{"exec-stdin-v1", "terminals-screen", "terminals-raw", "terminal-leases", "terminal-history-screen", "terminal-collaboration", "terminal-attach", "connection-requests", "ssh-auth", "ssh-jump", "password-session", "jobs-idempotency", "jobs-wait", "jobs-output", "jobs-cancel", "gui-approval", "workspaces", "structured-inspection", "script-risk-hints", "redacted-reports", "project-secrets", "secret-request-lookup", "secret-target-grants", "secrets-saved-only"}, "sleep_inhibited": c.sleepState.sleepHeld, "sleep_error": c.sleepState.sleepError, "prune_error": c.pruneError, "storage_error": c.storageError, "accepting_jobs": !c.closed && c.storageError == ""}
+		health := map[string]any{"build_id": buildinfo.ID, "app_version": protocol.AppVersion, "protocol_major": 1, "protocol_minor": 1, "capabilities": []string{"exec-stdin-v1", "terminals-screen", "terminals-raw", "terminal-leases", "terminal-history-screen", "terminal-collaboration", "terminal-attach", "connection-requests", "ssh-auth", "ssh-jump", "password-session", "jobs-idempotency", "jobs-wait", "jobs-output", "jobs-cancel", "gui-approval", "workspaces", "structured-inspection", "script-risk-hints", "redacted-reports", "project-secrets", "secret-request-lookup", "secret-target-grants", "secrets-saved-only", protocol.PendingCapability}, "sleep_inhibited": c.sleepState.sleepHeld, "sleep_error": c.sleepState.sleepError, "prune_error": c.pruneError, "storage_error": c.storageError, "accepting_jobs": !c.closed && c.storageError == ""}
 		// Health only observes an existing binding. Directory matching belongs
 		// to workspaces.resolve and may create an approval request.
 		health["directory_checked"] = false
@@ -396,6 +396,8 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 		return nil, protocol.Fail("INVALID_ARGUMENT", "等待超时范围为 1ms–120s")
 	}
 	switch req.Method {
+	case "pending.list":
+		return c.pendingPage(ctx, workspace, p)
 	case "workspaces.list":
 		items, err := c.Workspaces(false)
 		if err != nil {

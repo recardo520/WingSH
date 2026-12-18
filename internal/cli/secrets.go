@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"strings"
@@ -12,6 +13,12 @@ import (
 func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) error {
 	var src, env, dotenv, from, key, requestID, purpose string
 	fields := map[string]string{}
+	var wait bool
+	var timeout time.Duration
+	if command != "secrets apply" {
+		fs.BoolVar(&wait, "wait", false, "等待原申请的审批结果，超时不取消")
+		fs.DurationVar(&timeout, "timeout", time.Minute, "审批等待时限 1ms–120s，需 --wait")
+	}
 	if command == "secrets list" {
 		fs.StringVar(&requestID, "request-id", "", "查询指定申请的授权状态")
 	}
@@ -46,6 +53,17 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 		}
 		if command == "secrets list" && ((key == "") != (src == "") || key != "" && requestID != "") {
 			return invalid("只读核对需要同时提供 --idempotency-key 和 --file，不能与 --request-id 混用")
+		}
+		if present(fs, "timeout") && !wait {
+			return invalid("--timeout 需要 --wait")
+		}
+		if wait {
+			if command == "secrets list" && !c.secretLookup {
+				return invalid("等待时请指定原申请 ID 或幂等键和清单")
+			}
+			if _, err := durationMS(timeout, 2*time.Minute); err != nil {
+				return err
+			}
 		}
 		if command != "secrets list" {
 			c.operationKey = p.IdempotencyKey
@@ -108,14 +126,26 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 				(command == "secrets request" || c.secretLookup) && result.State == "" {
 				return protocol.Fail("PROTOCOL_MISMATCH", "机密申请回执缺失或范围不匹配")
 			}
+			timedOut := false
+			if wait && result.State == "pending" {
+				c.secretAccepted, c.secretRequestID = true, result.RequestID
+				fmt.Fprintf(c.errOut, "wait_for=secret_review request_id=%s 请在 WingSH 桌面审阅原申请，无需重新提交\n", result.RequestID)
+				var err error
+				result, timedOut, err = c.waitSecret(result, timeout)
+				if err != nil {
+					return err
+				}
+			}
 			var recovery *recoveryInfo
 			if result.State == "pending" {
-				recovery = &recoveryInfo{Stage: method, Admission: "accepted", Next: "query_secret_request", Manual: true, WaitFor: "secret_review", RequestID: result.RequestID}
+				r := secretReview(c.stage, result.RequestID)
+				recovery = &r
 			}
-			return c.emit(struct {
+			err := c.emit(struct {
 				protocol.SecretStatus
-				Recovery *recoveryInfo `json:"recovery,omitempty"`
-			}{result, recovery}, func() error {
+				WaitTimedOut bool          `json:"wait_timed_out,omitempty"`
+				Recovery     *recoveryInfo `json:"recovery,omitempty"`
+			}{result, timedOut, recovery}, func() error {
 				if recovery != nil {
 					fmt.Fprintln(c.errOut, recovery.hint())
 				}
@@ -129,6 +159,13 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 				}
 				return nil
 			})
+			if err != nil {
+				return err
+			}
+			if timedOut {
+				return exit(124)
+			}
+			return nil
 		}
 		_, reuse, err := c.priorConnection(key, args[0], "")
 		if err != nil {
@@ -146,5 +183,44 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 			return err
 		}
 		return c.emitJobReceipt(job, func() error { return c.jobMeta(job) })
+	}
+}
+
+// After admission the only legal follow-up is an exact read. Never forward
+// manifest contents or the submission key, even after an interrupted wait.
+func (c *cli) waitSecret(receipt protocol.SecretStatus, timeout time.Duration) (protocol.SecretStatus, bool, error) {
+	q := protocol.SecretParams{HostID: receipt.HostID, Environment: receipt.Environment, RequestID: receipt.RequestID}
+	ctx, cancel := context.WithTimeout(c.ctx, timeout)
+	defer cancel()
+	reader := *c
+	reader.ctx = ctx
+	c.stage = "secrets.list"
+	ticker := time.NewTicker(500 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			if ctx.Err() == context.DeadlineExceeded {
+				return receipt, true, nil
+			}
+			return receipt, false, ctx.Err()
+		case <-ticker.C:
+			var next protocol.SecretStatus
+			err := reader.call("secrets.list", q, &next, 10*time.Second)
+			c.redacted = c.redacted || reader.redacted
+			if err != nil {
+				if ctx.Err() == context.DeadlineExceeded {
+					return receipt, true, nil
+				}
+				return receipt, false, err
+			}
+			if next.HostID != q.HostID || next.Environment != q.Environment || next.RequestID != q.RequestID || next.State == "" {
+				return receipt, false, protocol.Fail("PROTOCOL_MISMATCH", "审批回执与原申请不一致")
+			}
+			if next.State != "pending" {
+				return next, false, nil
+			}
+			receipt = next
+		}
 	}
 }

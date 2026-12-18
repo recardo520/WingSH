@@ -13,7 +13,7 @@ import (
 // project targets have been reviewed. GUI calls do not pass through this gate.
 func workspaceRPCMethod(method string) bool {
 	switch method {
-	case "workspaces.list", "hosts.list", "connections.list", "connections.open", "connections.ensure", "connections.cancel_request", "connections.status", "connections.wait", "connections.close",
+	case "pending.list", "workspaces.list", "hosts.list", "connections.list", "connections.open", "connections.ensure", "connections.cancel_request", "connections.status", "connections.wait", "connections.close",
 		"jobs.start", "jobs.list", "jobs.status", "jobs.wait", "jobs.cancel", "jobs.output",
 		"terminals.list", "terminals.attach", "terminals.cancel_attach", "terminals.session", "terminals.open", "terminals.read", "terminals.write", "terminals.close",
 		"secrets.request", "secrets.list", "secrets.apply", "file.read", "file.change.create", "file.rollback", "file.upload.init", "file.upload.status", "file.upload.chunk", "file.upload.abort", "file.upload.commit",
@@ -25,7 +25,7 @@ func workspaceRPCMethod(method string) bool {
 
 func workspaceRPCRead(method string) bool {
 	switch method {
-	case "secrets.list", "secrets.request", "workspaces.list", "hosts.list", "connections.list", "connections.status", "connections.wait", "jobs.list", "jobs.status", "jobs.wait", "jobs.output", "terminals.list", "terminals.session", "terminals.read", "file.read", "file.upload.status", "inspect.pulse", "reports.start", "reports.read":
+	case "pending.list", "secrets.list", "secrets.request", "workspaces.list", "hosts.list", "connections.list", "connections.status", "connections.wait", "jobs.list", "jobs.status", "jobs.wait", "jobs.output", "terminals.list", "terminals.session", "terminals.read", "file.read", "file.upload.status", "inspect.pulse", "reports.start", "reports.read":
 		return true
 	}
 	return false
@@ -198,6 +198,12 @@ func (c *Core) checkWorkspaceResponse(ctx context.Context, req protocol.Request,
 	}
 	hosts := []string{}
 	switch v := data.(type) {
+	case protocol.Page[protocol.PendingItem]:
+		for _, item := range v.Items {
+			if item.HostID != "" {
+				hosts = append(hosts, item.HostID)
+			}
+		}
 	case protocol.Page[protocol.Host]:
 		for _, h := range v.Items {
 			hosts = append(hosts, h.ID)

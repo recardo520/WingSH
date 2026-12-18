@@ -361,9 +361,10 @@ func (c *cli) readScreenWithMeta(id string, wait bool, idle, timeout time.Durati
 	}
 	response := struct {
 		protocol.TerminalRead
+		State    string        `json:"state"`
 		Screen   *screenView   `json:"screen,omitempty"`
 		Recovery *recoveryInfo `json:"recovery,omitempty"`
-	}{TerminalRead: snap}
+	}{TerminalRead: snap, State: snap.Terminal.State}
 	if snap.Screen != nil {
 		response.Screen = &screenView{TerminalScreen: snap.Screen}
 		if c.ansi && !snap.Redacted {

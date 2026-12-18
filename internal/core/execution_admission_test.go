@@ -17,7 +17,7 @@ func TestStatusCapabilitiesMatchExecutionAdmission(t *testing.T) {
 	}
 	status := response.Data.(map[string]any)
 	capabilities := status["capabilities"].([]string)
-	for _, name := range []string{"exec-stdin-v1", "project-secrets", "secret-request-lookup", "secret-target-grants", "secrets-saved-only"} {
+	for _, name := range []string{"exec-stdin-v1", "project-secrets", "secret-request-lookup", "secret-target-grants", "secrets-saved-only", protocol.PendingCapability} {
 		if !slices.Contains(capabilities, name) {
 			t.Fatal("missing capability", name)
 		}

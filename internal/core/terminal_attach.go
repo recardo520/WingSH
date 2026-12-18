@@ -39,7 +39,7 @@ func isHumanControlMode(v protocol.TerminalView) bool {
 
 func (c *Core) expireTerminalRequestsLocked(now time.Time) {
 	for id, r := range c.terminalState.terminalAttachRequests {
-		if r.view.State == "pending" && (now.After(r.view.ExpiresAt) || now.Sub(r.lastPoll) > 20*time.Second) {
+		if r.view.State == "pending" && approvalPollExpired(now, r.view.ExpiresAt, r.lastPoll) {
 			r.view.State = "expired"
 			r.failure = protocol.Fail("TERMINAL_ATTACH_EXPIRED", "终端接管请求已过期；未授予控制权")
 			c.signalDomains(SnapshotDomains{Terminals: true})
@@ -616,4 +616,19 @@ func (c *Core) RespondTerminalRequest(id, decision string) (protocol.TerminalAtt
 	c.signalDomains(SnapshotDomains{Terminals: true})
 	c.mu.Unlock()
 	return res, nil
+}
+
+func (c *Core) appendPendingTerminalsLocked(items []protocol.PendingItem, workspace string, allowed map[string]bool, now time.Time) []protocol.PendingItem {
+	for _, t := range c.terminalState.terminals {
+		if !allowed[t.view.HostID] || !c.terminalDiscoverable(t, false) || t.workspaceAuthorization != nil && t.workspaceAuthorization.WorkspaceID != workspace {
+			continue
+		}
+		items = append(items, protocol.PendingItem{Kind: "terminal", ID: t.view.ID, HostID: t.view.HostID, State: t.view.State})
+	}
+	for _, r := range c.terminalState.terminalAttachRequests {
+		if r.workspace == workspace && allowed[r.view.HostID] && r.view.State == "pending" && !approvalPollExpired(now, r.view.ExpiresAt, r.lastPoll) {
+			items = append(items, protocol.PendingItem{Kind: "terminal_request", ID: r.view.RequestID, HostID: r.view.HostID, State: "pending"})
+		}
+	}
+	return items
 }
