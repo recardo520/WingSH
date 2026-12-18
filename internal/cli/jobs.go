@@ -38,44 +38,44 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 	waitTimeout, runTimeout := 60*time.Second, 10*time.Minute
 	switch command {
 	case "run":
-		fs.StringVar(&purpose, "provision-purpose", "", "同时申请创建缺失的 sudo 密码，注明用途")
-		fs.StringVar(&sudoSecret, "sudo-secret", "", "sudo 认证的项目机密键名")
-		fs.StringVar(&sudoEnvironment, "environment", "", "sudo 机密所属环境")
-		fs.StringVar(&name, "name", "", "任务名称，最多 100 个字符")
-		fs.StringVar(&connection, "connection", "", "连接 ID")
-		fs.StringVar(&file, "file", "", "脚本路径，- 表示 stdin")
-		fs.BoolVar(&stdin, "stdin", false, "从 stdin 读取脚本")
-		fs.StringVar(&interpreter, "interpreter", "/bin/sh", "解释器绝对路径；支持系统 sh/bash/python3，脚本经 stdin 传输，用户读取 stdin 得到 EOF")
-		fs.StringVar(&cwd, "cwd", "", "远端绝对目录")
+		fs.StringVar(&purpose, "provision-purpose", "", "Purpose for provisioning a missing sudo password in the same review")
+		fs.StringVar(&sudoSecret, "sudo-secret", "", "Project secret key for sudo authentication")
+		fs.StringVar(&sudoEnvironment, "environment", "", "Environment containing the sudo secret")
+		fs.StringVar(&name, "name", "", "Job name (up to 100 characters)")
+		fs.StringVar(&connection, "connection", "", "Connection ID")
+		fs.StringVar(&file, "file", "", "Script path; - reads stdin")
+		fs.BoolVar(&stdin, "stdin", false, "Read the script from stdin")
+		fs.StringVar(&interpreter, "interpreter", "/bin/sh", "Absolute system sh/bash/python3 path; script delivery consumes stdin, so remote reads see EOF")
+		fs.StringVar(&cwd, "cwd", "", "Absolute remote directory")
 		fs.Var(repeatableFlag(func(value string) error {
 			envOptions = append(envOptions, value)
 			return nil
-		}), "env", "环境变量 KEY=VALUE，可重复；敏感原值请使用 --env-file")
-		fs.StringVar(&envFile, "env-file", "", "环境 JSON 对象")
-		fs.StringVar(&key, "idempotency-key", "", "提交幂等键，默认自动生成")
-		fs.BoolVar(&async, "async", false, "提交后立即返回")
-		fs.DurationVar(&waitTimeout, "wait-timeout", waitTimeout, "等待截止时间")
-		fs.DurationVar(&runTimeout, "run-timeout", runTimeout, "任务运行超时")
+		}), "env", "Repeatable KEY=VALUE assignment; never pass raw secrets")
+		fs.StringVar(&envFile, "env-file", "", "File containing a JSON string map of environment variables")
+		fs.StringVar(&key, "idempotency-key", "", "Submission idempotency key (generated if omitted)")
+		fs.BoolVar(&async, "async", false, "Return immediately after submission")
+		fs.DurationVar(&waitTimeout, "wait-timeout", waitTimeout, "Wait timeout (does not cancel the job)")
+		fs.DurationVar(&runTimeout, "run-timeout", runTimeout, "Execution timeout")
 	case "jobs":
-		fs.StringVar(&host, "host", "", "主机名或 ID")
-		fs.StringVar(&state, "state", "", "任务状态")
-		fs.StringVar(&key, "idempotency-key", "", "精确幂等键")
+		fs.StringVar(&host, "host", "", "Host name or ID")
+		fs.StringVar(&state, "state", "", "Job state")
+		fs.StringVar(&key, "idempotency-key", "", "Exact idempotency key")
 		fs.IntVar(&limit, "limit", 50, "1–200")
-		fs.StringVar(&pageToken, "page-token", "", "分页游标")
+		fs.StringVar(&pageToken, "page-token", "", "Page token")
 	case "job":
-		fs.BoolVar(&wait, "wait", false, "等待任务终态")
-		fs.DurationVar(&waitTimeout, "timeout", waitTimeout, "本次等待超时")
-		fs.Uint64Var(&after, "after", 0, "从该事件之后续读")
-		fs.BoolVar(&raw, "raw", false, "原始字节；JSON 附带 Base64 data")
-		fs.BoolVar(&cancel, "cancel", false, "申请取消")
+		fs.BoolVar(&wait, "wait", false, "Wait for a terminal job state")
+		fs.DurationVar(&waitTimeout, "timeout", waitTimeout, "Timeout for this wait")
+		fs.Uint64Var(&after, "after", 0, "Read events after this sequence number")
+		fs.BoolVar(&raw, "raw", false, "Raw bytes; JSON includes base64 data")
+		fs.BoolVar(&cancel, "cancel", false, "Request cancellation")
 	}
 	return func(args []string) error {
 		if command == "jobs" {
 			if len(args) != 0 {
-				return invalid("jobs 不接受位置参数")
+				return invalid("jobs takes no positional arguments")
 			}
 			if limit < 1 || limit > 200 {
-				return invalid("limit 必须为 1–200")
+				return invalid("Limit must be 1-200")
 			}
 			host, err := c.hostFilter(host, present(fs, "host"))
 			if err != nil {
@@ -116,21 +116,21 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 		var job protocol.Job
 		if command == "run" {
 			if async && present(fs, "wait-timeout") {
-				return invalid("--async 不能与 --wait-timeout 同时使用")
+				return invalid("--async conflicts with --wait-timeout")
 			}
 			if (stdin || file == "-") && envFile == "-" {
-				return invalid("脚本和 --env-file 不能同时读取 stdin")
+				return invalid("Script and --env-file cannot both read stdin")
 			}
 			if cwd != "" && (len(cwd) > 64<<10 || !utf8.ValidString(cwd) || strings.ContainsAny(cwd, "\x00\r\n") || !strings.HasPrefix(cwd, "/") && !strings.HasPrefix(cwd, "sx-")) {
-				return invalid("--cwd 须为有效的远端绝对路径或隐私代号")
+				return invalid("--cwd must be an absolute remote path or privacy alias")
 			}
 			if len(args) > 0 && (len(args) == 2 || stdin || file != "") && strings.TrimSpace(args[0]) == "" {
-				return invalid("主机不能为空")
+				return invalid("Host cannot be empty")
 			}
 			var err error
 			name, err = protocol.NormalizeJobName(name)
 			if err != nil {
-				return err
+				return invalid("Job name must be valid UTF-8, at most 100 characters without control characters")
 			}
 			// A missing script must never execute a host name on a saved target.
 			target, script := "", ""
@@ -144,16 +144,16 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 			switch {
 			case sudoSecret != "" || sudoEnvironment != "" || purpose != "":
 				if len(args) != 4 || strings.TrimSpace(args[0]) == "" || sourceCount != 0 || present(fs, "interpreter") || cwd != "" || len(envOptions) > 0 || envFile != "" {
-					return invalid("sudo 仅接受主机、机密引用与独立的 systemctl 命令参数")
+					return invalid("Controlled sudo requires a host, a secret reference and separate systemctl arguments")
 				}
 				target, script = args[0], strings.Join(args[1:], " ")
 				if err := protocol.ValidateSudo(sudoEnvironment, sudoSecret, script); err != nil {
-					return err
+					return invalid("Invalid sudo environment, vault key or systemctl operation; see wingsh describe run --json")
 				}
 				sourceCount++
 			case sourceCount > 0:
 				if len(args) > 1 {
-					return invalid("使用 --stdin/--file 时最多提供一个主机")
+					return invalid("Specify at most one host with --stdin or --file")
 				}
 				if len(args) == 1 {
 					target = args[0]
@@ -165,19 +165,19 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 				script = args[0]
 				sourceCount++
 			default:
-				return invalid("run 需要脚本；用引号包裹命令，或使用 --stdin/--file")
+				return invalid("run requires a quoted script, --stdin or --file")
 			}
 			if sourceCount != 1 {
-				return invalid("脚本文本、--stdin、--file 必须且只能提供一个")
+				return invalid("Specify exactly one script source: inline, --stdin or --file")
 			}
 			if target == "" && !(present(fs, "connection") && connection != "") && os.Getenv("WINGSH_HOST") == "" {
-				return invalid("run 必须指定主机和脚本；仅显式 --connection 或 WINGSH_HOST 可省略位置主机")
+				return invalid("run requires a host and script; omit the host only with explicit --connection or WINGSH_HOST")
 			}
 			if _, err := protocol.ExecInterpreterArgs(interpreter); err != nil {
-				return invalid(err.Error())
+				return invalid("Expected the absolute path of a supported system sh, bash or python3 interpreter")
 			}
 			if runTimeout < time.Millisecond || runTimeout > 24*time.Hour {
-				return invalid("运行超时必须为 1ms–24h")
+				return invalid("Execution timeout must be 1ms-24h")
 			}
 			if stdin {
 				file = "-"
@@ -190,7 +190,7 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 				script = string(data)
 			}
 			if len(script) == 0 || len(script) > protocol.MaxScriptBytes || !utf8.ValidString(script) || strings.ContainsRune(script, 0) {
-				return invalid("脚本必须是非空有效 UTF-8，不含 NUL，最多 4 MiB")
+				return invalid("Script must be nonempty UTF-8 without NUL, at most 4 MiB")
 			}
 			var env map[string]string
 			if envFile != "" {
@@ -200,13 +200,13 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 				}
 				var values map[string]any
 				if err = json.Unmarshal(data, &values); err != nil || values == nil {
-					return invalid("环境必须为 JSON 字符串对象")
+					return invalid("Environment must be a JSON object with string values")
 				}
 				env = make(map[string]string, len(values))
 				for k, v := range values {
 					value, ok := v.(string)
 					if !ok {
-						return invalid("环境必须为 JSON 字符串对象")
+						return invalid("Environment must be a JSON object with string values")
 					}
 					env[k] = value
 				}
@@ -214,25 +214,25 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 			for _, item := range envOptions {
 				k, v, ok := strings.Cut(item, "=")
 				if !ok || k == "" {
-					return invalid("--env 必须为 KEY=VALUE")
+					return invalid("--env requires KEY=VALUE")
 				}
 				if env == nil {
 					env = map[string]string{}
 				}
 				if _, exists := env[k]; exists {
-					return invalid("重复的环境变量：" + k)
+					return invalid("Duplicate environment variable: " + k)
 				}
 				env[k] = v
 			}
 			envBytes := 0
 			for k, v := range env {
 				if !environmentName.MatchString(k) || strings.ContainsRune(v, 0) {
-					return invalid("环境变量名称或值无效")
+					return invalid("Invalid environment variable name or value")
 				}
 				envBytes += len(k) + len(v) + 1
 			}
 			if envBytes > 64<<10 {
-				return invalid("环境覆盖超过 64 KiB")
+				return invalid("Environment overrides exceed 64 KiB")
 			}
 			c.operationKey = key
 			conn, reused, err := c.priorConnection(key, target, contextValue(connection, present(fs, "connection"), "WINGSH_CONNECTION", ""))
@@ -270,13 +270,13 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 			wait = true
 		} else {
 			if len(args) != 1 || strings.TrimSpace(args[0]) == "" {
-				return invalid("job 需要一个任务 ID")
+				return invalid("job requires one job ID")
 			}
 			if cancel && (wait || present(fs, "after") || raw || present(fs, "timeout")) {
-				return invalid("--cancel 不能与等待或输出选项组合")
+				return invalid("--cancel conflicts with wait and output options")
 			}
 			if present(fs, "timeout") && !wait {
-				return invalid("--timeout 需要 --wait")
+				return invalid("--timeout requires --wait")
 			}
 			if err := c.ensureWorkspace(); err != nil {
 				return err
@@ -300,7 +300,7 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 		}
 		if wait && job.AuditWarning == nil && !job.Terminal() {
 			if job.State == "pending_approval" {
-				fmt.Fprintf(c.errOut, "wait_for=job_approval 等待桌面审批（最长 %s）…\n", waitTimeout)
+				fmt.Fprintf(c.errOut, "wait_for=job_approval Waiting for Desktop approval (up to %s)\n", waitTimeout)
 			}
 			if err := c.call("jobs.wait", protocol.ListParams{ID: job.ID, WorkspaceID: c.workspaceID(), TimeoutMS: waitTimeout.Milliseconds()}, &job, waitTimeout); err != nil {
 				return err
@@ -316,11 +316,11 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 			return err
 		}
 		if job.State == "pending_approval" {
-			fmt.Fprintf(c.errOut, "待桌面审批；批准后使用 wingsh job %s --wait\n", job.ID)
+			fmt.Fprintf(c.errOut, "Pending Desktop approval; after review use wingsh job %s --wait\n", job.ID)
 			return exit(124)
 		}
 		if job.WaitTimedOut {
-			fmt.Fprintf(c.errOut, "等待超时，任务未被取消；继续: wingsh job %s --wait\n", job.ID)
+			fmt.Fprintf(c.errOut, "Wait timed out; job not cancelled. Continue with wingsh job %s --wait\n", job.ID)
 			return exit(124)
 		}
 		return exit(jobExitCode(job))
@@ -375,7 +375,7 @@ func (c *cli) showJobUntil(job protocol.Job, after uint64, raw, settle bool, emi
 			}
 		}
 		if incomplete {
-			if _, err := fmt.Fprintf(c.errOut, "输出仍在准备，任务未重跑；续读: wingsh job %s --after %d\n", job.ID, cursor); err != nil {
+			if _, err := fmt.Fprintf(c.errOut, "Output still preparing; job not rerun. Continue with wingsh job %s --after %d\n", job.ID, cursor); err != nil {
 				return err
 			}
 			return exit(124)
@@ -388,7 +388,7 @@ func (c *cli) showJobUntil(job protocol.Job, after uint64, raw, settle bool, emi
 		c.redacted = c.redacted || reader.redacted
 		// Even the initial job receipt may predate protection being enabled.
 		if readErr == nil && (first && page.Redacted && !job.Redacted || !first && combined.Redacted != page.Redacted) {
-			readErr = protocol.Fail("REDACTION_CONFIG_CHANGED", "分页期间隐私保护范围变化，请重新读取输出")
+			readErr = protocol.Fail("REDACTION_CONFIG_CHANGED", "Privacy scope changed during pagination; read output again")
 		}
 		if err := readErr; err != nil {
 			var failure *protocol.Error
@@ -429,7 +429,7 @@ func (c *cli) showJobUntil(job protocol.Job, after uint64, raw, settle bool, emi
 					return err
 				}
 			} else {
-				if _, err := fmt.Fprintf(c.errOut, "%s: %s；任务状态仍可查看\n%s\n", failure.Code, failure.Message, recovery.hint()); err != nil {
+				if _, err := fmt.Fprintf(c.errOut, "%s: %s; job state is still available\n%s\n", failure.Code, failure.Message, recovery.hint()); err != nil {
 					return err
 				}
 			}
@@ -444,11 +444,11 @@ func (c *cli) showJobUntil(job protocol.Job, after uint64, raw, settle bool, emi
 				var noticeErr error
 				switch page.Log.State {
 				case "partial":
-					_, noticeErr = fmt.Fprintf(c.errOut, "日志部分缺失；已保存至 seq=%d，自 seq=%d 起未确认保存（%s）\n", page.Log.CommittedSeq, page.Log.MissingFrom, page.Log.Reason)
+					_, noticeErr = fmt.Fprintf(c.errOut, "Partial log: saved through seq=%d; persistence unconfirmed from seq=%d (%s)\n", page.Log.CommittedSeq, page.Log.MissingFrom, page.Log.Reason)
 				case "pruned":
-					_, noticeErr = fmt.Fprintln(c.errOut, "输出已按日志保留规则清理；任务执行记录仍保留")
+					_, noticeErr = fmt.Fprintln(c.errOut, "Output expired under retention policy; job record retained")
 				case "unretained":
-					_, noticeErr = fmt.Fprintln(c.errOut, "此任务没有持久保存的输出，无法回看")
+					_, noticeErr = fmt.Fprintln(c.errOut, "No persisted output is available for this job")
 				}
 				if noticeErr != nil {
 					return noticeErr
@@ -476,7 +476,7 @@ func (c *cli) showJobUntil(job protocol.Job, after uint64, raw, settle bool, emi
 				break
 			}
 			if ev.Seq <= cursor {
-				return protocol.Fail("PROTOCOL_MISMATCH", "输出游标回退，已停止读取")
+				return protocol.Fail("PROTOCOL_MISMATCH", "Output cursor moved backwards; stopped reading")
 			}
 			data := []byte(ev.Text)
 			if raw {
@@ -523,7 +523,7 @@ func retainedOutputError(code string) bool {
 	return code == "OUTPUT_NOT_RETAINED" || code == "CURSOR_EXPIRED" || code == "REDACTION_CONTEXT_LOST" || code == "REDACTION_MODEL_UNAVAILABLE"
 }
 func (c *cli) outputTruncated(id string, cursor uint64) error {
-	_, err := fmt.Fprintf(c.errOut, "输出已截断（单次上限 256 KiB）；续读: wingsh job %s --after %d\n", id, cursor)
+	_, err := fmt.Fprintf(c.errOut, "Output truncated (256 KiB per read); continue with wingsh job %s --after %d\n", id, cursor)
 	return err
 }
 

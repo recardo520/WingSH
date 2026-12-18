@@ -265,7 +265,7 @@ func TestOutputBudgetAndResumption(t *testing.T) {
 		t.Fatalf("bytes=%d meta=%s", len(out), meta)
 	}
 	out, meta = invoke(t, dir, "", 0, "job", "job_a", "--after", "16")
-	if len(out) != 64<<10 || strings.Contains(meta, "截断") {
+	if len(out) != 64<<10 || strings.Contains(meta, "truncated") {
 		t.Fatalf("bytes=%d meta=%s", len(out), meta)
 	}
 }
@@ -585,10 +585,10 @@ func TestRunWaitsForApprovalWithoutResubmission(t *testing.T) {
 				args = append(args, "--async")
 			}
 			_, meta := invoke(t, dir, "", tc.want, args...)
-			if !tc.async && !strings.Contains(meta, "等待桌面审批") {
+			if !tc.async && !strings.Contains(meta, "Waiting for Desktop approval") {
 				t.Fatalf("expected approval wait notice in stderr, got %q", meta)
 			}
-			if tc.async && strings.Contains(meta, "等待桌面审批") {
+			if tc.async && strings.Contains(meta, "Waiting for Desktop approval") {
 				t.Fatalf("unexpected approval wait notice for --async: %q", meta)
 			}
 			starts, waits := 0, 0
@@ -641,7 +641,7 @@ func TestStatusTextExplainsProjectAuthorizationAndOmitsAliasInstructions(t *test
 	t.Run("authorized session", func(t *testing.T) {
 		dir, _ := fixture(t, defaultRPC)
 		out, diagnostic := invoke(t, dir, "", 0, "status")
-		if !strings.Contains(out, "桌面核心：在线，可接受任务") || !strings.Contains(out, "项目授权：已授权（fixture）") || !strings.Contains(out, "连接：1  活跃终端：0") {
+		if !strings.Contains(out, "Desktop online; accepting jobs") || !strings.Contains(out, "Workspace access: authorized (fixture)") || !strings.Contains(out, "Connections: 1  Active terminals: 0") {
 			t.Fatal("status omitted current access state", out)
 		}
 		if diagnostic != "" {
@@ -656,7 +656,7 @@ func TestStatusTextExplainsProjectAuthorizationAndOmitsAliasInstructions(t *test
 			return defaultRPC(r)
 		})
 		out, diagnostic := invoke(t, dir, "", 0, "status")
-		if !strings.Contains(out, "尚未检查项目目录") || strings.Contains(out, "请求桌面授权") {
+		if !strings.Contains(out, "project directory not checked") || strings.Contains(out, "wait_for=workspace_approval") {
 			t.Fatal("status omitted next step", out)
 		}
 		if diagnostic != "" || strings.Contains(out, "sx-") {
@@ -674,7 +674,7 @@ func TestStatusTextExplainsProjectAuthorizationAndOmitsAliasInstructions(t *test
 		t.Setenv("WINGSH_SESSION", "")
 		var out, errOut bytes.Buffer
 		code := Run([]string{"--data-dir", dir, "status"}, strings.NewReader(""), &out, &errOut)
-		if code != 0 || !strings.Contains(out.String(), "项目授权：未检查（当前调用没有稳定 AI 会话身份）") {
+		if code != 0 || !strings.Contains(out.String(), "Workspace access: unchecked (no stable conversation identity)") {
 			t.Fatal("anonymous status misreported authorization", code, out.String(), errOut.String())
 		}
 		if errOut.Len() != 0 {
@@ -716,7 +716,7 @@ func TestScreenErrorAfterSendDoesNotReplay(t *testing.T) {
 		return defaultRPC(r)
 	})
 	out, meta := invoke(t, dir, "", 3, "term", "send", "--id", "t", "--input-lease", "l", "--text", "x", "--json")
-	if !json.Valid([]byte(out)) || !strings.Contains(out, `"written_bytes":1`) || !strings.Contains(out, `"next_action":"read_screen"`) || !strings.Contains(meta, "输入已发送") {
+	if !json.Valid([]byte(out)) || !strings.Contains(out, `"written_bytes":1`) || !strings.Contains(out, `"next_action":"read_screen"`) || !strings.Contains(meta, "Input sent") {
 		t.Fatalf("ambiguous result %s %s", out, meta)
 	}
 	writes := 0
@@ -997,7 +997,7 @@ func TestRunPreservesReceiptOnActivityFailure(t *testing.T) {
 		return defaultRPC(r)
 	})
 	out, meta := invoke(t, dir, "", 70, "run", "测试机", "true", "--json", "--idempotency-key", "original")
-	if !strings.Contains(out, "audit_warning") || !strings.Contains(out, "job_accepted") || !strings.Contains(out, "original") || !strings.Contains(meta, "勿重新提交") {
+	if !strings.Contains(out, "audit_warning") || !strings.Contains(out, "job_accepted") || !strings.Contains(out, "original") || !strings.Contains(meta, "do not resubmit") {
 		t.Fatal(out, meta)
 	}
 	for _, r := range f.requests {

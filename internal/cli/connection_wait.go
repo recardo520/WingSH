@@ -25,10 +25,10 @@ func (c *cli) ensureConnectionFor(host, method, key string, timeout time.Duratio
 	for {
 		if ctx.Err() != nil {
 			if method == "connections.open" && !c.json {
-				fmt.Fprintln(c.errOut, "连接等待已结束，未确认连接就绪")
+				fmt.Fprintln(c.errOut, "Connection wait ended without confirming readiness")
 				return protocol.Connection{}, exit(124)
 			}
-			return protocol.Connection{}, protocol.Fail("CONNECT_REQUEST_EXPIRED", "连接等待结束；本次操作未提交，不会自动继续")
+			return protocol.Connection{}, protocol.Fail("CONNECT_REQUEST_EXPIRED", "Connection wait ended; operation not submitted and will not resume automatically")
 		}
 		var result protocol.ConnectRequestResult
 		if err := c.call("connections.ensure", p, &result, 10*time.Second); err != nil {
@@ -46,7 +46,7 @@ func (c *cli) ensureConnectionFor(host, method, key string, timeout time.Duratio
 		if result.Connection != nil {
 			conn := *result.Connection
 			if conn.HostID != host || conn.ID == "" {
-				return protocol.Connection{}, protocol.Fail("PROTOCOL_MISMATCH", "连接准备回执与目标主机不一致")
+				return protocol.Connection{}, protocol.Fail("PROTOCOL_MISMATCH", "Connection preparation receipt does not match the host")
 			}
 			if conn.State == "ready" {
 				if method == "connections.open" {
@@ -59,18 +59,18 @@ func (c *cli) ensureConnectionFor(host, method, key string, timeout time.Duratio
 					return conn, conn.Error
 				}
 				if method == "connections.open" && !c.json {
-					fmt.Fprintln(c.errOut, "连接失败；请在桌面检查原因")
+					fmt.Fprintln(c.errOut, "Connection failed; check Desktop")
 					return conn, exit(4)
 				}
-				return conn, protocol.Fail("CONNECTION_UNAVAILABLE", "连接失败，请在桌面检查后使用原幂等键继续")
+				return conn, protocol.Fail("CONNECTION_UNAVAILABLE", "Connection failed; check Desktop before continuing with the original idempotency key")
 			}
 		}
 		wait := ""
 		switch {
 		case result.Request.State == "pending":
-			wait = "wait_for=connection_approval 请在 WingSH 桌面审批连接"
+			wait = "wait_for=connection_approval Review the connection in WingSH Desktop"
 		case result.Connection != nil && result.Connection.State == "awaiting_user_action":
-			wait = "wait_for=connection_auth 请在 WingSH 桌面处理连接信任或认证"
+			wait = "wait_for=connection_auth Complete trust verification or authentication in WingSH Desktop"
 		}
 		if wait != "" && wait != lastWait {
 			message := "connect_request_id=" + p.RequestID + " " + wait
@@ -96,7 +96,7 @@ func (c *cli) cancelPreparedConnection() {
 	cleanup := *c
 	cleanup.ctx = context.Background()
 	if err := cleanup.call("connections.cancel_request", *c.connectRequest, nil, 2*time.Second); err != nil {
-		fmt.Fprintln(c.errOut, "连接等待清理失败（核心将在超时后作废请求）："+err.Error())
+		fmt.Fprintln(c.errOut, "Failed to clean up connection wait; request will expire: "+err.Error())
 	}
 	c.connectRequest = nil
 }
@@ -131,7 +131,7 @@ func (c *cli) priorConnection(key, target, selected string) (protocol.Connection
 		return protocol.Connection{}, false, err
 	}
 	if host != "" && j.HostID != host {
-		return protocol.Connection{}, false, invalid("所选主机与原幂等任务不一致")
+		return protocol.Connection{}, false, invalid("Selected host does not match the original job")
 	}
 	if selected != "" && selected != j.ConnectionID {
 		var v protocol.Connection
@@ -142,10 +142,10 @@ func (c *cli) priorConnection(key, target, selected string) (protocol.Connection
 			return protocol.Connection{}, false, err
 		}
 		if v.ID != selected {
-			return protocol.Connection{}, false, protocol.Fail("PROTOCOL_MISMATCH", "连接回执与指定 ID 不一致")
+			return protocol.Connection{}, false, protocol.Fail("PROTOCOL_MISMATCH", "Connection receipt does not match the requested ID")
 		}
 		if v.HostID != j.HostID {
-			return protocol.Connection{}, false, invalid("显式连接与原幂等任务不属于同一主机")
+			return protocol.Connection{}, false, invalid("Explicit connection and original job belong to different hosts")
 		}
 	}
 	return protocol.Connection{ID: j.ConnectionID, HostID: j.HostID}, true, nil

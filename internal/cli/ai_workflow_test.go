@@ -211,7 +211,7 @@ func TestAIRunByIDBudget(t *testing.T) {
 		return defaultRPC(r)
 	})
 	out, meta := invoke(t, dir, "", 0, "run", "host_a", "true", "--json")
-	t.Logf("RPC=%d stdout=%d stderr=%d help=%d bytes", len(f.requests), len(out), len(meta), len(help))
+	t.Logf("RPC=%d stdout=%d stderr=%d bytes", len(f.requests), len(out), len(meta))
 	if len(f.requests) > 4 || strings.Contains(out, `\u003c`) {
 		t.Error("redundant discovery or HTML escaping")
 	}

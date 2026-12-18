@@ -16,31 +16,31 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 	var wait bool
 	var timeout time.Duration
 	if command != "secrets apply" {
-		fs.BoolVar(&wait, "wait", false, "等待原申请的审批结果，超时不取消")
-		fs.DurationVar(&timeout, "timeout", time.Minute, "审批等待时限 1ms–120s，需 --wait")
+		fs.BoolVar(&wait, "wait", false, "Wait for the original decision; timeout does not cancel")
+		fs.DurationVar(&timeout, "timeout", time.Minute, "Review timeout (1ms-120s); requires --wait")
 	}
 	if command == "secrets list" {
-		fs.StringVar(&requestID, "request-id", "", "查询指定申请的授权状态")
+		fs.StringVar(&requestID, "request-id", "", "Check the grant for an exact request")
 	}
-	fs.StringVar(&key, "idempotency-key", "", "幂等键")
-	fs.StringVar(&src, "file", "", "申请清单或目标文件")
-	fs.StringVar(&env, "environment", "", "项目环境")
+	fs.StringVar(&key, "idempotency-key", "", "Idempotency key")
+	fs.StringVar(&src, "file", "", "Manifest path or target file")
+	fs.StringVar(&env, "environment", "", "Project environment")
 	if command == "secrets apply" {
-		fs.StringVar(&purpose, "provision-purpose", "", "同时申请创建缺失的机密，注明用途")
-		fs.StringVar(&dotenv, "env", "", "目标 dotenv 文件")
-		fs.StringVar(&from, "from", "", "整文件机密键名")
+		fs.StringVar(&purpose, "provision-purpose", "", "Purpose for provisioning missing secrets in the same review")
+		fs.StringVar(&dotenv, "env", "", "Target dotenv file")
+		fs.StringVar(&from, "from", "", "Vault key for the entire file")
 		fs.Var(repeatableFlag(func(v string) error {
 			k, ref, ok := strings.Cut(v, "=")
 			if _, dup := fields[k]; !ok || dup || ref == "" {
-				return invalid("需要不重复的 字段=键名")
+				return invalid("Expected distinct FIELD=KEY assignments")
 			}
 			fields[k] = ref
 			return nil
-		}), "set", "目标字段=机密键名，可重复")
+		}), "set", "Repeatable FIELD=KEY mapping from remote field to vault key")
 	}
 	return func(args []string) error {
 		if len(args) > 1 || len(args) == 1 && strings.TrimSpace(args[0]) == "" || command == "secrets apply" && len(args) == 0 {
-			return invalid("最多指定一台主机，部署时必须指定主机")
+			return invalid("Specify at most one host; apply requires a host")
 		}
 		var host string
 		if len(args) == 1 {
@@ -52,14 +52,14 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 			p.IdempotencyKey = protocol.ID("secret")
 		}
 		if command == "secrets list" && ((key == "") != (src == "") || key != "" && requestID != "") {
-			return invalid("只读核对需要同时提供 --idempotency-key 和 --file，不能与 --request-id 混用")
+			return invalid("Lookup by key requires both --idempotency-key and --file; incompatible with --request-id")
 		}
 		if present(fs, "timeout") && !wait {
-			return invalid("--timeout 需要 --wait")
+			return invalid("--timeout requires --wait")
 		}
 		if wait {
 			if command == "secrets list" && !c.secretLookup {
-				return invalid("等待时请指定原申请 ID 或幂等键和清单")
+				return invalid("Waiting requires a request ID or the original key and manifest")
 			}
 			if _, err := durationMS(timeout, 2*time.Minute); err != nil {
 				return err
@@ -71,7 +71,7 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 		switch {
 		case command == "secrets request" || command == "secrets list" && key != "":
 			if src == "" {
-				return invalid("请用 --file 提供不含原值的清单")
+				return invalid("Use --file to provide a metadata-only manifest without values")
 			}
 			raw, err := c.readFile(src, protocol.MaxTextFileBytes)
 			if err != nil {
@@ -79,10 +79,10 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 			}
 			var m protocol.SecretManifest
 			if err = protocol.DecodeSecretJSON(raw, &m); err != nil {
-				return err
+				return invalid("Invalid secret manifest JSON; use metadata only, never raw values")
 			}
 			if env != "" && m.Environment != "" && env != m.Environment {
-				return invalid("清单与 --environment 的环境不一致")
+				return invalid("Manifest environment conflicts with --environment")
 			}
 			if m.Environment != "" {
 				p.Environment = m.Environment
@@ -96,11 +96,11 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 			} else if src != "" && dotenv == "" && len(fields) == 0 {
 				p.Path, p.From = src, from
 			} else {
-				return invalid("请选择 --env PATH --set FIELD=KEY 或 --file PATH --from KEY")
+				return invalid("Choose --env PATH --set FIELD=KEY or --file PATH --from KEY")
 			}
 		}
 		if err := p.Validate(method); err != nil {
-			return err
+			return invalid("Invalid secret parameters; check environment, key, type, purpose and target. Never supply secret values")
 		}
 		if err := c.ensureWorkspace(); err != nil {
 			return err
@@ -124,12 +124,12 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 				requestID != "" && result.RequestID != requestID ||
 				(c.secretLookup || result.State == "pending") && result.RequestID == "" ||
 				(command == "secrets request" || c.secretLookup) && result.State == "" {
-				return protocol.Fail("PROTOCOL_MISMATCH", "机密申请回执缺失或范围不匹配")
+				return protocol.Fail("PROTOCOL_MISMATCH", "Missing or mismatched secret request receipt")
 			}
 			timedOut := false
 			if wait && result.State == "pending" {
 				c.secretAccepted, c.secretRequestID = true, result.RequestID
-				fmt.Fprintf(c.errOut, "wait_for=secret_review request_id=%s 请在 WingSH 桌面审阅原申请，无需重新提交\n", result.RequestID)
+				fmt.Fprintf(c.errOut, "wait_for=secret_review request_id=%s Review the original request in WingSH Desktop; do not resubmit\n", result.RequestID)
 				var err error
 				result, timedOut, err = c.waitSecret(result, timeout)
 				if err != nil {
@@ -215,7 +215,7 @@ func (c *cli) waitSecret(receipt protocol.SecretStatus, timeout time.Duration) (
 				return receipt, false, err
 			}
 			if next.HostID != q.HostID || next.Environment != q.Environment || next.RequestID != q.RequestID || next.State == "" {
-				return receipt, false, protocol.Fail("PROTOCOL_MISMATCH", "审批回执与原申请不一致")
+				return receipt, false, protocol.Fail("PROTOCOL_MISMATCH", "Review receipt does not match original request")
 			}
 			if next.State != "pending" {
 				return next, false, nil

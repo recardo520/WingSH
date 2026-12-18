@@ -24,43 +24,43 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 	}
 	switch command {
 	case "term open":
-		fs.StringVar(&connection, "connection", "", "连接 ID")
-		fs.IntVar(&cols, "cols", cols, "列数 2–400")
-		fs.IntVar(&rows, "rows", rows, "行数 2–200")
-		fs.BoolVar(&noUse, "no-use", false, "不设为默认终端")
+		fs.StringVar(&connection, "connection", "", "Connection ID")
+		fs.IntVar(&cols, "cols", cols, "Columns (2-400)")
+		fs.IntVar(&rows, "rows", rows, "Rows (2-200)")
+		fs.BoolVar(&noUse, "no-use", false, "Do not select as the default terminal")
 	case "term attach":
-		fs.StringVar(&id, "id", "", "终端 ID")
-		fs.BoolVar(&readOnly, "read-only", false, "仅选择读取目标，不请求输入控制权")
-		fs.DurationVar(&timeout, "timeout", timeout, "等待确认最长超时 1ms–120s")
-		fs.BoolVar(&noUse, "no-use", false, "不设为默认终端")
+		fs.StringVar(&id, "id", "", "Terminal ID")
+		fs.BoolVar(&readOnly, "read-only", false, "Select for reading without requesting input control")
+		fs.DurationVar(&timeout, "timeout", timeout, "Approval timeout (1ms-120s)")
+		fs.BoolVar(&noUse, "no-use", false, "Do not select as the default terminal")
 	case "term send", "term screen", "term close":
-		fs.StringVar(&id, "id", "", "终端 ID")
+		fs.StringVar(&id, "id", "", "Terminal ID")
 		if command != "term close" {
-			fs.DurationVar(&idle, "idle", idle, "静默窗口 0–5s")
-			fs.DurationVar(&timeout, "timeout", timeout, "最长等待 1ms–120s")
+			fs.DurationVar(&idle, "idle", idle, "Output idle window (0-5s)")
+			fs.DurationVar(&timeout, "timeout", timeout, "Wait timeout (1ms-120s)")
 		}
 		if command == "term send" {
-			fs.StringVar(&lease, "input-lease", "", "显式输入租约")
-			fs.StringVar(&line, "line", "", "文本后追加回车")
-			fs.StringVar(&text, "text", "", "原样文本")
-			fs.StringVar(&key, "key", "", "按键名称")
-			fs.StringVar(&file, "file", "", "原始字节文件，- 表示 stdin")
-			fs.BoolVar(&stdin, "stdin", false, "从 stdin 读取精确字节")
-			fs.BoolVar(&noWait, "no-wait", false, "不等待输出静默")
+			fs.StringVar(&lease, "input-lease", "", "Explicit input lease")
+			fs.StringVar(&line, "line", "", "Append Enter to text")
+			fs.StringVar(&text, "text", "", "Exact text")
+			fs.StringVar(&key, "key", "", "Key name")
+			fs.StringVar(&file, "file", "", "Raw input file; - reads stdin")
+			fs.BoolVar(&stdin, "stdin", false, "Read exact input bytes from stdin")
+			fs.BoolVar(&noWait, "no-wait", false, "Do not wait for output to settle")
 		} else if command == "term screen" {
-			fs.BoolVar(&wait, "wait", false, "等待输出静默")
+			fs.BoolVar(&wait, "wait", false, "Wait for output to settle")
 		}
 	case "term ls":
-		fs.BoolVar(&history, "history", false, "包含可读取的历史终端；历史只允许 screen 读取")
-		fs.StringVar(&host, "host", "", "主机名或 ID")
+		fs.BoolVar(&history, "history", false, "Include readable archived terminals; screen access only")
+		fs.StringVar(&host, "host", "", "Host name or ID")
 	}
 	return func(args []string) error {
 		if command == "term open" {
 			if len(args) > 1 || len(args) == 1 && strings.TrimSpace(args[0]) == "" {
-				return invalid("term open 最多接受一个主机")
+				return invalid("term open accepts at most one host")
 			}
 			if cols < 2 || cols > 400 || rows < 2 || rows > 200 {
-				return invalid("终端尺寸范围为 2–400 列、2–200 行")
+				return invalid("Terminal dimensions must be 2-400 columns and 2-200 rows")
 			}
 			target := ""
 			if len(args) == 1 {
@@ -75,7 +75,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 				return err
 			}
 			if terminal.ID == "" || terminal.HostID != "" && terminal.HostID != conn.HostID || terminal.ConnectionID != "" && terminal.ConnectionID != conn.ID {
-				return protocol.Fail("PROTOCOL_MISMATCH", "新终端与指定连接不一致")
+				return protocol.Fail("PROTOCOL_MISMATCH", "New terminal does not match the specified connection")
 			}
 			c.terminalID = terminal.ID
 			fmt.Fprintln(c.errOut, "terminal_id="+terminal.ID)
@@ -84,7 +84,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 			}
 			if !noUse {
 				if err = c.saveSession(sessionContext{Host: terminal.HostID, Connection: terminal.ConnectionID, Terminal: terminal.ID, InputLease: terminal.InputLease, WriteEpoch: terminal.WriteEpoch}); err != nil {
-					return fmt.Errorf("终端 %s 已创建，但保存会话失败: %w", terminal.ID, err)
+					return fmt.Errorf("Created terminal %s but could not save session: %w", terminal.ID, err)
 				}
 			}
 			return c.readScreen(terminal.ID, true, idle, timeout)
@@ -94,7 +94,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 		}
 		if command == "term use" {
 			if len(args) != 2 || args[0] == "" || args[1] == "" {
-				return invalid("term use 需要终端 ID 和显式租约")
+				return invalid("term use requires a terminal ID and explicit lease")
 			}
 			var snap protocol.TerminalRead
 			if err := c.checkTerminalScope(args[0]); err != nil {
@@ -105,18 +105,18 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 			}
 			t := snap.Terminal
 			if t.ID != args[0] {
-				return protocol.Fail("PROTOCOL_MISMATCH", "终端回执与指定 ID 不一致")
+				return protocol.Fail("PROTOCOL_MISMATCH", "Terminal receipt does not match requested ID")
 			}
 			if t.State != "ready" || t.InputOwner != "ai" || t.InputLease != args[1] {
-				return protocol.Fail("INPUT_OWNER_MISMATCH", "终端未就绪或租约已失效，请在桌面重新移交 AI 输入")
+				return protocol.Fail("INPUT_OWNER_MISMATCH", "Terminal not ready or control expired; request handoff in Desktop")
 			}
 			if err := c.saveSession(sessionContext{Host: t.HostID, Connection: t.ConnectionID, Terminal: t.ID, InputLease: args[1], WriteEpoch: t.WriteEpoch}); err != nil {
 				return err
 			}
-			return c.emit(t, func() error { _, err := fmt.Fprintln(c.out, "当前终端 "+t.ID); return err })
+			return c.emit(t, func() error { _, err := fmt.Fprintln(c.out, "Current terminal: "+t.ID); return err })
 		}
 		if len(args) != 0 {
-			return invalid(command + " 不接受位置参数")
+			return invalid(command + " takes no positional arguments")
 		}
 		if command == "term ls" {
 			host, err := c.hostFilter(host, present(fs, "host"))
@@ -149,7 +149,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 			return c.emit(filtered, func() error { return c.terminalRows(filtered) })
 		}
 		if (command == "term send" && noWait || command == "term screen" && !wait) && (present(fs, "idle") || present(fs, "timeout")) {
-			return invalid("--idle 和 --timeout 仅在等待屏幕时有效")
+			return invalid("--idle and --timeout require a screen wait")
 		}
 		var data []byte
 		var err error
@@ -157,7 +157,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 			return err
 		}
 		if idle < 0 || idle > 5*time.Second || idle > 0 && idle < time.Millisecond {
-			return invalid("静默窗口必须为 0 或 1ms–5s")
+			return invalid("Idle window must be 0 or 1ms-5s")
 		}
 		if command == "term send" {
 			count := 0
@@ -170,7 +170,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 				count++
 			}
 			if count != 1 {
-				return invalid("--line/--text/--key/--stdin/--file 必须且只能提供一个")
+				return invalid("Specify exactly one of --line, --text, --key, --stdin or --file")
 			}
 
 			switch {
@@ -181,7 +181,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 			case present(fs, "key"):
 				value, ok := terminalKeys[key]
 				if !ok {
-					return invalid("不支持的按键: " + key)
+					return invalid("Unsupported key: " + key)
 				}
 				data = []byte(value)
 			default:
@@ -197,7 +197,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 				return err
 			}
 			if len(data) > 64<<10 {
-				return invalid("终端输入最多 64 KiB（含追加回车）")
+				return invalid("Terminal input exceeds 64 KiB including Enter")
 			}
 		}
 		s, err := c.terminalContext(id, present(fs, "id"), lease, present(fs, "input-lease"))
@@ -236,14 +236,14 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 					var failure *protocol.Error
 					if s.InputLease != "" && errors.As(err, &failure) && (failure.Code == "PERMISSION_DENIED" || failure.Code == "NOT_FOUND") {
 						if clearErr := c.clearLease(s.Terminal, s.InputLease); clearErr != nil {
-							return fmt.Errorf("清除失效租约失败: %w", clearErr)
+							return fmt.Errorf("Could not clear stale lease: %w", clearErr)
 						}
-						return protocol.Fail("INPUT_OWNER_MISMATCH", "原终端不再授权此会话；请在桌面确认控制权，勿重发旧输入")
+						return protocol.Fail("INPUT_OWNER_MISMATCH", "This session no longer has terminal access; check ownership in Desktop and do not replay input")
 					}
 					return err
 				}
 				if current.ID != s.Terminal {
-					return protocol.Fail("PROTOCOL_MISMATCH", "终端状态与指定目标不一致")
+					return protocol.Fail("PROTOCOL_MISMATCH", "Terminal state does not match target")
 				}
 				if err = c.checkHostScope(current.HostID); err != nil {
 					return err
@@ -254,19 +254,19 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 						if err = c.saveSession(s); err != nil {
 							return err
 						}
-						return protocol.Fail("TERMINAL_STATE_CHANGED", "此终端仅授权写入，已刷新控制状态；本次输入未发送，请确认下一项新操作。需要查看屏幕请在桌面授予读取权")
+						return protocol.Fail("TERMINAL_STATE_CHANGED", "Write-only access; control refreshed, input not sent. Confirm the next action. Request read access in Desktop for screen data")
 					}
-					return protocol.Fail("TERMINAL_STATE_CHANGED", "人工交接后请先 term screen 读取新状态；不要重发先前输入")
+					return protocol.Fail("TERMINAL_STATE_CHANGED", "After handoff, read term screen first; do not replay previous input")
 				}
 				if (present(fs, "input-lease") || os.Getenv("WINGSH_INPUT_LEASE") != "") && current.InputLease != s.InputLease {
-					return protocol.Fail("INPUT_OWNER_MISMATCH", "指定的输入租约与当前终端不一致；请先确认控制权")
+					return protocol.Fail("INPUT_OWNER_MISMATCH", "Input lease does not match current terminal; check ownership first")
 				}
 				s.InputLease = current.InputLease
 			} else if err = c.checkTerminalScope(s.Terminal); err != nil {
 				return err
 			}
 			if s.InputLease == "" {
-				return protocol.Fail("INPUT_OWNER_MISMATCH", "此终端正在人工处理或尚未授权给当前 AI；请在桌面交接后 term screen 继续")
+				return protocol.Fail("INPUT_OWNER_MISMATCH", "Human control or no agent access; wait for Desktop handoff then read term screen")
 			}
 			// Core checks the live grant and input epoch atomically at dispatch.
 			var written protocol.TerminalWriteResult
@@ -275,18 +275,18 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 				var failure *protocol.Error
 				if errors.As(err, &failure) && failure.Code == "INPUT_OWNER_MISMATCH" {
 					if clearErr := c.clearLease(s.Terminal, s.InputLease); clearErr != nil {
-						fmt.Fprintln(c.errOut, "清除失效租约失败: "+clearErr.Error())
+						fmt.Fprintln(c.errOut, "Could not clear stale lease: "+clearErr.Error())
 					}
-					fmt.Fprintln(c.errOut, "终端控制权已变化；请等待桌面交还后 term screen 读取状态，勿重发旧输入")
+					fmt.Fprintln(c.errOut, "Control changed; wait for Desktop handoff, read term screen and do not replay input")
 				}
 				if failure != nil && failure.Details["input_may_have_been_sent"] == true {
-					fmt.Fprintln(c.errOut, "输入可能已部分送达；请先用 term screen 查看，勿盲目重发")
+					fmt.Fprintln(c.errOut, "Input may have been partially delivered; check term screen before proceeding, do not resend")
 				}
 				return err
 			}
 			c.inputReceipt = &written
 			if written.BufferedBytes > 0 || written.DiscardedBytes > 0 {
-				fmt.Fprintf(c.errOut, "terminal input: written_bytes=%d buffered_bytes=%d discarded_bytes=%d；已写入部分勿重发\n", written.WrittenBytes, written.BufferedBytes, written.DiscardedBytes)
+				fmt.Fprintf(c.errOut, "terminal input: written_bytes=%d buffered_bytes=%d discarded_bytes=%d; do not resend written bytes\n", written.WrittenBytes, written.BufferedBytes, written.DiscardedBytes)
 			}
 			if written.Status == "buffered" {
 				return c.emit(written, func() error { return nil })
@@ -303,7 +303,7 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 		}
 		err = c.readScreenWithInput(s.Terminal, wait, idle, timeout, c.inputReceipt)
 		if err != nil && command == "term send" {
-			fmt.Fprintln(c.errOut, "输入已发送；请用 term screen 继续读取，不要重新发送输入")
+			fmt.Fprintln(c.errOut, "Input sent; continue with term screen, do not resend")
 		}
 		return err
 	}
@@ -325,7 +325,7 @@ func (c *cli) readScreenWithMeta(id string, wait bool, idle, timeout time.Durati
 		return err
 	}
 	if snap.Terminal.ID != "" && snap.Terminal.ID != id {
-		return protocol.Fail("PROTOCOL_MISMATCH", "屏幕回执与指定终端不一致")
+		return protocol.Fail("PROTOCOL_MISMATCH", "Screen receipt does not match requested terminal")
 	}
 	saved, err := c.loadSession()
 	if err != nil {
@@ -378,7 +378,7 @@ func (c *cli) readScreenWithMeta(id string, wait bool, idle, timeout time.Durati
 		return err
 	}
 	if snap.WaitTimedOut {
-		fmt.Fprintln(c.errOut, "屏幕等待超时；已显示当前快照，静默不表示命令完成")
+		fmt.Fprintln(c.errOut, "Screen wait timed out; current snapshot shown. Silence does not prove completion")
 		return exit(124)
 	}
 	if snap.Terminal.State == "closed" && snap.Terminal.Error != nil {
@@ -392,7 +392,7 @@ func parseTerminalNumber(raw string) (int, error) {
 	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	n, err := strconv.Atoi(s)
 	if err != nil || n <= 0 {
-		return 0, invalid("终端编号必须为正整数（如 5 或 #5）")
+		return 0, invalid("Terminal number must be a positive integer (e.g. 5 or #5)")
 	}
 	return n, nil
 }
@@ -411,10 +411,10 @@ func (c *cli) attachTerminal(args []string, id string, idExplicit, readOnly, noU
 	}
 	if idExplicit {
 		if id == "" {
-			return invalid("--id 不能为空")
+			return invalid("--id cannot be empty")
 		}
 		if len(args) != 0 {
-			return invalid("指定 --id 时不能再传位置参数")
+			return invalid("Do not combine --id with positional arguments")
 		}
 		p.ID = id
 		c.terminalID = id
@@ -425,15 +425,15 @@ func (c *cli) attachTerminal(args []string, id string, idExplicit, readOnly, noU
 			var ok bool
 			hostArg, numArg, ok = strings.Cut(args[0], "#")
 			if !ok || hostArg == "" || numArg == "" {
-				return invalid("term attach 用法：term attach <HOST> <NUMBER> | <HOST>#<NUMBER> | --id <ID>")
+				return invalid("Usage: term attach HOST NUMBER | HOST#NUMBER | --id ID")
 			}
 		case 2:
 			hostArg, numArg = args[0], args[1]
 		default:
-			return invalid("term attach 用法：term attach <HOST> <NUMBER> | <HOST>#<NUMBER> | --id <ID>")
+			return invalid("Usage: term attach HOST NUMBER | HOST#NUMBER | --id ID")
 		}
 		if strings.TrimSpace(hostArg) == "" {
-			return invalid("主机不能为空")
+			return invalid("Host cannot be empty")
 		}
 		n, err := parseTerminalNumber(numArg)
 		if err != nil {
@@ -475,7 +475,7 @@ func (c *cli) attachTerminal(args []string, id string, idExplicit, readOnly, noU
 			if errors.As(err, &failure) && failure.Code != "CORE_UNAVAILABLE" && failure.Code != "SUBMISSION_UNKNOWN" {
 				return err
 			}
-			return protocol.Fail("TERMINAL_ATTACH_UNKNOWN", "未收到接管结果；不能确认是否已授予控制权。请用同一会话、同一目标重试 attach 查询结果："+err.Error())
+			return protocol.Fail("TERMINAL_ATTACH_UNKNOWN", "No attach receipt; control is unconfirmed. Check attach with the same session and target: "+err.Error())
 		}
 		if result.Request != nil && !started {
 			p.RequestID = result.Request.RequestID
@@ -487,7 +487,7 @@ func (c *cli) attachTerminal(args []string, id string, idExplicit, readOnly, noU
 				}
 				reqCopy := p
 				c.terminalAttachRequest = &reqCopy
-				fmt.Fprintf(c.errOut, "wait_for=terminal_approval attach_request_id=%s；等待 WingSH 桌面确认终端 #%d（超时或中断会查询取消结果）\n", p.RequestID, result.Request.TerminalNumber)
+				fmt.Fprintf(c.errOut, "wait_for=terminal_approval attach_request_id=%s Waiting for WingSH Desktop approval for terminal #%d; timeout or interruption checks cancellation status\n", p.RequestID, result.Request.TerminalNumber)
 			}
 		}
 		if result.Error != nil {
@@ -506,13 +506,13 @@ func (c *cli) attachTerminal(args []string, id string, idExplicit, readOnly, noU
 				fmt.Fprintf(c.errOut, "terminal_id=%s mode=%s reused=%t\n", term.ID, granted, result.Reused)
 			}
 			if granted == "read_only" {
-				fmt.Fprintln(c.errOut, "当前仅选择读取目标，未接管输入；需要操作时使用 term attach")
+				fmt.Fprintln(c.errOut, "Read-only selection; input control not acquired. Use term attach if needed")
 			}
 			if c.session == "default" {
-				fmt.Fprintln(c.errOut, "session=default（并行运行多个 AI 时请分别指定 --session 或设置 WINGSH_SESSION）")
+				fmt.Fprintln(c.errOut, "session=default (use distinct --session or WINGSH_SESSION values for concurrent agents)")
 			}
 			if err = c.readScreenWithMeta(term.ID, false, 300*time.Millisecond, 10*time.Second, nil, granted, result.Reused); err != nil {
-				return fmt.Errorf("终端 %s 已获 %s 权限，但首屏读取失败；请继续 term screen，不要重新发送输入: %w", term.ID, granted, err)
+				return fmt.Errorf("Terminal %s granted %s access but initial screen read failed; continue with term screen and do not resend input: %w", term.ID, granted, err)
 			}
 			return nil
 		}
@@ -530,7 +530,7 @@ func (c *cli) attachTerminal(args []string, id string, idExplicit, readOnly, noU
 func (c *cli) acceptTerminalGrant(p protocol.TerminalAttachParams, result *protocol.TerminalAttachResult, noUse bool) error {
 	t := result.Terminal
 	if t.ID == "" || p.ID != "" && t.ID != p.ID || p.HostID != "" && (p.HostID != t.HostID || p.Number != t.Number) {
-		return protocol.Fail("PROTOCOL_MISMATCH", "接管回执与指定终端不一致")
+		return protocol.Fail("PROTOCOL_MISMATCH", "Attach receipt does not match requested terminal")
 	}
 	if err := c.checkHostScope(t.HostID); err != nil {
 		return err
@@ -542,7 +542,7 @@ func (c *cli) acceptTerminalGrant(p protocol.TerminalAttachParams, result *proto
 		}
 	}
 	if result.GrantedMode != "read_only" && (result.GrantedMode != "control" || p.Mode != "control") {
-		return protocol.Fail("PROTOCOL_MISMATCH", "接管回执与请求的权限不一致")
+		return protocol.Fail("PROTOCOL_MISMATCH", "Attach receipt does not match requested access")
 	}
 	if result.GrantedMode != "control" || t.InputOwner != "ai" {
 		t.InputLease = ""
@@ -552,7 +552,7 @@ func (c *cli) acceptTerminalGrant(p protocol.TerminalAttachParams, result *proto
 		return nil
 	}
 	if err := c.saveSession(sessionContext{Host: t.HostID, Connection: t.ConnectionID, Terminal: t.ID, InputLease: t.InputLease, WriteEpoch: t.WriteEpoch}); err != nil {
-		return fmt.Errorf("终端 %s 已获权限，但保存会话失败: %w", t.ID, err)
+		return fmt.Errorf("Terminal %s granted access but session save failed: %w", t.ID, err)
 	}
 	return nil
 }
@@ -561,7 +561,7 @@ func (c *cli) acceptTerminalGrant(p protocol.TerminalAttachParams, result *proto
 // that no grant exists when approval has already committed.
 func (c *cli) settleTerminalAttach(code string, noUse bool) error {
 	if c.terminalAttachRequest == nil {
-		return protocol.Fail("TERMINAL_ATTACH_UNKNOWN", "接管结果未知；请用同一会话、同一目标重试 attach 查询结果")
+		return protocol.Fail("TERMINAL_ATTACH_UNKNOWN", "Attach outcome unknown; check attach with the same session and target")
 	}
 	cleanup := *c
 	cleanup.ctx = context.Background()
@@ -571,22 +571,22 @@ func (c *cli) settleTerminalAttach(code string, noUse bool) error {
 	// the result is unknown and a second call could silently select a grant.
 	c.terminalAttachRequest = nil
 	if err := cleanup.call("terminals.cancel_attach", pending, &result, 2*time.Second); err != nil {
-		return protocol.Fail("TERMINAL_ATTACH_UNKNOWN", "无法确认接管取消结果；请用同一会话、同一目标重试 attach 查询结果："+err.Error())
+		return protocol.Fail("TERMINAL_ATTACH_UNKNOWN", "Attach cancellation unconfirmed; check attach with the same session and target: "+err.Error())
 	}
 	if result.Terminal != nil && result.GrantedMode != "" {
 		if err := c.acceptTerminalGrant(pending, &result, noUse); err != nil {
 			return err
 		}
 		t := result.Terminal
-		return protocol.Fail("TERMINAL_ATTACH_ALREADY_GRANTED", "桌面批准已先完成，终端 "+t.ID+" 已获 "+result.GrantedMode+" 权限；停止了本次等待，请先 term screen 读取状态再继续")
+		return protocol.Fail("TERMINAL_ATTACH_ALREADY_GRANTED", "Desktop approved first; terminal "+t.ID+" granted "+result.GrantedMode+" access. Wait stopped; read term screen before continuing")
 	}
 	if result.Error != nil {
 		return result.Error
 	}
 	if result.Request == nil || result.Request.State == "pending" {
-		return protocol.Fail("TERMINAL_ATTACH_UNKNOWN", "核心未确认取消结果；请用同一会话、同一目标重试 attach 查询结果")
+		return protocol.Fail("TERMINAL_ATTACH_UNKNOWN", "Desktop did not confirm cancellation; check attach with the same session and target")
 	}
-	return protocol.Fail(code, "终端接管等待已结束，核心已确认请求为 "+result.Request.State+"；未授予控制权")
+	return protocol.Fail(code, "Attach wait ended; Desktop confirmed request state "+result.Request.State+"; no control granted")
 }
 
 func (c *cli) cancelPendingTerminalAttach() {

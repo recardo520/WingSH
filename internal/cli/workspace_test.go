@@ -63,7 +63,7 @@ func TestPurgedJobLookupSendsWorkspaceBeforeDisclosure(t *testing.T) {
 	for _, flags := range [][]string{{}, {"--wait"}, {"--cancel"}, {"--raw"}} {
 		args := append([]string{"job", "purged-outside", "--workspace", "A"}, flags...)
 		_, meta := invoke(t, dir, "", 6, args...)
-		if strings.Contains(meta, "JOB_PURGED") || !strings.Contains(meta, "桌面授权") {
+		if strings.Contains(meta, "JOB_PURGED") || !strings.Contains(meta, "check access in Desktop") {
 			t.Fatal("disclosed tombstone before scope check", meta)
 		}
 	}
@@ -140,7 +140,7 @@ func TestWorkspaceRejectsAllResourceTargetFormsWithoutMutation(t *testing.T) {
 			}
 			args := append([]string{"--workspace", "A"}, tc.args...)
 			_, meta := invoke(t, dir, "", 3, args...)
-			if !strings.Contains(meta, "桌面授权") || !strings.Contains(meta, "项目 A") {
+			if !strings.Contains(meta, "Desktop approval") || !strings.Contains(meta, "Workspace A") {
 				t.Fatal(meta)
 			}
 			after, _ := os.ReadFile(c.sessionPath())
@@ -200,7 +200,7 @@ func TestWorkspaceAllKeepsGrantAndDeletedCwdFails(t *testing.T) {
 		t.Skip("platform does not allow removing cwd")
 	}
 	_, meta := invoke(t, dir, "", 70, "ls")
-	if !strings.Contains(meta, "目录失败") {
+	if !strings.Contains(meta, "workspace directory") {
 		t.Fatal("cwd error silently ignored", meta)
 	}
 }
@@ -230,7 +230,7 @@ func TestWorkspacePendingAuthorizationContinuesOriginalCommandOnce(t *testing.T)
 		return protocol.WorkspaceAccessResult{State: "approved", Workspace: f.workspace}, nil
 	}
 	_, meta := invoke(t, dir, "", 0, "ls", "--caller", "codex")
-	if strings.Count(meta, "wait_for=workspace_approval") != 1 || !strings.Contains(meta, "等待 WingSH 桌面授权") {
+	if strings.Count(meta, "wait_for=workspace_approval") != 1 || !strings.Contains(meta, "Waiting for WingSH Desktop approval") {
 		t.Fatal(meta)
 	}
 	calls := 0

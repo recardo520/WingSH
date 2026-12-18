@@ -104,10 +104,10 @@ func (c *cli) emit(data any, text func() error) error {
 
 func (c *cli) screenText(snap protocol.TerminalRead) error {
 	if snap.Log != nil && snap.Log.State == "partial" {
-		fmt.Fprintf(c.errOut, "终端历史部分缺失（%s），自序号 %d 起未确认保存\n", snap.Log.Reason, snap.Log.MissingFrom)
+		fmt.Fprintf(c.errOut, "Partial terminal history (%s); persistence unconfirmed from sequence %d\n", snap.Log.Reason, snap.Log.MissingFrom)
 	}
 	if snap.Screen == nil {
-		return fmt.Errorf("核心屏幕响应缺少 screen")
+		return fmt.Errorf("Missing screen in Desktop response")
 	}
 	if c.ansi && !snap.Redacted {
 		_, err := fmt.Fprint(c.out, snap.Screen.ANSI)
@@ -151,7 +151,11 @@ func (c *cli) jobRows(jobs []protocol.Job) error {
 	w := tabwriter.NewWriter(c.out, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "JOB_ID\tHOST_ID\tSTATE\tMODE\tNAME")
 	for _, j := range jobs {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", j.ID, j.HostID, j.State, j.Mode, j.DisplayName())
+		name := j.Name
+		if name == "" {
+			name = "Job #" + j.ID[max(0, len(j.ID)-8):]
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", j.ID, j.HostID, j.State, j.Mode, name)
 	}
 	return w.Flush()
 }
@@ -187,12 +191,12 @@ func (c *cli) jobMeta(j protocol.Job) error {
 		return err
 	}
 	if j.TerminationReason == "secrets_saved_only" {
-		if _, err = fmt.Fprint(c.errOut, " termination_reason=secrets_saved_only；机密已保存，未执行，请勿重提"); err != nil {
+		if _, err = fmt.Fprint(c.errOut, " termination_reason=secrets_saved_only; saved locally, not executed; do not resubmit"); err != nil {
 			return err
 		}
 	}
 	if needsRemoteVerification(j) {
-		if _, err = fmt.Fprint(c.errOut, "；结果未知，请先核验远端，勿重跑"); err != nil {
+		if _, err = fmt.Fprint(c.errOut, "; unknown outcome; verify remotely before proceeding, do not rerun"); err != nil {
 			return err
 		}
 	}

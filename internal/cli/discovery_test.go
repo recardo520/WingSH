@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"wingsh/internal/protocol"
 )
@@ -228,5 +229,54 @@ func TestAIJobEvidenceCompatibility(t *testing.T) {
 				t.Fatal(buf.String())
 			}
 		}
+	}
+}
+
+func TestAgentEnglishHelpAndContract(t *testing.T) {
+	dir, f := fixture(t, defaultRPC)
+	t.Setenv("WINGSH_SESSION", "")
+	english := func(out string) {
+		t.Helper()
+		if out == "" || strings.ContainsFunc(out, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+			t.Fatalf("unexpected CLI text: %s", out)
+		}
+	}
+	root, _ := invoke(t, dir, "", 0, "--help")
+	english(root)
+	for _, spec := range commandSpecs() {
+		if !strings.Contains(root, "  "+spec.Usage+"\n") {
+			t.Fatalf("missing help for %s", spec.Name)
+		}
+		args := strings.Fields(spec.Name)
+		detail, _ := invoke(t, dir, "", 0, append([]string{"describe", "--json"}, args...)...)
+		english(detail)
+		if spec.Name != "help" {
+			scoped, _ := invoke(t, dir, "", 0, append(args, "--help", "--json")...)
+			if scoped != detail {
+				t.Fatalf("%s help differs from describe", spec.Name)
+			}
+		}
+	}
+	for _, args := range [][]string{{"run", "--bad-option"}, {"describe", "missing"}, {"secrets", "request", "--file", "-"}, {"inspect", "HOST", "bad-kind"}} {
+		out, _ := invoke(t, dir, "{}", 2, append([]string{"--json", "--session", "test"}, args...)...)
+		english(out)
+	}
+	if len(f.requests) != 0 {
+		t.Fatal("help or validation contacted Desktop")
+	}
+}
+
+func TestAgentKeepsPayloadLanguage(t *testing.T) {
+	dir, _ := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
+		if r.Method == "jobs.list" {
+			e := protocol.Fail("FILE_CONFLICT", "文件已被修改")
+			e.Details["path"] = "/tmp/示例"
+			return protocol.Page[protocol.Job]{Items: []protocol.Job{{ID: "job_a", HostID: "host_a", Name: "中文名称", State: "failed", Error: e}}}, nil
+		}
+		return defaultRPC(r)
+	})
+	out, _ := invoke(t, dir, "", 0, "jobs", "--json")
+	if !strings.Contains(out, "File conflict") || !strings.Contains(out, "FILE_CONFLICT") || !strings.Contains(out, "中文名称") || !strings.Contains(out, "/tmp/示例") || strings.Contains(out, "文件已被修改") {
+		t.Fatal(out)
 	}
 }

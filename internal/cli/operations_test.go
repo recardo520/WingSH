@@ -133,11 +133,11 @@ func TestFilePutDiagnosticReflectsJobState(t *testing.T) {
 			})
 			_, errText := invoke(t, dir, "content=1\n", 0, "file", "put", "host_a", "/tmp/demo", "--file", "-")
 			if state == "pending_approval" {
-				if !strings.Contains(errText, "请在桌面审阅文件 Diff并批准") {
+				if !strings.Contains(errText, "review the file diff in Desktop") {
 					t.Fatalf("unexpected pending stderr: %q", errText)
 				}
 			} else {
-				if strings.Contains(errText, "请审批") || strings.Contains(errText, "并批准") || !strings.Contains(errText, "文件变更已提交执行") {
+				if strings.Contains(errText, "review the") || strings.Contains(errText, "in Desktop") || !strings.Contains(errText, "file change submitted") {
 					t.Fatalf("unexpected queued stderr: %q", errText)
 				}
 			}
@@ -153,7 +153,7 @@ func TestEmptyPatchCannotBecomeEmptyPut(t *testing.T) {
 		return defaultRPC(r)
 	})
 	_, diagnostic := invoke(t, dir, "", 2, "file", "patch", "host_a", "/tmp/demo", "--file", "-")
-	if !strings.Contains(diagnostic, "补丁不能为空") {
+	if !strings.Contains(diagnostic, "Patch cannot be empty") {
 		t.Fatal(diagnostic)
 	}
 	invoke(t, dir, "\xff", 2, "file", "put", "host_a", "/tmp/demo", "--file", "-")

@@ -78,7 +78,7 @@ func (c *cli) loadSession() (sessionContext, error) {
 		return s, err
 	}
 	if !info.Mode().IsRegular() {
-		return s, fmt.Errorf("会话文件必须为私有普通文件 (0600): %s", path)
+		return s, fmt.Errorf("Session file must be a private regular file (0600): %s", path)
 	}
 	if err = checkSessionPermissions(path, info); err != nil {
 		return s, err
@@ -93,7 +93,7 @@ func (c *cli) loadSession() (sessionContext, error) {
 		return s, err
 	}
 	if err = json.Unmarshal(b, &s); err != nil {
-		return s, fmt.Errorf("会话文件无效: %w", err)
+		return s, fmt.Errorf("Invalid session file: %w", err)
 	}
 	return s, nil
 }
@@ -111,7 +111,7 @@ func (c *cli) saveSession(s sessionContext) error {
 		return err
 	}
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("cli-sessions 必须为私有目录，不能是符号链接")
+		return errors.New("cli-sessions must be a private directory, not a symlink")
 	}
 	if err = secureSessionPath(dir, true); err != nil {
 		return err
@@ -169,7 +169,7 @@ func (c *cli) terminalContext(id string, explicit bool, lease string, leaseExpli
 	s.InputLease = contextValue(lease, leaseExplicit, "WINGSH_INPUT_LEASE", savedLease)
 	if s.Terminal == "" {
 		if explicit || c.sessionToken == "" || s.InputLease != "" {
-			return s, invalid("未选择终端，请先在桌面授权终端给此 AI，或 term open")
+			return s, invalid("No terminal selected; request access in Desktop or use term open")
 		}
 		if err = c.ensureWorkspace(); err != nil {
 			return s, err
@@ -215,7 +215,7 @@ func readInput(in io.Reader, max int) ([]byte, error) {
 		return nil, err
 	}
 	if len(b) > max {
-		return nil, invalid(fmt.Sprintf("输入超过允许大小 (%d 字节)", max))
+		return nil, invalid(fmt.Sprintf("Input exceeds limit (%d bytes)", max))
 	}
 	return b, nil
 }
@@ -225,7 +225,7 @@ func (c *cli) readFile(path string, max int) ([]byte, error) {
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, invalid(fmt.Sprintf("无法读取输入文件: %v", err))
+		return nil, invalid(fmt.Sprintf("Cannot read input file: %v", err))
 	}
 	defer f.Close()
 	b, err := readInput(f, max)
@@ -236,7 +236,7 @@ func (c *cli) readFile(path string, max int) ([]byte, error) {
 }
 func nonemptyInput(b []byte) error {
 	if len(b) == 0 {
-		return invalid("输入不能为空")
+		return invalid("Input cannot be empty")
 	}
 	return nil
 }
@@ -288,10 +288,10 @@ func (c *cli) ensureSessionIdentity() error {
 		return err
 	}
 	if len(b) != 64 {
-		return errors.New("CLI 会话凭据损坏，请更换 --session 名称")
+		return errors.New("Corrupt CLI session credentials; check the session in Desktop")
 	}
 	if _, err = hex.DecodeString(string(b)); err != nil {
-		return errors.New("CLI 会话凭据格式无效")
+		return errors.New("Malformed CLI session credentials")
 	}
 	c.sessionToken = string(b)
 	return nil

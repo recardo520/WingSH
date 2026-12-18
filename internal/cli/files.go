@@ -15,43 +15,43 @@ import (
 )
 
 func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error {
-	connection := fs.String("connection", "", "连接 ID")
+	connection := fs.String("connection", "", "Connection ID")
 	var file, out, key, sha string
 	var binary bool
 	var mode uint
 	if command == "file get" {
-		fs.StringVar(&out, "out", "", "本地保存路径，不覆盖已有文件")
+		fs.StringVar(&out, "out", "", "New local path; never overwrites an existing file")
 	} else {
-		fs.StringVar(&key, "idempotency-key", "", "提交幂等键")
+		fs.StringVar(&key, "idempotency-key", "", "Submission idempotency key")
 	}
 	if command != "file rollback" {
-		fs.StringVar(&sha, "if-sha256", "", "要求远端原文件哈希匹配")
+		fs.StringVar(&sha, "if-sha256", "", "Require a matching remote SHA-256 before proceeding")
 	}
 	if command == "file get" || command == "file put" {
-		fs.BoolVar(&binary, "binary", false, "二进制模式")
+		fs.BoolVar(&binary, "binary", false, "Binary mode")
 	}
 	if command == "file put" || command == "file patch" {
-		fs.StringVar(&file, "file", "", "本地文件；- 为 stdin")
+		fs.StringVar(&file, "file", "", "Local file; - reads stdin")
 	}
 	if command == "file put" {
-		fs.UintVar(&mode, "mode", 0, "新文件权限位，默认 0600")
+		fs.UintVar(&mode, "mode", 0, "New file permissions (default 0600)")
 	}
 	return func(args []string) error {
 		if mode > 0777 {
-			return invalid("文件权限必须为 0001–0777，0 表示保留或默认 0600")
+			return invalid("Mode must be 0001-0777; 0 preserves existing permissions or defaults to 0600")
 		}
 		if len(args) != 2 || strings.TrimSpace(args[0]) == "" || strings.TrimSpace(args[1]) == "" {
-			return invalid("用法：file get|put|patch HOST /absolute/path；file rollback HOST change_id")
+			return invalid("Usage: file get|put|patch HOST /absolute/path or file rollback HOST CHANGE_ID")
 		}
 		if present(fs, "if-sha256") && !protocol.ValidSHA256(sha) {
-			return invalid("--if-sha256 需要 64 位小写十六进制 SHA-256")
+			return invalid("--if-sha256 requires 64 lowercase hexadecimal digits")
 		}
 		// Only the core can validate a path after restoring a protected alias.
 		if command != "file rollback" && (!utf8.ValidString(args[1]) || strings.ContainsAny(args[1], "\x00\r\n") || !protocol.ValidRemoteFile(args[1]) && !strings.HasPrefix(args[1], "sx-")) {
-			return invalid("需要规范的远端绝对文件路径或隐私代号")
+			return invalid("Expected a canonical absolute remote file path or privacy alias")
 		}
 		if command == "file get" && binary && out == "" {
-			return invalid("二进制下载必须用 --out 保存到 CLI 本地文件")
+			return invalid("Binary downloads require --out LOCAL_PATH")
 		}
 		if err := checkDestination(out); err != nil {
 			return err
@@ -60,13 +60,13 @@ func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error
 		var text []byte
 		if command == "file put" || command == "file patch" {
 			if file == "" {
-				return invalid("请用 --file PATH 或 --file - 提供内容")
+				return invalid("Provide content with --file PATH or --file -")
 			}
 			if binary && file != "-" {
 				var err error
 				source, err = os.Open(file)
 				if err != nil {
-					return invalid(fmt.Sprintf("无法读取输入文件: %v", err))
+					return invalid(fmt.Sprintf("Cannot read input file: %v", err))
 				}
 				defer source.Close()
 				info, err := source.Stat()
@@ -74,7 +74,7 @@ func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error
 					return err
 				}
 				if info.IsDir() {
-					return invalid("上传源不能是目录")
+					return invalid("Upload source cannot be a directory")
 				}
 			} else if !binary {
 				var err error
@@ -85,10 +85,10 @@ func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error
 				// JSON would silently replace invalid UTF-8 and omit an empty
 				// patch, making it indistinguishable from an intentional empty put.
 				if !utf8.Valid(text) {
-					return invalid("文本必须是有效的 UTF-8")
+					return invalid("Text must be valid UTF-8")
 				}
 				if command == "file patch" && len(text) == 0 {
-					return invalid("补丁不能为空；没有差异时无需提交")
+					return invalid("Patch cannot be empty; skip unchanged files")
 				}
 			}
 		}
@@ -148,10 +148,10 @@ func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error
 				return c.jobMeta(job)
 			}
 			if job.State == "pending_approval" {
-				fmt.Fprintf(c.errOut, "job_id=%s state=%s：请在桌面审阅%s并批准；随后 wingsh job %s --wait\n", job.ID, job.State, map[bool]string{true: "文件哈希与大小", false: "文件 Diff"}[binary], job.ID)
+				fmt.Fprintf(c.errOut, "job_id=%s state=%s: review the %s in Desktop, then check wingsh job %s --wait\n", job.ID, job.State, map[bool]string{true: "file hash and size", false: "file diff"}[binary], job.ID)
 				return nil
 			}
-			fmt.Fprintf(c.errOut, "job_id=%s state=%s：文件变更已提交执行；可用 wingsh job %s --wait 查看结果\n", job.ID, job.State, job.ID)
+			fmt.Fprintf(c.errOut, "job_id=%s state=%s: file change submitted; check wingsh job %s --wait\n", job.ID, job.State, job.ID)
 			return nil
 		})
 	}
@@ -164,10 +164,10 @@ func (c *cli) downloadFile(p protocol.FileParams, out string) error {
 	}
 	if !p.Binary {
 		if !protocol.ValidSHA256(page.SHA256) {
-			return protocol.Fail("PROTOCOL_MISMATCH", "远端文件哈希无效")
+			return protocol.Fail("PROTOCOL_MISMATCH", "Invalid remote file hash")
 		}
 		if page.HasMore {
-			return protocol.Fail("PROTOCOL_MISMATCH", "文本文件未完整返回")
+			return protocol.Fail("PROTOCOL_MISMATCH", "Incomplete text file response")
 		}
 		if out != "" {
 			if err := saveReport(out, page.Text); err != nil {
@@ -195,12 +195,12 @@ func (c *cli) downloadFile(p protocol.FileParams, out string) error {
 	checksum := sha256.New()
 	expected, total, received := page.SHA256, page.Size, int64(0)
 	if !protocol.ValidSHA256(expected) || total < 0 || total > protocol.MaxFileBytes {
-		return protocol.Fail("PROTOCOL_MISMATCH", "下载文件的大小或哈希无效")
+		return protocol.Fail("PROTOCOL_MISMATCH", "Invalid download size or hash")
 	}
 	for {
 		received += int64(len(page.Data))
 		if page.HasMore && (len(page.Data) == 0 || received >= total) || page.Size != total || page.SHA256 != expected || received > total || page.NextAfter != received {
-			return protocol.Fail("PROTOCOL_MISMATCH", "下载分片的大小、偏移或哈希不一致")
+			return protocol.Fail("PROTOCOL_MISMATCH", "Inconsistent download chunk size, offset or hash")
 		}
 		checksum.Write(page.Data)
 		if _, e = f.Write(page.Data); e != nil {
@@ -217,7 +217,7 @@ func (c *cli) downloadFile(p protocol.FileParams, out string) error {
 		}
 	}
 	if received != total || hex.EncodeToString(checksum.Sum(nil)) != expected {
-		return protocol.Fail("PROTOCOL_MISMATCH", "下载文件 SHA-256 校验失败")
+		return protocol.Fail("PROTOCOL_MISMATCH", "Download SHA-256 mismatch")
 	}
 	if e = f.Sync(); e != nil {
 		return e
@@ -229,7 +229,7 @@ func (c *cli) downloadFile(p protocol.FileParams, out string) error {
 	if c.json {
 		return c.savedFile(out, page, received, expected)
 	}
-	fmt.Fprintln(c.errOut, "已保存：", out)
+	fmt.Fprintln(c.errOut, "Saved: ", out)
 	return nil
 }
 

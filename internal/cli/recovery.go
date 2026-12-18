@@ -174,25 +174,25 @@ func (r recoveryInfo) hint() string {
 		s += " wait_for=" + r.WaitFor
 	}
 	if r.Manual {
-		s += "；需要人工处理"
+		s += "; manual action required"
 	}
 	switch r.Next {
 	case "verify_remote":
-		s += "；结果未知，请先核验远端，勿重跑"
+		s += "; unknown outcome; verify remotely before proceeding, do not rerun"
 	case "query_job":
-		s += "；查询 wingsh job " + r.JobID + "，勿重跑"
+		s += "; query wingsh job " + r.JobID + "; do not rerun"
 	case "report_unavailable":
-		s += "；输出无法继续读取，请报告缺失，勿重跑"
+		s += "; output unavailable; report missing output, do not rerun"
 	case "read_output":
-		s += fmt.Sprintf("；续读 wingsh job %s --after %d，勿重跑", r.JobID, *r.After)
+		s += fmt.Sprintf("; continue with wingsh job %s --after %d; do not rerun", r.JobID, *r.After)
 	case "query_secret_request":
-		s += "；在「AI 审批 → 待处理」审阅后，用 wingsh secrets list 在原范围查询 --request-id " + r.RequestID
+		s += "; review in Desktop > AI Approvals > Pending, then query the same scope using wingsh secrets list --request-id " + r.RequestID
 	case "lookup_secret_request":
-		s += "；用 wingsh secrets list 在原范围提供原 --idempotency-key 和 --file 只读核对，勿重复申请"
+		s += "; use wingsh secrets list with the original --idempotency-key and --file in the same scope; do not resubmit"
 	case "lookup_key":
-		s += "；用 wingsh jobs --idempotency-key 查询原键，勿重跑"
+		s += "; check the original key with wingsh jobs --idempotency-key; do not rerun"
 	case "read_screen":
-		s += "；先用 term screen 读取状态，勿重发旧输入"
+		s += "; check term screen first; do not replay input"
 	}
 	return s
 }

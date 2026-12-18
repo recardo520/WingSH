@@ -13,20 +13,20 @@ import (
 )
 
 func (c *cli) reportCommand(fs *flag.FlagSet) func([]string) error {
-	jobs := fs.String("jobs", "", "逗号分隔的任务 ID（最多 20 个）")
-	out := fs.String("out", "", "CLI 本地保存路径，已有文件不覆盖")
+	jobs := fs.String("jobs", "", "Comma-separated job IDs (up to 20)")
+	out := fs.String("out", "", "New local destination; never overwrites existing files")
 	return func(args []string) error {
 		if len(args) != 0 || *jobs == "" {
-			return invalid("用法：report export --jobs ID1,ID2 [--out PATH]")
+			return invalid("Usage: report export --jobs ID1,ID2 [--out PATH]")
 		}
 		ids := strings.Split(*jobs, ",")
 		if len(ids) > 20 {
-			return invalid("排障包最多选择 20 个任务")
+			return invalid("Select at most 20 jobs per report")
 		}
 		for i := range ids {
 			ids[i] = strings.TrimSpace(ids[i])
 			if ids[i] == "" {
-				return invalid("任务 ID 不能为空")
+				return invalid("Job ID cannot be empty")
 			}
 		}
 		if err := checkDestination(*out); err != nil {
@@ -43,13 +43,13 @@ func (c *cli) reportCommand(fs *flag.FlagSet) func([]string) error {
 		defer func() {
 			cleanup := *c
 			if err := cleanup.call("reports.close", protocol.ReportParams{ID: id}, nil, 5*time.Second); err != nil {
-				fmt.Fprintln(c.errOut, "排障包会话清理失败：", err)
+				fmt.Fprintln(c.errOut, "Failed to clean up report session: ", err)
 			}
 		}()
 		var text strings.Builder
 		for {
 			if text.Len()+len(page.Text) > 8<<20 {
-				return protocol.Fail("PROTOCOL_MISMATCH", "排障包超过客户端上限")
+				return protocol.Fail("PROTOCOL_MISMATCH", "Report exceeds client limit")
 			}
 			text.WriteString(page.Text)
 			if !page.HasMore {
@@ -61,7 +61,7 @@ func (c *cli) reportCommand(fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			if page.ID != id || page.NextAfter <= after {
-				return protocol.Fail("PROTOCOL_MISMATCH", "排障包分页身份或游标错误")
+				return protocol.Fail("PROTOCOL_MISMATCH", "Invalid report identity or page cursor")
 			}
 		}
 		if *out != "" {
@@ -69,7 +69,7 @@ func (c *cli) reportCommand(fs *flag.FlagSet) func([]string) error {
 				return err
 			}
 			if !c.json {
-				_, err := fmt.Fprintf(c.errOut, "已保存脱敏排障包：%s（%s）\n", *out, page.Mode)
+				_, err := fmt.Fprintf(c.errOut, "Saved redacted report: %s (%s)\n", *out, page.Mode)
 				return err
 			}
 			return c.emit(map[string]any{"path": *out, "mode": page.Mode, "redacted": true, "truncated": page.Truncated}, nil)
@@ -85,7 +85,7 @@ func checkDestination(name string) error {
 		return nil
 	}
 	if _, err := os.Lstat(name); err == nil {
-		return fmt.Errorf("本地目标已存在：%s", name)
+		return fmt.Errorf("Local destination exists: %s", name)
 	} else if !os.IsNotExist(err) {
 		return err
 	}
@@ -94,7 +94,7 @@ func checkDestination(name string) error {
 		return err
 	}
 	if !parent.IsDir() {
-		return invalid("本地保存路径的父级不是目录")
+		return invalid("Local destination parent is not a directory")
 	}
 	return nil
 }

@@ -74,31 +74,31 @@ func (r *inspectionOutcome) collect(result jobResult) error {
 }
 
 func (c *cli) inspectCommand(fs *flag.FlagSet) func([]string) error {
-	unit := fs.String("unit", "", "服务名称")
-	limit := fs.Int("limit", 0, "日志或进程条数")
-	connection := fs.String("connection", "", "物理连接")
-	hosts := fs.String("hosts", "", "明确选择多台主机，逗号分隔")
-	parallel := fs.Int("parallel", 3, "多机并发，1–8")
-	key := fs.String("idempotency-key", "", "提交幂等键")
-	async := fs.Bool("async", false, "仅提交任务")
+	unit := fs.String("unit", "", "Service unit name")
+	limit := fs.Int("limit", 0, "Number of log entries or processes")
+	connection := fs.String("connection", "", "Connection ID")
+	hosts := fs.String("hosts", "", "Comma-separated list of explicitly selected hosts")
+	parallel := fs.Int("parallel", 3, "Concurrent hosts (1-8)")
+	key := fs.String("idempotency-key", "", "Submission idempotency key")
+	async := fs.Bool("async", false, "Submit without waiting")
 	return func(args []string) error {
 		if present(fs, "parallel") && !present(fs, "hosts") {
-			return invalid("--parallel 需要 --hosts")
+			return invalid("--parallel requires --hosts")
 		}
 		if *parallel < 1 || *parallel > 8 {
-			return invalid("parallel 须为 1–8")
+			return invalid("Parallelism must be 1-8")
 		}
 		targets := []string{}
 		kind := ""
 		if *hosts != "" {
 			if len(args) != 1 || *connection != "" {
-				return invalid("多机巡检用法：inspect --hosts H1,H2 KIND；不能指定单条连接")
+				return invalid("Usage: inspect --hosts H1,H2 KIND; do not specify --connection")
 			}
 			targets = strings.Split(*hosts, ",")
 			kind = args[0]
 		} else {
 			if len(args) != 2 {
-				return invalid("巡检用法：inspect HOST KIND [--unit NAME]")
+				return invalid("Usage: inspect HOST KIND [--unit NAME]")
 			}
 			targets = []string{args[0]}
 			kind = args[1]
@@ -106,18 +106,18 @@ func (c *cli) inspectCommand(fs *flag.FlagSet) func([]string) error {
 		for i, target := range targets {
 			targets[i] = strings.TrimSpace(target)
 			if targets[i] == "" {
-				return invalid("巡检主机不能为空")
+				return invalid("Inspection host cannot be empty")
 			}
 		}
 		if present(fs, "limit") && *limit == 0 {
-			return invalid("巡检条数须为 1–200")
+			return invalid("Inspection limit must be 1-200")
 		}
 		if len(targets) > 20 {
-			return invalid("每批最多巡检 20 台主机")
+			return invalid("Inspect at most 20 hosts per batch")
 		}
 		spec, err := protocol.NormalizeInspect(protocol.InspectSpec{Kind: kind, Unit: *unit, Limit: *limit})
 		if err != nil {
-			return err
+			return invalid("Invalid inspection kind, unit or limit; see wingsh describe inspect --json")
 		}
 		if err = c.ensureWorkspace(); err != nil {
 			return err
@@ -130,7 +130,7 @@ func (c *cli) inspectCommand(fs *flag.FlagSet) func([]string) error {
 				return e
 			}
 			if seen[h.ID] {
-				return invalid("主机重复：" + h.ID)
+				return invalid("Duplicate host: " + h.ID)
 			}
 			seen[h.ID] = true
 			targets[i] = h.ID
@@ -248,7 +248,7 @@ func (c *cli) inspectOne(host string, spec protocol.InspectSpec, connection stri
 		return fail(err)
 	}
 	fmt.Fprintln(c.errOut, "idempotency_key="+key)
-	p := protocol.StartParams{Name: "巡检 · " + spec.Kind, ConnectionID: conn.ID, ConnectRequestID: conn.ConnectRequestID, IdempotencyKey: key, Inspection: &spec}
+	p := protocol.StartParams{Name: "Inspect: " + spec.Kind, ConnectionID: conn.ID, ConnectRequestID: conn.ConnectRequestID, IdempotencyKey: key, Inspection: &spec}
 	var job protocol.Job
 	if err = c.call("jobs.start", p, &job, 10*time.Second); err != nil {
 		return fail(err)
@@ -277,7 +277,7 @@ func (c *cli) inspectOne(host string, spec protocol.InspectSpec, connection stri
 			cleanup := *c
 			cleanup.ctx = context.Background()
 			if e := cleanup.call("jobs.cancel", protocol.ListParams{ID: job.ID, WorkspaceID: c.workspaceID()}, nil, 5*time.Second); e != nil {
-				fmt.Fprintln(c.errOut, "取消请求失败：", e)
+				fmt.Fprintln(c.errOut, "Cancellation request failed: ", e)
 			} else {
 				r.State = "cancel_requested"
 				r.Recovery = &recoveryInfo{Stage: "jobs.cancel", Admission: "accepted", JobID: job.ID, Next: "query_job"}
@@ -308,7 +308,7 @@ func (c *cli) inspectOne(host string, spec protocol.InspectSpec, connection stri
 	// status for scripts that use 124 to detect pending approval.
 	if (!async || !c.json) && (job.State == "pending_approval" || job.WaitTimedOut) {
 		r.code = 124
-		fmt.Fprintf(c.errOut, "待审批或仍在执行；继续：wingsh job %s --wait\n", job.ID)
+		fmt.Fprintf(c.errOut, "Pending approval or still running; continue with wingsh job %s --wait\n", job.ID)
 	} else if async {
 		r.code = 0
 	} else {

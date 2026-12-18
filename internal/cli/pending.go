@@ -20,7 +20,7 @@ func secretReview(stage, id string) recoveryInfo {
 func (c *cli) pendingRecovery(v protocol.PendingItem) (recoveryInfo, error) {
 	r := recoveryInfo{Stage: "pending.list", Admission: "accepted", Next: "check_desktop", Manual: true}
 	if v.ID == "" || v.State == "" || (v.HostID == "" && v.Kind != "secret_request") || (v.HostID != "" && !c.hostInScope(v.HostID)) {
-		return recoveryInfo{}, protocol.Fail("PROTOCOL_MISMATCH", "待办记录缺少标识或不在当前范围")
+		return recoveryInfo{}, protocol.Fail("PROTOCOL_MISMATCH", "Pending item lacks an ID or is outside the current scope")
 	}
 	switch v.Kind {
 	case "job":
@@ -45,15 +45,15 @@ func (c *cli) pendingRecovery(v protocol.PendingItem) (recoveryInfo, error) {
 		r.RequestID, r.WaitFor = v.ID, "terminal_approval"
 		return r, nil
 	}
-	return recoveryInfo{}, protocol.Fail("PROTOCOL_MISMATCH", "当前 CLI 无法识别待办记录，请核对桌面版本")
+	return recoveryInfo{}, protocol.Fail("PROTOCOL_MISMATCH", "Unrecognized pending item; check Desktop version")
 }
 
 func (c *cli) pendingCommand(fs *flag.FlagSet) func([]string) error {
-	limit := fs.Int("limit", 50, "每页 1–200 项")
-	token := fs.String("page-token", "", "上一页 next_page_token")
+	limit := fs.Int("limit", 50, "Items per page (1-200)")
+	token := fs.String("page-token", "", "next_page_token from the previous page")
 	return func(args []string) error {
 		if len(args) != 0 || *limit < 1 || *limit > 200 {
-			return invalid("pending 不接受位置参数，limit 必须为 1–200")
+			return invalid("pending takes no positional arguments; limit must be 1-200")
 		}
 		if err := c.ensureWorkspace(); err != nil {
 			return err
@@ -63,7 +63,7 @@ func (c *cli) pendingCommand(fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		if page.Items == nil || len(page.Items) > *limit || page.NextPageToken != "" && (len(page.Items) == 0 || page.NextPageToken == *token) {
-			return protocol.Fail("PROTOCOL_MISMATCH", "待办分页无效，不能确认操作状态")
+			return protocol.Fail("PROTOCOL_MISMATCH", "Invalid pending page; operation status unconfirmed")
 		}
 		out := protocol.Page[pendingRow]{Items: make([]pendingRow, 0, len(page.Items)), NextPageToken: page.NextPageToken, Redacted: c.redacted || page.Redacted}
 		for _, v := range page.Items {
@@ -74,7 +74,7 @@ func (c *cli) pendingCommand(fs *flag.FlagSet) func([]string) error {
 			out.Items = append(out.Items, pendingRow{v, r})
 		}
 		return c.emit(out, func() error {
-			fmt.Fprintln(c.errOut, "仅列出当前可见的待办；不转移控制权，未列出不代表未执行。")
+			fmt.Fprintln(c.errOut, "Discovery only. No control transfer; absence does not prove non-execution.")
 			for _, v := range out.Items {
 				if _, err := fmt.Fprintln(c.out, v.Kind, v.ID, v.State, v.HostID, v.Environment, v.Recovery.hint()); err != nil {
 					return err

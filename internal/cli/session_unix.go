@@ -9,7 +9,7 @@ import (
 
 func checkSessionPermissions(path string, info os.FileInfo) error {
 	if info.Mode().Perm()&0077 != 0 {
-		return fmt.Errorf("会话文件必须为私有普通文件 (0600): %s", path)
+		return fmt.Errorf("Session file must be a private regular file (0600): %s", path)
 	}
 	return nil
 }

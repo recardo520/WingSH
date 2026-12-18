@@ -29,7 +29,7 @@ func (c *cli) uploadBinary(p protocol.FileParams, input io.Reader, file *os.File
 		return protocol.Job{}, err
 	}
 	if view.ID == "" || view.Received < 0 || view.Received > size {
-		return protocol.Job{}, protocol.Fail("PROTOCOL_MISMATCH", "上传会话或已接收偏移无效")
+		return protocol.Job{}, protocol.Fail("PROTOCOL_MISMATCH", "Invalid upload session or acknowledged offset")
 	}
 	fmt.Fprintln(c.errOut, "upload_id="+view.ID)
 	if seeker, ok := source.(io.Seeker); ok {
@@ -55,7 +55,7 @@ func (c *cli) uploadBinary(p protocol.FileParams, input io.Reader, file *os.File
 			return protocol.Job{}, err
 		}
 		if view.ID != id || view.Received != offset+n {
-			return protocol.Job{}, protocol.Fail("PROTOCOL_MISMATCH", "上传游标或会话不一致")
+			return protocol.Job{}, protocol.Fail("PROTOCOL_MISMATCH", "Upload cursor or session mismatch")
 		}
 		offset = view.Received
 		if time.Since(lastLog) >= time.Second || offset == size {
@@ -101,7 +101,7 @@ func binaryUploadSource(ctx context.Context, input io.Reader, file *os.File) (io
 				return nil, 0, "", func() {}, err
 			}
 			if n != before.Size() || !os.SameFile(before, after) || before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
-				return nil, 0, "", func() {}, protocol.Fail("FILE_CONFLICT", "本地源文件在计算哈希期间发生变化")
+				return nil, 0, "", func() {}, protocol.Fail("FILE_CONFLICT", "Local source changed during hashing")
 			}
 			_, err = file.Seek(0, io.SeekStart)
 			return file, n, hex.EncodeToString(h.Sum(nil)), func() {}, err
@@ -185,7 +185,7 @@ func (r *stdinUploadReader) Read(b []byte) (int, error) {
 		}
 		size := int(binary.BigEndian.Uint32(frame[:]))
 		if size < r.aead.NonceSize()+r.aead.Overhead() || size > protocol.UploadChunkBytes+r.aead.NonceSize()+r.aead.Overhead() {
-			return 0, protocol.Fail("PROTOCOL_MISMATCH", "本地上传暂存分块无效")
+			return 0, protocol.Fail("PROTOCOL_MISMATCH", "Invalid local staging chunk")
 		}
 		sealed := make([]byte, size)
 		if _, err := io.ReadFull(r.file, sealed); err != nil {

@@ -151,7 +151,6 @@ func describeFlags(fs *flag.FlagSet) []flagSpec {
 		}
 		if f.Name == "session" {
 			v.Default = ""
-			v.Usage = "默认自动识别对话；仅在 SESSION_REQUIRED 时指定本次对话独有的稳定名称"
 		}
 		out = append(out, v)
 	})
@@ -161,7 +160,7 @@ func describeFlags(fs *flag.FlagSet) []flagSpec {
 func (c *cli) describe(args []string) error {
 	query := strings.Join(args, " ")
 	if len(args) > 2 || len(args) > 0 && strings.TrimSpace(query) == "" {
-		return invalid("用法：describe [命令 [子命令]]")
+		return invalid("Usage: describe [COMMAND [SUBCOMMAND]]")
 	}
 	var commands []commandSpec
 	for _, spec := range commandSpecs() {
@@ -171,7 +170,7 @@ func (c *cli) describe(args []string) error {
 		if query != "" {
 			fs := flag.NewFlagSet(spec.Name, flag.ContinueOnError)
 			if new(cli).registerCommand(fs, spec.Name) == nil {
-				return fmt.Errorf("命令未注册: %s", spec.Name)
+				return fmt.Errorf("Unregistered command: %s", spec.Name)
 			}
 			spec.Flags = describeFlags(fs)
 			spec.relationships()
@@ -181,7 +180,7 @@ func (c *cli) describe(args []string) error {
 		commands = append(commands, spec)
 	}
 	if len(commands) == 0 {
-		return invalid("未知命令；运行 wingsh describe --json 查看索引")
+		return invalid("Unknown command; see wingsh describe --json")
 	}
 	global := flag.NewFlagSet("global", flag.ContinueOnError)
 	globalFlags(global, new(cli))

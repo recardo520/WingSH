@@ -52,12 +52,12 @@ func (c *cli) resolveHost(target string) (protocol.Host, error) {
 		for _, h := range matches {
 			ids = append(ids, h.ID)
 		}
-		return protocol.Host{}, invalid("主机名重复，请使用 Host ID: " + strings.Join(ids, ", "))
+		return protocol.Host{}, invalid("Ambiguous host name; use a host ID: " + strings.Join(ids, ", "))
 	}
 	if c.workspace != nil {
 		return protocol.Host{}, c.scopeError()
 	}
-	return protocol.Host{}, protocol.Fail("NOT_FOUND", "找不到主机: "+target)
+	return protocol.Host{}, protocol.Fail("NOT_FOUND", "Host not found: "+target)
 }
 func (c *cli) hostFilter(value string, explicit bool) (string, error) {
 	if err := c.ensureWorkspace(); err != nil {
@@ -119,7 +119,7 @@ func (c *cli) selectConnection(target, connection string, opts connectionOptions
 			}
 		}
 		if err == nil && v.ID != selected {
-			return v, protocol.Fail("PROTOCOL_MISMATCH", "连接回执与指定 ID 不一致")
+			return v, protocol.Fail("PROTOCOL_MISMATCH", "Connection receipt does not match the requested ID")
 		}
 		if fromSession && stale {
 			if c.workspace != nil && !c.hostInScope(s.Host) {
@@ -133,19 +133,19 @@ func (c *cli) selectConnection(target, connection string, opts connectionOptions
 				return v, err
 			}
 			if h.ID != "" && v.HostID != h.ID {
-				return v, invalid("所选连接不属于指定主机")
+				return v, invalid("Selected connection does not belong to the target host")
 			}
 			if opts.requireReady && v.State != "ready" {
 				if fromSession {
 					return c.ensureConnection(v.HostID, opts.method, opts.key)
 				}
-				return v, protocol.Fail("CONNECTION_UNAVAILABLE", "连接尚未 ready: "+v.ID+" ("+v.State+")")
+				return v, protocol.Fail("CONNECTION_UNAVAILABLE", "Connection not ready: "+v.ID+" ("+v.State+")")
 			}
 			return v, nil
 		}
 	}
 	if h.ID == "" {
-		return protocol.Connection{}, invalid("必须指定主机，或提供 --connection")
+		return protocol.Connection{}, invalid("Specify a host or --connection")
 	}
 	connections, err := listAll[protocol.Connection](c, "connections.list", protocol.ListParams{HostID: h.ID})
 	if err != nil {
@@ -155,7 +155,7 @@ func (c *cli) selectConnection(target, connection string, opts connectionOptions
 	for _, v := range connections {
 		if v.State == "ready" || opts.disconnect && (v.State == "connecting" || v.State == "awaiting_user_action") {
 			if v.HostID != h.ID || v.ID == "" {
-				return protocol.Connection{}, protocol.Fail("PROTOCOL_MISMATCH", "候选连接与目标主机不一致")
+				return protocol.Connection{}, protocol.Fail("PROTOCOL_MISMATCH", "Candidate connection does not match target host")
 			}
 			candidates = append(candidates, v)
 		}
@@ -173,13 +173,13 @@ func (c *cli) selectConnection(target, connection string, opts connectionOptions
 			})
 			return candidates[0], nil
 		}
-		return protocol.Connection{}, invalid("存在多个活动连接，请用 --connection 指定要断开的连接")
+		return protocol.Connection{}, invalid("Multiple active connections; specify --connection to disconnect")
 	}
 	if opts.allowMissing {
 		return protocol.Connection{HostID: h.ID}, nil
 	}
 	if opts.disconnect {
-		return protocol.Connection{}, protocol.Fail("CONNECTION_UNAVAILABLE", "主机没有可断开的活动连接")
+		return protocol.Connection{}, protocol.Fail("CONNECTION_UNAVAILABLE", "Host has no active connection to disconnect")
 	}
 	return c.ensureConnection(h.ID, opts.method, opts.key)
 }
@@ -195,17 +195,17 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 	timeout := 30 * time.Second
 	noWait := false
 	if command == "connect" || command == "disconnect" {
-		fs.StringVar(&connection, "connection", "", "连接 ID")
+		fs.StringVar(&connection, "connection", "", "Connection ID")
 	}
 	if command == "connect" {
-		fs.DurationVar(&timeout, "timeout", timeout, "等待连接就绪")
-		fs.BoolVar(&noWait, "no-wait", false, "仅申请连接")
+		fs.DurationVar(&timeout, "timeout", timeout, "Wait for connection readiness")
+		fs.BoolVar(&noWait, "no-wait", false, "Request a connection without waiting")
 	}
 	return func(args []string) error {
 		switch command {
 		case "status", "ls":
 			if len(args) != 0 {
-				return invalid(command + " 不接受位置参数")
+				return invalid(command + " takes no positional arguments")
 			}
 			if command == "ls" {
 				if err := c.ensureWorkspace(); err != nil {
@@ -224,51 +224,51 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 				}
 				return c.emit(health, func() error {
 					if health["build_match"] == false {
-						fmt.Fprintln(c.errOut, "CLI 与桌面构建不一致，请在 WingSH 桌面「AI 接入」中更新 CLI 和 Skill")
+						fmt.Fprintln(c.errOut, "CLI and Desktop builds differ; update the CLI and Skill in WingSH Desktop > AI Setup")
 					}
 					if _, err := fmt.Fprintf(c.out, "WingSH %v\n", health["app_version"]); err != nil {
 						return err
 					}
 					switch health["accepting_jobs"] {
 					case true:
-						if _, err := fmt.Fprintln(c.out, "桌面核心：在线，可接受任务"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "Desktop online; accepting jobs"); err != nil {
 							return err
 						}
 					case false:
-						if _, err := fmt.Fprintln(c.out, "桌面核心：在线，暂不接受任务"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "Desktop online; not accepting jobs"); err != nil {
 							return err
 						}
 					default:
-						if _, err := fmt.Fprintln(c.out, "桌面核心：在线，任务状态未知"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "Desktop online; job admission unknown"); err != nil {
 							return err
 						}
 					}
 					authorized, hasAuthorization := health["project_authorized"].(bool)
 					if !hasAuthorization {
-						if _, err := fmt.Fprintln(c.out, "项目授权：核心未提供状态"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "Workspace access: unavailable"); err != nil {
 							return err
 						}
 					} else if authorized {
-						if _, err := fmt.Fprintf(c.out, "项目授权：已授权（%v）\n", health["workspace_name"]); err != nil {
+						if _, err := fmt.Fprintf(c.out, "Workspace access: authorized (%v)\n", health["workspace_name"]); err != nil {
 							return err
 						}
 						if count, ok := health["connection_count"]; ok {
-							if _, err := fmt.Fprintf(c.out, "连接：%v  活跃终端：%v\n", count, health["active_terminal_count"]); err != nil {
+							if _, err := fmt.Fprintf(c.out, "Connections: %v  Active terminals: %v\n", count, health["active_terminal_count"]); err != nil {
 								return err
 							}
 						}
 					} else if c.anonymousSession {
-						if _, err := fmt.Fprintln(c.out, "项目授权：未检查（当前调用没有稳定 AI 会话身份）"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "Workspace access: unchecked (no stable conversation identity)"); err != nil {
 							return err
 						}
-						if _, err := fmt.Fprintln(c.out, "提示：在 AI 对话中运行，或用 --session 指定本次对话名称。"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "Run in an agent conversation or specify its --session name"); err != nil {
 							return err
 						}
 					} else {
-						if _, err := fmt.Fprintln(c.out, "项目授权：当前会话无可用绑定，尚未检查项目目录"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "Workspace access: no active binding; project directory not checked"); err != nil {
 							return err
 						}
-						if _, err := fmt.Fprintln(c.out, "提示：请在项目目录直接执行目标操作，或用 wingsh workspaces 查看范围；仅在提示等待授权时处理。"); err != nil {
+						if _, err := fmt.Fprintln(c.out, "Run the intended command in the project directory or check wingsh workspaces; act only on an approval prompt"); err != nil {
 							return err
 						}
 					}
@@ -314,10 +314,10 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 			return c.emit(rows, func() error { return c.hostRows(rows) })
 		case "connect":
 			if noWait && present(fs, "timeout") {
-				return invalid("--no-wait 不能与 --timeout 同时使用")
+				return invalid("--no-wait conflicts with --timeout")
 			}
 			if len(args) > 1 || len(args) == 1 && strings.TrimSpace(args[0]) == "" {
-				return invalid("connect 只接受一个主机")
+				return invalid("connect requires one host")
 			}
 			if _, err := durationMS(timeout, 2*time.Minute); err != nil {
 				return err
@@ -347,7 +347,7 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 				}
 			}
 			if v.ID == "" || v.HostID != hostID || selectedID != "" && v.ID != selectedID {
-				return protocol.Fail("PROTOCOL_MISMATCH", "连接回执与指定目标不一致")
+				return protocol.Fail("PROTOCOL_MISMATCH", "Connection receipt does not match target")
 			}
 			if err = c.emit(v, func() error { return c.connectionText(v) }); err != nil {
 				return err
@@ -356,11 +356,11 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 				return nil
 			}
 			if v.State == "awaiting_user_action" {
-				fmt.Fprintln(c.errOut, "wait_for=connection_auth 请在桌面处理连接信任或认证；connection_id="+v.ID)
+				fmt.Fprintln(c.errOut, "wait_for=connection_auth Complete trust verification or authentication in Desktop; connection_id="+v.ID)
 				return exit(124)
 			}
 			if v.WaitTimedOut {
-				fmt.Fprintln(c.errOut, "连接等待超时；connection_id="+v.ID)
+				fmt.Fprintln(c.errOut, "Connection wait timed out; connection_id="+v.ID)
 				return exit(124)
 			}
 			if v.State != "ready" {
@@ -369,20 +369,20 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 			return nil
 		case "disconnect":
 			if len(args) != 1 || strings.TrimSpace(args[0]) == "" {
-				return invalid("disconnect 需要一个主机名、Host ID 或 Connection ID")
+				return invalid("disconnect requires a hostname, host ID or connection ID")
 			}
 			var v protocol.Connection
 			var err error
 			if strings.HasPrefix(args[0], "conn_") {
 				if present(fs, "connection") && connection != args[0] {
-					return invalid("位置连接与 --connection 冲突")
+					return invalid("Positional connection conflicts with --connection")
 				}
 				if err = c.ensureWorkspace(); err != nil {
 					return err
 				}
 				err = c.call("connections.status", protocol.ListParams{ID: args[0]}, &v, 10*time.Second)
 				if err == nil && v.ID != args[0] {
-					return protocol.Fail("PROTOCOL_MISMATCH", "断开目标与指定连接不一致")
+					return protocol.Fail("PROTOCOL_MISMATCH", "Disconnect target does not match the specified connection")
 				}
 			} else {
 				v, err = c.selectConnection(args[0], connection, connectionOptions{explicit: present(fs, "connection"), disconnect: true})
@@ -398,10 +398,10 @@ func (c *cli) hostCommand(fs *flag.FlagSet, command string) func([]string) error
 				return err
 			}
 			if v.ID != closedID {
-				return protocol.Fail("PROTOCOL_MISMATCH", "断开回执与指定连接不一致")
+				return protocol.Fail("PROTOCOL_MISMATCH", "Disconnect receipt does not match the specified connection")
 			}
 			if err = c.clearConnection(v.ID); err != nil {
-				return fmt.Errorf("连接 %s 已断开，但清理本地会话失败: %w", v.ID, err)
+				return fmt.Errorf("Disconnected %s but failed to clean up the local session: %w", v.ID, err)
 			}
 			return c.emit(v, func() error { return c.connectionText(v) })
 		}

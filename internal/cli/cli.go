@@ -19,39 +19,6 @@ import (
 	"wingsh/internal/protocol"
 )
 
-const help = `wingsh — WingSH Skill 的本地执行入口
-  version | status | workspaces | ls
-  describe [COMMAND [SUBCOMMAND]] [--json]
-  pending [--limit N] [--page-token T] [--json]
-  connect HOST [--connection C] [--timeout 30s | --no-wait]
-  disconnect HOST|CONN [--connection C]
-  run HOST (SCRIPT | --stdin | --file PATH) [--name NAME] [--connection C]
-      [--cwd ABS] [--interpreter PATH] [--env K=V] [--env-file JSON]
-      [--run-timeout 10m] [--async | --wait-timeout 60s] [--idempotency-key K]
-  jobs [--host H] [--state S] [--limit N] [--page-token T] [--idempotency-key K]
-  job ID ([--wait [--timeout 60s]] [--after N] [--raw] | --cancel)
-  inspect (HOST | --hosts H1,H2 [--parallel N]) disk|memory|service|processes|logs|containers|pulse
-      [--unit UNIT] [--limit N] [--async] [--idempotency-key K]
-  run HOST --sudo-secret KEY --environment ENV [--provision-purpose PURPOSE] -- /usr/bin/systemctl ACTION SERVICE
-  secrets request [HOST] [--environment ENV] --file MANIFEST [--idempotency-key K] [--wait [--timeout 60s]]
-  secrets list [HOST] --environment ENV [--request-id ID [--wait [--timeout 60s]]]
-  secrets list [HOST] [--environment ENV] --idempotency-key K --file MANIFEST [--wait [--timeout 60s]]
-  secrets apply HOST --environment ENV [--provision-purpose PURPOSE] (--env ABS --set FIELD=KEY ... | --file ABS --from KEY) [--idempotency-key K]
-  file get HOST ABS [--if-sha256 HASH] [--out LOCAL [--binary]]
-  file put HOST ABS --file LOCAL|- [--binary] [--mode 0600] [--if-sha256 HASH]
-  file patch HOST ABS --file DIFF|- [--if-sha256 HASH]
-  file rollback HOST CHANGE_ID
-  report export --jobs ID1,ID2 [--out LOCAL]
-  term ls [--host H] [--history] | term open HOST [--connection C] [--cols N] [--rows N] [--no-use]
-  term attach (HOST NUMBER | HOST#NUMBER | --id T) [--read-only] [--timeout 120s] [--no-use]
-  term close [--id T]
-  term send (--line TEXT | --text TEXT | --key KEY | --stdin | --file PATH) [--id T] [--no-wait | --idle D --timeout D]
-  term screen [--id T] [--wait [--idle 300ms] [--timeout 10s]] [--ansi]
-全局：--json --session NAME --caller LABEL --data-dir DIR [--workspace NAME_OR_ID | --all]
-单机巡检与文件操作可指定 --connection；文件变更可用 --idempotency-key。
-授权、审批和输入交接由桌面处理。按 recovery 续查原任务；超时或受理未知不重跑。
-`
-
 func cliCapabilities() []string {
 	return []string{"agent-recovery-v1", "private-terminal-leases", "structured-inspection", "secret-request-lookup", "remote-file-hash", "describe-v1", "secret-wait", protocol.PendingCapability}
 }
@@ -151,13 +118,13 @@ func exit(code int) error {
 func invalid(message string) error { return protocol.Fail("INVALID_ARGUMENT", message) }
 
 func globalFlags(fs *flag.FlagSet, c *cli) {
-	fs.StringVar(&c.workspaceName, "workspace", "", "工作区名称或 ID")
-	fs.BoolVar(&c.all, "all", false, "列出当前会话获授权范围内的全部资源")
-	fs.BoolVar(&c.json, "json", false, "输出 JSON")
-	fs.BoolVar(&c.ansi, "ansi", false, "附带 ANSI 屏幕")
-	fs.StringVar(&c.dir, "data-dir", "", "核心数据目录")
-	fs.StringVar(&c.caller, "caller", "", "审计标签，默认从 AI 对话环境识别")
-	fs.StringVar(&c.session, "session", "default", "本地会话名称")
+	fs.StringVar(&c.workspaceName, "workspace", "", "Workspace name or ID")
+	fs.BoolVar(&c.all, "all", false, "List all resources authorized for this session")
+	fs.BoolVar(&c.json, "json", false, "Emit JSON")
+	fs.BoolVar(&c.ansi, "ansi", false, "Include ANSI screen data")
+	fs.StringVar(&c.dir, "data-dir", "", "Desktop data directory")
+	fs.StringVar(&c.caller, "caller", "", "Audit label; inferred from the agent environment")
+	fs.StringVar(&c.session, "session", "default", "Auto-detected conversation; only on SESSION_REQUIRED, use one unique stable name per conversation")
 }
 
 // Repeatability belongs to a command's flag definition, not its spelling:
@@ -189,7 +156,7 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 		name, value, hasValue := strings.Cut(strings.TrimLeft(a, "-"), "=")
 		f := fs.Lookup(name)
 		if f == nil {
-			fail(invalid("未知选项: --" + name))
+			fail(invalid("Unknown option: --" + name))
 			continue
 		}
 		boolean, ok := f.Value.(interface{ IsBoolFlag() bool })
@@ -199,25 +166,25 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 			} else {
 				i++
 				if i >= len(args) {
-					fail(invalid(a + " 缺少值"))
+					fail(invalid(a + " requires a value"))
 					break
 				}
 				value = args[i]
 			}
 		}
 		if _, repeatable := f.Value.(repeatableFlag); !repeatable && present(fs, name) {
-			fail(invalid("重复选项: --" + name))
+			fail(invalid("Duplicate option: --" + name))
 			continue
 		}
 		switch name {
 		case "connection", "id", "request-id", "input-lease", "file", "out", "env-file", "cwd", "hosts", "unit", "workspace", "idempotency-key":
 			if strings.TrimSpace(value) == "" {
-				fail(invalid("--" + name + " 不能为空"))
+				fail(invalid("--" + name + " cannot be empty"))
 				continue
 			}
 		}
 		if name == "idempotency-key" && (len(value) > 128 || strings.ContainsAny(value, "\x00\r\n")) {
-			fail(invalid("幂等键最多 128 字节，不能含 NUL 或换行"))
+			fail(invalid("Idempotency keys must be at most 128 bytes without NUL or line breaks"))
 			continue
 		}
 		if err := fs.Set(name, value); err != nil {
@@ -228,6 +195,14 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 }
 
 func (c *cli) printHelp() error {
+	var b strings.Builder
+	b.WriteString("WingSH agent CLI: wingsh COMMAND [OPTIONS] --json\n")
+	b.WriteString("Use wingsh describe COMMAND [SUBCOMMAND] --json for flags, constraints, results and recovery.\n")
+	for _, spec := range commandSpecs() {
+		fmt.Fprintf(&b, "  %s\n", spec.Usage)
+	}
+	b.WriteString("Desktop controls authorization. Follow recovery; never replay uncertain submissions.\n")
+	help := b.String()
 	return c.emit(help, func() error { _, err := io.WriteString(c.out, help); return err })
 }
 
@@ -247,7 +222,7 @@ func (c *cli) execute(args []string) error {
 		}
 		f := fs.Lookup(name)
 		if f == nil {
-			return invalid("未知全局选项: --" + name)
+			return invalid("Unknown global option: --" + name)
 		}
 		next := leading + 1
 		boolean, ok := f.Value.(interface{ IsBoolFlag() bool })
@@ -255,7 +230,7 @@ func (c *cli) execute(args []string) error {
 			next++
 		}
 		if next > len(args) {
-			return invalid(args[leading] + " 缺少值")
+			return invalid(args[leading] + " requires a value")
 		}
 		if _, err := parse(fs, args[leading:next]); err != nil {
 			return err
@@ -269,16 +244,19 @@ func (c *cli) execute(args []string) error {
 	rest := args[leading+1:]
 	if command == "term" || command == "report" || command == "file" || command == "secrets" {
 		if len(rest) == 0 {
-			return invalid("缺少 " + command + " 子命令")
+			return invalid("Missing " + command + " subcommand")
 		}
 		sub := rest[0]
 		if sub == "--help" || sub == "-h" {
-			command = "help"
+			if _, err := parse(fs, rest[1:]); err != nil {
+				return err
+			}
+			return c.describe([]string{command})
 		} else if strings.HasPrefix(sub, "-") {
 			if _, err := parse(fs, rest); err != nil {
 				return err
 			}
-			return invalid("缺少 " + command + " 子命令")
+			return invalid("Missing " + command + " subcommand")
 		} else {
 			command += " " + sub
 		}
@@ -289,22 +267,25 @@ func (c *cli) execute(args []string) error {
 		if _, err := parse(fs, rest); err != nil {
 			return err
 		}
-		return invalid("不支持的命令: " + command)
+		return invalid("Unsupported command: " + command)
 	}
-	fs.Bool("help", false, "显示帮助")
-	fs.Bool("h", false, "显示帮助")
+	fs.Bool("help", false, "Show command usage")
+	fs.Bool("h", false, "Show command usage")
 	p, err := parse(fs, rest)
 	if err != nil {
 		return err
 	}
 	if fs.Lookup("help").Value.String() == "true" || fs.Lookup("h").Value.String() == "true" {
+		if command != "help" && command != "term use" {
+			return c.describe(strings.Fields(command))
+		}
 		return c.printHelp()
 	}
 	if command == "version" || command == "help" || command == "describe" {
 		return action(p)
 	}
 	if present(fs, "ansi") && command != "term screen" && command != "term open" && command != "term attach" && command != "term send" {
-		return invalid("--ansi 仅用于终端屏幕")
+		return invalid("--ansi only applies to terminal screens")
 	}
 	// Preserve the query identity even when session/workspace checks fail.
 	if command == "job" && len(p) == 1 && strings.TrimSpace(p[0]) != "" {
@@ -334,16 +315,16 @@ func (c *cli) execute(args []string) error {
 	}
 	if c.session == "" {
 		if command != "status" {
-			return protocol.Fail("SESSION_REQUIRED", "无法识别当前 AI 对话。请由 AI 为本次对话生成唯一 --session 名称，并在后续命令中沿用；首次项目访问将核验工作目录。--caller 只作工具标签，不能代替会话身份")
+			return protocol.Fail("SESSION_REQUIRED", "Cannot identify the conversation. Set a unique --session for this conversation and reuse it. The first workspace access checks the directory. --caller is only an audit label")
 		}
 		c.session = protocol.ID("invocation")
 		c.anonymousSession = true
 	}
 	if !validSessionName(c.session) {
-		return invalid("session 只允许 1–64 位字母、数字、下划线和连字符")
+		return invalid("Session names must contain 1-64 ASCII letters, digits, underscores or hyphens")
 	}
 	if c.all && present(fs, "workspace") {
-		return invalid("--all 与 --workspace 不能同时使用")
+		return invalid("--all conflicts with --workspace")
 	}
 	c.workspaceExplicit = present(fs, "workspace")
 	c.dir, err = filepath.Abs(c.dir)
@@ -381,23 +362,24 @@ func (c *cli) call(method string, params, target any, timeout time.Duration) err
 	}
 	response := ipc.Call(ctx, c.dir, protocol.Request{ProtocolVersion: protocol.Version, RequestID: protocol.ID("req"), Caller: c.caller, SessionID: sessionID, SessionToken: c.sessionToken, Method: method, Params: data})
 	if response.ModelPartial && !c.json {
-		fmt.Fprintln(c.errOut, "model_partial=true：模型检测超时，已保留完成的识别，剩余文本仅经过规则检测")
+		fmt.Fprintln(c.errOut, "model_partial=true: model detection timed out; remaining text received rules-only filtering")
 	}
 	if response.Redacted && !c.redacted {
 		c.redacted = true
 		if !c.json {
 			switch {
 			case strings.HasPrefix(method, "reports."):
-				fmt.Fprintln(c.errOut, "redacted=true：排障包展示占位符不可执行")
+				fmt.Fprintln(c.errOut, "redacted=true: report placeholders cannot be reused")
 			case method != "status":
-				fmt.Fprintln(c.errOut, "redacted=true：完整 sx-… 代号可引用；含 shell 特殊字符的原值通过 env 传入；代号失效时重新读取受保护输出。使用范围见 WingSH Skill")
+				fmt.Fprintln(c.errOut, "redacted=true: preserve complete sx- aliases. Pass shell-sensitive aliases through environment variables. Refresh expired aliases by reading protected output again")
 			}
 		}
 	}
 	if !response.OK {
 		if response.Error == nil {
-			return errors.New("核心返回缺少错误信息的失败响应")
+			return errors.New("Desktop returned a failure without an error")
 		}
+		agentDiagnostic(response.Error)
 		return response.Error
 	}
 	// A successful final operation has consumed its connection preparation.
@@ -416,18 +398,21 @@ func (c *cli) call(method string, params, target any, timeout time.Duration) err
 	if targetJob, ok := target.(*protocol.Job); ok {
 		var j protocol.Job
 		if err = json.Unmarshal(data, &j); err != nil || j.ID == "" {
-			return protocol.Fail("PROTOCOL_MISMATCH", "核心未返回有效任务回执")
+			return protocol.Fail("PROTOCOL_MISMATCH", "Desktop returned an invalid job receipt")
 		}
 		if p, ok := params.(protocol.ListParams); ok && p.ID != "" && j.ID != p.ID {
-			return protocol.Fail("PROTOCOL_MISMATCH", "核心返回的任务 ID 与原任务不一致")
+			return protocol.Fail("PROTOCOL_MISMATCH", "Job ID does not match the requested job")
 		}
+		agentReceipt(&j)
 		c.jobID = j.ID
 		*targetJob = j
 		if j.AuditWarning != nil {
 			fmt.Fprintln(c.errOut, j.AuditWarning)
 		}
 	} else if err = json.Unmarshal(data, target); err != nil {
-		return protocol.Fail("PROTOCOL_MISMATCH", fmt.Sprintf("核心响应格式错误 (%s): %v", method, err))
+		return protocol.Fail("PROTOCOL_MISMATCH", fmt.Sprintf("Invalid Desktop response (%s): %v", method, err))
+	} else {
+		agentReceipt(target)
 	}
 	return nil
 }
@@ -446,7 +431,7 @@ func listAll[T any](c *cli, method string, p protocol.ListParams) ([]T, error) {
 			return items, nil
 		}
 		if seen[page.NextPageToken] {
-			return nil, protocol.Fail("PROTOCOL_MISMATCH", "核心返回重复的分页游标")
+			return nil, protocol.Fail("PROTOCOL_MISMATCH", "Desktop repeated a page token")
 		}
 		seen[page.NextPageToken] = true
 		p.PageToken = page.NextPageToken
@@ -454,7 +439,7 @@ func listAll[T any](c *cli, method string, p protocol.ListParams) ([]T, error) {
 }
 func durationMS(d time.Duration, max time.Duration) (int64, error) {
 	if d < time.Millisecond || d > max {
-		return 0, invalid(fmt.Sprintf("超时必须为 1ms–%s", max))
+		return 0, invalid(fmt.Sprintf("Timeout must be between 1ms and %s", max))
 	}
 	return d.Milliseconds(), nil
 }
@@ -479,21 +464,21 @@ func (c *cli) registerCommand(fs *flag.FlagSet, command string) func([]string) e
 	case "workspaces":
 		action = func(p []string) error {
 			if len(p) != 0 {
-				return invalid("workspaces 不接受位置参数")
+				return invalid("workspaces takes no positional arguments")
 			}
 			return c.listWorkspaces()
 		}
 	case "help":
 		action = func(p []string) error {
 			if len(p) != 0 {
-				return invalid("help 不接受位置参数")
+				return invalid("help takes no positional arguments")
 			}
 			return c.printHelp()
 		}
 	case "version":
 		action = func(p []string) error {
 			if len(p) != 0 {
-				return invalid("version 不接受位置参数")
+				return invalid("version takes no positional arguments")
 			}
 			return c.emit(struct {
 				buildinfo.Info

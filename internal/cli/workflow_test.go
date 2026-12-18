@@ -392,7 +392,7 @@ func TestCLITermAttachWaitReadOnlyAndCancel(t *testing.T) {
 			return defaultRPC(r)
 		})
 		out, errOut := invoke(t, dir, "", 0, "--json", "--caller", "codex", "term", "attach", "host_a", "6")
-		if !strings.Contains(out, `"granted_mode":"read_only"`) || !strings.Contains(errOut, "未接管输入") {
+		if !strings.Contains(out, `"granted_mode":"read_only"`) || !strings.Contains(errOut, "input control not acquired") {
 			t.Fatalf("read_only attach output mismatch: out=%q err=%q", out, errOut)
 		}
 		c := &cli{dir: dir, session: "default"}
@@ -457,7 +457,7 @@ func TestCLIAttachFirstScreenFailureStillReportsGrantedControl(t *testing.T) {
 	if strings.Contains(out.String()+diagnostic.String(), "bound-lease") || strings.Contains(diagnostic.String(), "wait_for=terminal_approval") {
 		t.Fatal("exposed a lease or announced non-pending approval")
 	}
-	if code == 0 || attaches != 1 || result.Terminal.ID != "attached" || result.Mode != "control" || result.Error == nil || result.Error.Code != "REDACTION_MODEL_UNAVAILABLE" || !strings.Contains(result.Error.Message, "首屏读取失败") {
+	if code == 0 || attaches != 1 || result.Terminal.ID != "attached" || result.Mode != "control" || result.Error == nil || result.Error.Code != "REDACTION_MODEL_UNAVAILABLE" || !strings.Contains(result.Error.Message, "initial screen read failed") {
 		t.Fatal("lost successful grant on failed screen", code, attaches, out.String())
 	}
 	saved, err := (&cli{dir: dir, session: "default"}).loadSession()
@@ -538,7 +538,7 @@ func TestConnectionWaitOnlyReportsRealBlocks(t *testing.T) {
 			}
 			switch mode {
 			case "automatic":
-				if strings.Contains(meta, "人工") || strings.Contains(meta, "wait_for=") {
+				if strings.Contains(meta, "manual action required") || strings.Contains(meta, "wait_for=") {
 					t.Fatal(meta)
 				}
 			case "authentication":

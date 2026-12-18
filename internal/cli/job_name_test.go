@@ -31,7 +31,7 @@ func TestRunNameAndJobsDisplay(t *testing.T) {
 		t.Fatalf("%s %v", out, err)
 	}
 	out, _ = invoke(t, dir, "", 0, "jobs")
-	if !strings.Contains(out, "NAME") || !strings.Contains(out, "查看系统信息") || !strings.Contains(out, "任务 #90abcdef") || strings.Contains(out, "cli_") {
+	if !strings.Contains(out, "NAME") || !strings.Contains(out, "查看系统信息") || !strings.Contains(out, "Job #90abcdef") || strings.Contains(out, "cli_") {
 		t.Fatal(out)
 	}
 }
