@@ -43,6 +43,14 @@ func (c *cli) recovery(e *protocol.Error) recoveryInfo {
 		r.Manual, r.Next = true, "verify_remote"
 	}
 	switch {
+	case c.stage == "k8s.input":
+		// A lost receipt may follow a successful write. Only explicit
+		// pre-dispatch failures allow us to assert non-delivery.
+		switch e.Code {
+		case "INVALID_ARGUMENT", "APP_NOT_RUNNING", "CONFIG_CONFLICT", "REDACTION_CONFIG_CHANGED":
+		default:
+			r.Admission, r.Next, r.Manual = "unknown", "check_terminal", true
+		}
 	case c.stage == "k8s.scale":
 		r.Admission, r.Next = "unknown", "k8s_receipt"
 		if id, ok := e.Details["receipt_id"].(string); ok && id != "" {
@@ -198,6 +206,10 @@ func (r recoveryInfo) hint() string {
 		s += "; use wingsh k8s receipt --key with the original key; do not replay"
 	case "lookup_key":
 		s += "; check the original key with wingsh jobs --idempotency-key; do not rerun"
+	case "check_terminal":
+		if r.Stage == "k8s.input" {
+			s += "; check the Pod terminal in Desktop or with wingsh k8s poll; do not replay input"
+		}
 	case "read_screen":
 		s += "; check term screen first; do not replay input"
 	}

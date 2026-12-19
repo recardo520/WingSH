@@ -26,6 +26,7 @@ func (c *cli) kubeCommand(fs *flag.FlagSet, command string) func([]string) error
 		var result protocol.KubeResult
 		var scale protocol.KubeScale
 		var stream protocol.KubeStream
+		var inputSequence uint64
 		var value, params any
 		method := "k8s." + action
 		var id string
@@ -94,6 +95,7 @@ func (c *cli) kubeCommand(fs *flag.FlagSet, command string) func([]string) error
 					if n == 0 || len(raw) == 0 || !utf8.Valid(raw) {
 						return invalid("Input and positive sequence required")
 					}
+					inputSequence = n
 					p.Input, p.Sequence = string(raw), n
 				}
 			}
@@ -105,7 +107,14 @@ func (c *cli) kubeCommand(fs *flag.FlagSet, command string) func([]string) error
 			return err
 		}
 		q.WorkspaceID = c.workspaceID()
-		if err := c.call(method, params, value, 95*time.Second); err != nil {
+		err := c.call(method, params, value, 95*time.Second)
+		if method == "k8s.stream" {
+			c.stage = "k8s." + action
+			if action == "input" {
+				c.terminalID = id
+			}
+		}
+		if err != nil {
 			return err
 		}
 		mismatch := protocol.Fail("PROTOCOL_MISMATCH", "Unexpected Kubernetes target; do not replay")
@@ -137,7 +146,8 @@ func (c *cli) kubeCommand(fs *flag.FlagSet, command string) func([]string) error
 				return mismatch
 			}
 		case "k8s.stream":
-			if stream.ID != id || stream.Query.WorkspaceID != q.WorkspaceID {
+			if stream.ID != id || stream.Query.WorkspaceID != q.WorkspaceID ||
+				action == "input" && stream.Sequence != inputSequence+1 {
 				return mismatch
 			}
 		}

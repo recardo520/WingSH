@@ -325,3 +325,35 @@ func TestKubeListContinuationAndReceipt(t *testing.T) {
 		t.Fatal(raw)
 	}
 }
+
+func TestKubeInputRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		code string
+		exit int
+	}{{"KUBE_UNAVAILABLE", 70}, {"CONNECTION_UNAVAILABLE", 4}, {"", 5}} {
+		t.Run(tc.code, func(t *testing.T) {
+			dir, _ := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
+				if r.Method == "k8s.stream" {
+					if tc.code == "" {
+						return protocol.KubeStream{ID: "wrong"}, nil
+					}
+					return nil, protocol.Fail(tc.code, "unavailable")
+				}
+				return defaultRPC(r)
+			})
+			raw, _ := invoke(t, dir, "sensitive-command", tc.exit, "k8s", "input", "stream1", "1", "--json")
+			var v struct{ Recovery recoveryInfo }
+			if err := json.Unmarshal([]byte(raw), &v); err != nil {
+				t.Fatal(err)
+			}
+			r := v.Recovery
+			if r.Stage != "k8s.input" || r.Admission != "unknown" || !r.Manual || r.Next != "check_terminal" || r.TerminalID != "stream1" || strings.Contains(raw, "sensitive-command") || !strings.Contains(r.hint(), "do not replay") {
+				t.Fatal(raw)
+			}
+			raw, _ = invoke(t, dir, "", tc.exit, "k8s", "poll", "stream1", "--json")
+			if !strings.Contains(raw, "k8s.poll") || strings.Contains(raw, "check_terminal") {
+				t.Fatal(raw)
+			}
+		})
+	}
+}
