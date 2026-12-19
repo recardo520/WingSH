@@ -19,14 +19,14 @@ func TestBoundedIncludePreservesOrderAndIdentityDeduplication(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("config", "Include nodes-*\nHost *\n User fallback\n IdentityFile ~/.ssh/key\n")
-	write("nodes-a", "Host app\n HostName 192.0.2.1\n User selected\n IdentityFile "+filepath.Join(dir, "key")+"\n IdentityFile ~/.ssh/key\n")
+	write("config", "Include nodes-*\nHost *\n ProxyJump other\n User fallback\n IdentityFile ~/.ssh/key\n")
+	write("nodes-a", "Host app\n HostName 192.0.2.1\n User selected\n ProxyCommand helper %h %p\n IdentityFile "+filepath.Join(dir, "key")+"\n IdentityFile ~/.ssh/key\n")
 	b, err := Read(filepath.Join(dir, "config"), home)
 	if err != nil {
 		t.Fatal(err)
 	}
 	items, err := Parse(string(b), home, "default")
-	if err != nil || len(items) != 1 || !items[0].Supported || items[0].User != "selected" {
+	if err != nil || len(items) != 1 || !items[0].Supported || items[0].User != "selected" || !items[0].HasProxy || items[0].Jump != "" {
 		t.Fatal(items, err)
 	}
 	write("nodes-a", "Include config\n")

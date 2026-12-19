@@ -1,3 +1,4 @@
+import { AddConnectionMenu } from "../features/hosts/AddConnectionMenu";
 import {
   useCallback,
   useEffect,
@@ -27,6 +28,8 @@ import {
   useNavigationStore,
   useSessionsStore,
 } from "../app/state/tabsStore";
+import { KubeDetail } from "../features/kube/KubeDetail";
+import { KubeSheet } from "../features/kube/KubeSheet";
 import { HostLibraryTab } from "../features/hosts/HostLibraryTab";
 import { HostSessionView } from "./HostSessionView";
 import { SFTPDropConfirmModal } from "../features/sftp/SFTPDropConfirmModal";
@@ -80,6 +83,14 @@ export function AppShell() {
   const { t } = useI18n();
   const hostMap = useCoreDataStore((s) => s.hostMap);
   const mainView = useNavigationStore((s) => s.mainView);
+  const clusterTabs = useNavigationStore(s=>s.clusterTabs);
+  const clusterId = useNavigationStore(s=>s.clusterId);
+  const clusters = useCoreDataStore(s=>s.snapshot?.kube_bindings);
+  useEffect(()=>{
+    for(const id of clusterTabs){
+      if(!clusters?.some(b=>b.id===id)) useNavigationStore.getState().closeCluster(id);
+    }
+  },[clusters,clusterTabs]);
   const openLibrary = useNavigationStore((s) => s.openLibrary);
   const activeSessionId = useSessionsStore((s) => s.activeSessionId);
   const mountedSessions = useMountedSessions();
@@ -125,6 +136,14 @@ export function AppShell() {
     useOverlayStore.getState().setPaletteOpen(true);
   }, []);
 
+  const [adding, setAdding] = useState<string>();
+  const workspaces = useCoreDataStore((s) => s.snapshot?.workspaces);
+  function addConnection(workspace: string, kind: "ssh" | "kube") {
+    if (kind === "ssh") openAddHostForWorkspace(workspace || undefined);
+    else setAdding(workspace);
+  }
+  const openAddConnection = (kind: "ssh" | "kube") =>
+    addConnection(usePreferencesStore.getState().activeWorkspaceId || "", kind);
   const openAddHostForWorkspace = useCallback((workspaceId?: string) => {
     useOverlayStore.getState().openNewHost({ workspaceId });
   }, []);
@@ -205,11 +224,18 @@ export function AppShell() {
           onOpenSettings={openSettings}
         />
 
+        {adding !== undefined && (
+          <KubeSheet
+            workspaces={workspaces ?? []}
+            active={adding}
+            close={() => setAdding(undefined)}
+          />
+        )}
         <SidebarTree
+          onAddConnection={addConnection}
           open={sidebarOpen}
           onToggleOpen={toggleSidebar}
           searchRef={sidebarSearchRef}
-          onAddHost={openAddHostForWorkspace}
           onAddViaJump={openAddViaJump}
           onEditHost={openEditHost}
           onOpenHostInspector={openHostInspector}
@@ -245,16 +271,17 @@ export function AppShell() {
                         onClick={openLibrary}
                       >
                         <Icon name="grid" className="sm" />
-                        <span>{t("打开主机库", "Open Hosts")}</span>
+                        <span>{t("打开连接库", "Open Connections")}</span>
                       </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={openAddHostInCurrentWorkspace}
-                      >
-                        <Icon name="plus" className="sm" />
-                        <span>{t("添加主机", "Add host")}</span>
-                      </button>
+                      <AddConnectionMenu onAdd={openAddConnection}>
+                        <button
+                          type="button"
+                          className="btn"
+                       >
+                          <Icon name="plus" className="sm" />
+                          <span>{t("添加连接", "Add connection")}</span>
+                        </button>
+                      </AddConnectionMenu>
                       <button
                         type="button"
                         className="btn"
@@ -290,9 +317,11 @@ export function AppShell() {
                 );
               })}
 
+              {clusters?.filter(b=>clusterTabs.includes(b.id)).map(b=>
+                <KubeDetail key={b.id} binding={b} active={mainView==="cluster"&&clusterId===b.id}/>)}
               <HostLibraryTab
                 visible={mainView === "library"}
-                onAddHost={openAddHostInCurrentWorkspace}
+                onAddConnection={openAddConnection}
                 onAddViaJump={openAddViaJump}
                 onEditHost={openEditHost}
                 onOpenHostInspector={openHostInspector}

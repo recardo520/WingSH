@@ -51,6 +51,8 @@ type Response struct {
 }
 
 type SSHSettings struct {
+	ProxyVersion     string `json:"proxy_version,omitempty"`
+	ProxyTrusted     bool   `json:"proxy_trusted,omitempty"`
 	AuthMethod       string `json:"auth_method,omitempty"`
 	PrivateKeyPath   string `json:"private_key_path,omitempty"`
 	AgentSocket      string `json:"agent_socket,omitempty"`

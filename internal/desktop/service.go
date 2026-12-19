@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -167,6 +168,12 @@ func (s *Service) EnableNotifications() (bool, error) {
 	}
 	return s.notify.RequestNotificationAuthorization()
 }
+func (s *Service) EditProxy(id, version string) (core.ProxyInput, error) {
+	return s.core.EditProxy(id, version)
+}
+func (s *Service) InspectProxy(input core.ProxyInput, address string, port int, user string) (core.ProxyReview, error) {
+	return s.core.InspectProxy(input, address, port, user)
+}
 func (s *Service) SaveHost(in core.HostInput) (protocol.Host, error) { return s.core.SaveHost(in) }
 func (s *Service) AppPrivacy() store.AppPrivacy                      { return s.core.AppPrivacy() }
 func (s *Service) SaveAppPrivacy(in store.AppPrivacy) (store.AppPrivacy, error) {
@@ -311,10 +318,18 @@ func (s *Service) ExpandTerminalConnection(host string) (protocol.Connection, er
 func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 	var title string
 	switch purpose {
+	case "kube_ca":
+		title = s.tr("选择 Kubernetes CA 证书", "Select Kubernetes CA certificate")
+	case "kube_cert":
+		title = s.tr("选择 Kubernetes 客户端证书", "Select Kubernetes client certificate")
+	case "kube_key":
+		title = s.tr("选择 Kubernetes 客户端私钥", "Select Kubernetes client private key")
+	case "kubeconfig":
+		title = s.tr("选择 Kubeconfig", "Choose Kubeconfig")
 	case "config":
 		title = s.tr("选择 SSH 配置文件", "Select SSH Config File")
 	case "secret_bundle":
-		title = s.tr("选择 WingSH 项目机密文件", "Select WingSH Project Secrets")
+		title = s.tr("选择 WingSH 项目保险库文件", "Select a WingSH Project Vault file")
 	case "host_bundle":
 		title = s.tr("选择 WingSH 主机文件", "Select WingSH Host Bundle")
 	case "private_key":
@@ -338,6 +353,9 @@ func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 	if dir == "" {
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
 			sshDir := filepath.Join(home, ".ssh")
+			if purpose == "kubeconfig" || strings.HasPrefix(purpose, "kube_") {
+				sshDir = filepath.Join(home, ".kube")
+			}
 			if info, statErr := os.Stat(sshDir); purpose != "host_bundle" && purpose != "secret_bundle" && statErr == nil && info.IsDir() {
 				dir = sshDir
 			} else {
@@ -431,4 +449,35 @@ func (s *Service) RevealPrivacyMapping(alias string) (core.PrivacyMappingReveal,
 
 func (s *Service) FileBackupIDs(q store.FileBackupQuery) ([]string, error) {
 	return s.core.FileBackupIDs(q)
+}
+
+func (s *Service) PreviewKube(src protocol.KubeSource) (protocol.KubePreview, error) {
+	return s.core.PreviewKube(src)
+}
+func (s *Service) ImportKube(src protocol.KubeSource, digest string, b protocol.KubeBinding) (protocol.KubeBinding, error) {
+	return s.core.ImportKube(src, digest, b)
+}
+func (s *Service) KubeBindings(workspace string) ([]protocol.KubeBinding, error) {
+	return s.core.KubeBindings(workspace)
+}
+func (s *Service) RemoveKube(workspace, id string) error { return s.core.RemoveKube(workspace, id) }
+func (s *Service) ReadKube(q protocol.KubeQuery) (protocol.KubeResult, error) {
+	return s.core.ReadKube(q)
+}
+func (s *Service) RespondKube(id string, allow bool) error { return s.core.RespondKube(id, allow) }
+
+func (s *Service) OpenKubeStream(q protocol.KubeQuery) (protocol.KubeStream, error) {
+	return s.core.OpenKubeStream(q)
+}
+func (s *Service) KubeStreams(workspace, cluster string) []protocol.KubeStream {
+	return s.core.KubeStreams(workspace, cluster)
+}
+func (s *Service) KubeStreamAction(p protocol.KubeStreamRequest) (protocol.KubeStream, error) {
+	return s.core.KubeStreamAction(p)
+}
+func (s *Service) PreviewKubeScale(p protocol.KubeScaleRequest, revision string) error {
+	return s.core.PreviewKubeScale(p, revision)
+}
+func (s *Service) ScaleKube(p protocol.KubeScaleRequest, revision string) (protocol.KubeScale, error) {
+	return s.core.ScaleKube(p, revision)
 }

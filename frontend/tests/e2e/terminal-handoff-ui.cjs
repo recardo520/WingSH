@@ -77,7 +77,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       else assert.equal(await page.locator('.sb-attention-list .feed-item').count(),0,'a terminal that needs no human action entered the inbox');
       await sbTabs.getByRole('tab', { name: '项目', exact: true }).click();
       if (label !== 'AI 只读') assert.ok(!(await row.innerText()).includes('只读'));
-      await page.getByRole('button',{name:'1 终端',exact:true}).click();
+      await page.getByRole('button',{name:'1 SSH 终端',exact:true}).click();
       const menu = page.getByRole('menu',{name:'活跃交互终端',exact:true});
       await menu.getByText(label,{exact:true}).waitFor();
       if (label !== 'AI 只读') assert.equal(await menu.getByText('AI 只读',{exact:true}).count(),0);

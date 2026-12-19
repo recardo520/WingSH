@@ -184,6 +184,7 @@ export function SSHImport({ guardScope = "settings", inert }: { guardScope?: str
                   : candidate.existing_id ? t("同步已导入主机", "Update imported host") : t("待导入", "Pending import")}
               </label>
               <p className="mono footnote">{candidate.user}@{candidate.address}:{candidate.port}{candidate.jump ? t(" 经 {jump}", " via {jump}", { jump: candidate.jump }) : ""}</p>
+              {candidate.has_proxy && <p className="footnote">{t("ProxyCommand · 展开后第 {line} 行 · 导入后需在主机设置确认", "ProxyCommand · expanded line {line} · review in host settings after import", { line: candidate.route_line ?? 0 })}</p>}
               {candidate.conflict && <p className="msg-error">{translateBackendText(candidate.conflict, locale)}</p>}
               {previewWarnings(candidate.warnings, locale).map(warning => <p className="footnote" key={warning}>{warning}</p>)}
             </div>)}

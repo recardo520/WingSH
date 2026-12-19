@@ -304,3 +304,24 @@ func TestRemoteExitNonzeroReceipt(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestKubeListContinuationAndReceipt(t *testing.T) {
+	dir, f := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
+		switch r.Method {
+		case "k8s.read":
+			return protocol.KubeResult{ClusterID: "cluster", Namespace: "shop", Resource: "pods", Items: []protocol.KubeResource{}, Truncated: true, NextPageToken: "third"}, nil
+		case "k8s.receipt":
+			return protocol.KubeScale{ID: "r1", State: "written", Readback: "replaced"}, nil
+		}
+		return defaultRPC(r)
+	})
+	raw, _ := invoke(t, dir, "", 0, "k8s", "list", "cluster", "shop", "pods", "--page-token", "second", "--json")
+	q := decodeParams[protocol.KubeQuery](t, f.requests[len(f.requests)-1])
+	if q.PageToken != "second" || !strings.Contains(raw, "third") {
+		t.Fatal(raw, q)
+	}
+	raw, _ = invoke(t, dir, "", 0, "k8s", "receipt", "r1", "--json")
+	if !strings.Contains(raw, `"readback":"replaced"`) {
+		t.Fatal(raw)
+	}
+}

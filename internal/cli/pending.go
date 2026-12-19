@@ -19,7 +19,7 @@ func secretReview(stage, id string) recoveryInfo {
 
 func (c *cli) pendingRecovery(v protocol.PendingItem) (recoveryInfo, error) {
 	r := recoveryInfo{Stage: "pending.list", Admission: "accepted", Next: "check_desktop", Manual: true}
-	if v.ID == "" || v.State == "" || (v.HostID == "" && v.Kind != "secret_request") || (v.HostID != "" && !c.hostInScope(v.HostID)) {
+	if v.ID == "" || v.State == "" || (v.HostID == "" && v.Kind != "secret_request" && v.Kind != "kube_review" && v.Kind != "kube_stream" && v.Kind != "kube_scale") || (v.HostID != "" && !c.hostInScope(v.HostID)) {
 		return recoveryInfo{}, protocol.Fail("PROTOCOL_MISMATCH", "Pending item lacks an ID or is outside the current scope")
 	}
 	switch v.Kind {
@@ -27,6 +27,17 @@ func (c *cli) pendingRecovery(v protocol.PendingItem) (recoveryInfo, error) {
 		job := protocol.Job{ID: v.ID, State: v.State}
 		if j := c.jobRecovery(job); j != nil && job.Unresolved() {
 			return *j, nil
+		}
+	case "kube_scale":
+		r.Next, r.RequestID = "k8s_receipt", v.ID
+		return r, nil
+	case "kube_stream":
+		r.Next, r.RequestID, r.Manual = "k8s_poll", v.ID, false
+		return r, nil
+	case "kube_review":
+		if v.HostID == "" && v.State == "pending" {
+			r.RequestID, r.WaitFor = v.ID, "kube_review"
+			return r, nil
 		}
 	case "secret_request":
 		if v.Environment != "" && v.State == "pending" {

@@ -388,8 +388,8 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.goto('http://127.0.0.1:5204');
 
     // Open host status and verify structured resource metrics.
-    await page.getByRole('button', { name: '主机库', exact: true }).click();
-    const lib = page.locator('[aria-label="主机库"]:not([hidden])');
+    await page.getByRole('button', { name: '连接库', exact: true }).click();
+    const lib = page.locator('[aria-label="连接库"]:not([hidden])');
     await lib.getByRole('button', { name: '文件测试机 A 更多操作', exact: true }).click();
     await page.locator('.popover-menu').getByRole('button', { name: '服务器状态', exact: true }).click();
     const opsView = page.locator('.host-session-wrap:visible .session-strip');
@@ -770,14 +770,14 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await dismissModal.getByRole('button', { name: '取消', exact: true }).click();
     await dismissModal.waitFor({ state: 'detached' });
 
-    // Navigate completely away to Host Library (outside the host session!) before the frozen drop event arrives:
+    // Navigate completely away to Connection Library (outside the host session!) before the frozen drop event arrives:
     // the global SFTPDropConfirmModal must still display and commit strictly to frozen Host A /home/ops!
-    await page.getByRole('button', { name: '主机库', exact: true }).click();
-    await page.locator('div[aria-label="主机库"]:not([hidden])').waitFor();
+    await page.getByRole('button', { name: '连接库', exact: true }).click();
+    await page.locator('div[aria-label="连接库"]:not([hidden])').waitFor();
     assert.equal(
       await page.locator('[data-file-drop-target="sftp-dir"]').count(),
       0,
-      'hidden SFTP view must NOT keep data-file-drop-target active when Host Library is shown',
+      'hidden SFTP view must NOT keep data-file-drop-target active when Connection Library is shown',
     );
     await page.evaluate(() => {
       window.sftpFixture.emit('wingsh:sftp:dropped', {
@@ -886,7 +886,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.evaluate(() => { window.sftpFixture.holdDirectory = '/late-old'; });
     await navigate('/late-old');
     await page.waitForFunction(() => Boolean(window.sftpFixture.releaseDirectory));
-    await page.getByRole('button', { name: '主机库', exact: true }).click();
+    await page.getByRole('button', { name: '连接库', exact: true }).click();
     await filesView.waitFor({ state: 'hidden' });
     await page.evaluate(() => {
       const f = window.sftpFixture;

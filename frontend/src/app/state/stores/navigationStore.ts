@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { useCoreDataStore } from "./coreDataStore";
 import { usePreferencesStore } from "./preferencesStore";
 
-export type MainView = "session" | "library" | "history" | "privacy" | "ai-setup";
+export type MainView = "cluster" | "session" | "library" | "history" | "privacy" | "ai-setup";
 export type PrivacySubtab = "stats" | "mappings" | "rules" | "secrets";
 export type DockMode = null | "inspector" | "approvals";
 
@@ -58,6 +58,10 @@ export interface NavigationState {
   mappingTarget: { alias: string; hostId: string; nonce: number } | null;
   openPrivacyMapping: (alias: string, hostId: string, source?: { jobId?: string; terminalId?: string }) => void;
   mainView: MainView;
+  clusterTabs: string[];
+  clusterId: string;
+  openCluster: (id:string) => void;
+  closeCluster: (id:string) => void;
   privacySubtab: PrivacySubtab;
   dockMode: DockMode;
   approvalKey: string;
@@ -111,6 +115,25 @@ export const useNavigationStore = create<NavigationState>((set) => ({
   taskTarget: null,
   selectedTaskJobId: "",
   ...readLocation(),
+  clusterTabs: [],
+  clusterId: "",
+  openCluster: (id) => {
+    closeConfirmationReset?.();
+    const b = useCoreDataStore.getState().snapshot?.kube_bindings?.find(row=>row.id===id);
+    if (!b) return;
+    const prefs = usePreferencesStore.getState();
+    if (prefs.activeWorkspaceId && prefs.activeWorkspaceId !== b.workspace_id) prefs.setActiveWorkspaceId(b.workspace_id);
+    set(s=>({
+      mainView:"cluster", clusterId:id,
+      clusterTabs:s.clusterTabs.includes(id)?s.clusterTabs:[...s.clusterTabs,id],
+      dockMode:s.dockMode==="inspector"?null:s.dockMode,
+    }));
+  },
+  closeCluster: (id) => set(s=>{
+    const clusterTabs=s.clusterTabs.filter(tab=>tab!==id);
+    const clusterId=s.clusterId===id?clusterTabs.at(-1)??"":s.clusterId;
+    return {clusterTabs,clusterId,mainView:s.mainView==="cluster"&&!clusterId?"library":s.mainView};
+  }),
 
   setMainView: (view) =>
     set((s) => (s.mainView === view ? s : { mainView: view })),

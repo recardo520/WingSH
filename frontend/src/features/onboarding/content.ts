@@ -23,8 +23,8 @@ const hostTransfer: TourStep = {
 export const introSteps: readonly TourStep[] = [
   {
     id: "hosts", view: "library", target: "add-host",
-    title: ["添加主机", "Add hosts"],
-    body: ["点击“添加主机”填写服务器连接信息，也可以通过“导入与导出”批量导入。SSH 密码和私钥保存在本机，无需提供给 AI。", "Click Add host to enter server connection details, or use Import & Export to import hosts in bulk. SSH passwords and private keys are stored locally and do not need to be shared with AI."],
+    title: ["添加连接", "Add connection"],
+    body: ["点击“添加连接”选择 SSH 服务器或 Kubernetes 集群，也可以通过“导入与导出”批量导入。SSH 密码和私钥保存在本机，无需提供给 AI。", "Click Add connection to choose an SSH server or Kubernetes cluster, or use Import & Export to import hosts in bulk. SSH passwords and private keys are stored locally and do not need to be shared with AI."],
     note: ["查看引导不会连接服务器或修改配置。", "This tour does not connect to servers or change settings."],
   },
   {
@@ -70,7 +70,7 @@ export function stepsFor(kind: TourKind, version: string): readonly TourStep[] {
   return releaseSteps[version] ?? [{
     id: "release", view: "library", target: "hosts-nav",
     title: ["功能入口", "Feature navigation"],
-    body: ["在主机库管理服务器。左侧导航可进入 AI 接入、隐私防护和任务记录；设置中可重新查看使用引导。", "Manage servers in the host library. Use the sidebar for AI setup, privacy protection and job records. Replay the tour from Settings."],
+    body: ["在连接库管理服务器和集群。左侧导航可进入 AI 接入、隐私防护和任务记录；设置中可重新查看使用引导。", "Manage servers and clusters in the connection library. Use the sidebar for AI setup, privacy protection and job records. Replay the tour from Settings."],
     note: ["本版本没有单独的新功能引导。", "There is no separate new-feature tour for this version."],
   }];
 }

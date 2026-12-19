@@ -125,6 +125,7 @@ func (c *Core) DeleteWorkspace(id string) error {
 	if err := c.db.DeleteWorkspace(id); err != nil {
 		return err
 	}
+	c.cancelKube(id, "")
 	c.mu.Lock()
 	revokeErr := c.revokeWorkspaceResourcesLocked(id, nil)
 	c.signal()

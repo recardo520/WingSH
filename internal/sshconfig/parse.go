@@ -7,12 +7,16 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 )
 
 type Candidate struct {
+	ProxyCommand  string   `json:"-"`
+	HasProxy      bool     `json:"has_proxy,omitempty"`
+	RouteLine     int      `json:"route_line,omitempty"`
 	Alias         string   `json:"alias"`
 	Address       string   `json:"address"`
 	Port          int      `json:"port"`
@@ -23,13 +27,24 @@ type Candidate struct {
 	Warnings      []string `json:"warnings"`
 	Supported     bool     `json:"supported"`
 }
+type route struct {
+	kind, value string
+	line        int
+}
 type block struct {
+	routes      []route
 	patterns    []string
 	options     map[string]string
 	unsupported []string
 }
 
 func words(line string) ([]string, error) {
+	// Use the same escape rules for route selection and execution. Otherwise
+	// a Windows path can lose separators and be mistaken for "none".
+	return tokenize(line, true, runtime.GOOS == "windows")
+}
+
+func tokenize(line string, directive, windowsPaths bool) ([]string, error) {
 	var out []string
 	var b strings.Builder
 	var quote rune
@@ -44,6 +59,11 @@ func words(line string) ([]string, error) {
 	}
 	for _, r := range line {
 		if escaped {
+			// In Windows proxy templates a single backslash normally separates
+			// path components. Keep escapes for delimiters and doubled slashes.
+			if windowsPaths && (!directive || len(out) > 0 && strings.EqualFold(out[0], "proxycommand")) && !strings.ContainsRune("\\\"' \t#", r) {
+				b.WriteByte('\\')
+			}
 			b.WriteRune(r)
 			present = true
 			escaped = false
@@ -70,7 +90,7 @@ func words(line string) ([]string, error) {
 		if r == '#' {
 			break
 		}
-		if r == ' ' || r == '\t' || r == '=' {
+		if r == ' ' || r == '\t' || (directive && r == '=' && (len(out) == 0 || len(out) == 1 && !present)) {
 			flush()
 		} else {
 			b.WriteRune(r)
@@ -146,7 +166,29 @@ func Parse(text, home, defaultUser string) ([]Candidate, error) {
 		}
 		b := &blocks[len(blocks)-1]
 		switch key {
-		case "hostname", "user", "port", "identityfile", "identityagent", "proxyjump":
+		case "proxyjump", "proxycommand":
+			if len(args) == 0 || key == "proxyjump" && len(args) != 1 {
+				return nil, fmt.Errorf("line %d: invalid proxy directive", line)
+			}
+			value := args[0]
+			if key == "proxycommand" {
+				raw := strings.TrimSpace(scanner.Text())
+				if len(raw) < len(key) || !strings.EqualFold(raw[:len(key)], key) {
+					return nil, fmt.Errorf("line %d: invalid proxy directive", line)
+				}
+				value = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw[len(key):]), "="))
+			}
+			if len(args) == 1 && strings.EqualFold(args[0], "none") {
+				value = ""
+			} else if args[0] == "" {
+				return nil, fmt.Errorf("line %d: empty proxy directive", line)
+			}
+			b.routes = append(b.routes, route{key, value, line})
+		case "proxyusefdpass":
+			if len(args) != 1 || !strings.EqualFold(args[0], "no") {
+				b.unsupported = append(b.unsupported, "不支持的关键配置 ProxyUseFdpass")
+			}
+		case "hostname", "user", "port", "identityfile", "identityagent":
 			if len(args) != 1 {
 				return nil, fmt.Errorf("line %d: %s expects one value", line, key)
 			}
@@ -155,7 +197,7 @@ func Parse(text, home, defaultUser string) ([]Candidate, error) {
 			} else if key == "identityfile" && normalizeIdentity(b.options[key], home) != normalizeIdentity(args[0], home) {
 				b.unsupported = append(b.unsupported, "多 IdentityFile 不能自动选择，请手动配置")
 			}
-		case "proxycommand", "localcommand", "remotecommand", "permitlocalcommand", "certificatefile":
+		case "localcommand", "remotecommand", "permitlocalcommand", "certificatefile":
 			b.unsupported = append(b.unsupported, key+" 不执行或导入")
 		case "usekeychain", "addkeystoagent", "identitiesonly", "forwardagent", "forwardx11":
 			// These settings do not grant forwarding/signing authority here.
@@ -207,6 +249,21 @@ func Parse(text, home, defaultUser string) ([]Candidate, error) {
 			if !matches(b.patterns, alias) {
 				continue
 			}
+			for _, r := range b.routes {
+				if c.RouteLine != 0 {
+					if len(c.Warnings) < 64 {
+						c.Warnings = append(c.Warnings, fmt.Sprintf("第 %d 行 %s 已忽略，使用第 %d 行的连接方式", r.line, r.kind, c.RouteLine))
+					}
+					continue
+				}
+				c.RouteLine = r.line
+				if r.kind == "proxyjump" {
+					c.Jump = r.value
+				} else {
+					c.ProxyCommand = r.value
+					c.HasProxy = r.value != ""
+				}
+			}
 			if b.options["identityfile"] != "" {
 				identityFiles[normalizeIdentity(b.options["identityfile"], home)] = true
 			}
@@ -217,7 +274,7 @@ func Parse(text, home, defaultUser string) ([]Candidate, error) {
 			}
 			for _, w := range b.unsupported {
 				c.Warnings = append(c.Warnings, w)
-				if strings.HasPrefix(w, "proxycommand ") || strings.HasPrefix(w, "localcommand ") || strings.HasPrefix(w, "remotecommand ") || strings.HasPrefix(w, "certificatefile ") || strings.HasPrefix(w, "permitlocalcommand ") || strings.HasPrefix(w, "多 IdentityFile") || strings.HasPrefix(w, "match ") || strings.HasPrefix(w, "不支持的关键配置 ") {
+				if strings.HasPrefix(w, "localcommand ") || strings.HasPrefix(w, "remotecommand ") || strings.HasPrefix(w, "certificatefile ") || strings.HasPrefix(w, "permitlocalcommand ") || strings.HasPrefix(w, "多 IdentityFile") || strings.HasPrefix(w, "match ") || strings.HasPrefix(w, "不支持的关键配置 ") {
 					c.Supported = false
 				}
 			}
@@ -264,9 +321,11 @@ func Parse(text, home, defaultUser string) ([]Candidate, error) {
 			c.Supported = false
 			c.Warnings = append(c.Warnings, "IdentityAgent 必须为绝对路径")
 		}
-		c.Jump = opts["proxyjump"]
-		if strings.EqualFold(c.Jump, "none") {
-			c.Jump = ""
+		if c.HasProxy {
+			if _, err := ProxyArgs(c.ProxyCommand, c.Address, c.Port, c.User, c.Alias); err != nil {
+				c.Supported = false
+				c.Warnings = append(c.Warnings, err.Error())
+			}
 		}
 		if strings.ContainsAny(c.Jump, ",:@ /\\") {
 			c.Supported = false

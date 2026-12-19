@@ -32,14 +32,59 @@ export const Call = {ByName:async(full,...args)=>{
   const method = full.split('.').at(-1);
   f.calls.push({method,args});
   switch(method){
+    case 'KubeStreams': return f.stream?[f.stream]:[];
+    case 'OpenKubeStream': return f.stream={id:'live',query:args[0],state:'running',owner:'desktop',caller:'desktop',sequence:1,next_after:0};
+    case 'KubeStreamAction': {
+      const p=args[0];
+      if(f.failRead&&p.action==='read')throw Error('Stream unavailable');
+      if(p.action==='close'){const v=f.stream;delete f.stream;return {...v,state:'closed'}}
+      if(p.action==='resize'&&p.sequence!==f.stream.sequence)throw Error("stale resize sequence");
+      if(p.action==='resize')Object.assign(f.stream,{columns:p.columns,rows:p.rows});
+      if(p.action==='input'){
+        if(p.sequence!==f.stream.sequence)throw Error('wrong input sequence');
+        f.stream.sequence++;
+      }
+      if(f.stream.query.resource==='terminal')return {...f.stream,frame:p.after?'':'\\x1b[32mhello\\x1b[0m',next_after:1};
+      return {...f.stream,text:p.after?'':'sample live output',next_after:1};
+    }
+    case 'KubeBindings': return [];
+    case 'PreviewKube': {
+      const selected=args[0];
+      const verified=selected.ca && selected.cert && selected.key && selected.config_digest==='fixture' && selected.context==='fixture-context';
+      const item={name:'fixture-context',user:'demo',namespace:'shop',server:'https://fixture.invalid',cluster:'demo',auth:'certificate',files:['ca','cert','key']};
+      return {digest:verified?'reviewed':'fixture',contexts:[
+        verified?{...item,ca:'fixture-ca',client_fingerprint:'fixture-fingerprint'}:{...item,blocked:'external_files'},
+        {name:'other-context',user:'demo',namespace:'shop',server:'https://fixture.invalid',cluster:'demo',ca:'system',auth:'token'}
+      ]};
+    }
+    case 'ImportKube': return f.cluster={...args[2],id:'fixture-cluster'};
+    case 'RemoveKube': delete f.cluster;return;
+    case 'ReadKube': {
+      const q=args[0];
+      if(q.resource==='deployments')return {...q,items:[{name:'web',state:'Ready',revision:'rev1',ready:f.replicas||2,desired:f.replicas||2}],truncated:false};
+      if(q.resource==='pods' && f.manyPods)return {...q,items:Array.from({length:24},(_,i)=>({name:'worker-'+i,state:'Running',containers:['web','sidecar'],ready:2,desired:2})),truncated:false};
+      if(q.page_token==='page2')return {...q,items:[{name:'worker-101',state:'Pending',ready:0,desired:1}],truncated:false};
+      return {...q,items:[{name:'worker',state:'Running',containers:['web'],ready:1,desired:1}],truncated:true,next_page_token:'page2'};
+    }
+    case 'PreviewKubeScale': f.validated=JSON.stringify(args);return;
+    case 'ScaleKube':
+      if(JSON.stringify(args)!==f.validated)throw Error('Missing preflight');
+      if(f.scaleState==='ready'){
+        f.replicas=args[0].replicas;
+        return {id:'receipt2',deployment:'web',state:'written',readback:'ready',ready:f.replicas,desired:f.replicas,converged:true};
+      }
+      return {deployment:'web',id:'receipt1',state:f.scaleState||'written',readback:'failed',converged:false,desired:args[0].replicas};
+    case 'InspectProxy': return {path:'/fixture/proxy',args:['--host',args[1]],digest:'fixture-review'};
     case 'SetLanguage': return;
     case 'CheckForUpdate': return {version:'',notes:'',ready:'',packages:null};
     case 'Terminals': return {items:[]};
     case 'Snapshot':
       if(f.importDone && f.refreshHold)await new Promise(resolve=>{f.refreshRelease=resolve});
       if(f.importDone && f.refreshFail)throw Error('fixture refresh failed');
-      return {snapshot:{hosts:structuredClone(hosts),workspaces:[{id:'w-current',name:'Current project',host_ids:['h-password']},{id:'w-target',name:'Target project',host_ids:[]}],connections:[],jobs:[],pending_approvals:[],pending_workspace_requests:[],approval_grants:[],trust:[],authentication:[],deleted_hosts:[],privacy:{mode:'off',scope:'all',revision:1},sleep_held:false},notification_notice:''};
+      return {snapshot:{kube_bindings:f.cluster?[f.cluster]:[],hosts:structuredClone(hosts),workspaces:[{id:'w-current',name:'Current project',host_ids:['h-password']},{id:'w-target',name:'Target project',host_ids:[]}],connections:[],jobs:[],pending_approvals:[],pending_workspace_requests:[],approval_grants:[],trust:[],authentication:[],deleted_hosts:[],privacy:{mode:'off',scope:'all',revision:1},sleep_held:false},notification_notice:''};
     case 'PickSSHFile':
+      if(args[0]==='kubeconfig')return '/fixture/config';
+      if(args[0].startsWith('kube_'))return '/fixture/'+args[0]+'.pem';
       if(args[0]!=='host_bundle')throw Error('Unexpected file purpose: '+args[0]);
       return f.chosen;
     case 'ExportHostBundle':
@@ -93,6 +138,163 @@ server.on('exit', code => { serverFailure = new Error('Fixture server exited: ' 
       }, en);
       await page.route('**/tests/fixtures/privacy-runtime.ts*', route => route.fulfill({ contentType: 'application/javascript', body: runtime }));
       await page.goto(url);
+      const connectionLibrary=page.locator('.page-wrap.host-library');
+      await connectionLibrary.getByRole('button', { name: en ? 'Add connection' : '添加连接', exact: true }).first().click();
+      await page.getByRole('button',{name:en?'Kubernetes cluster':'Kubernetes 集群'}).click();
+      const sheet=page.locator('.kube-sheet');
+      await sheet.getByRole('button',{name:/Kubeconfig/}).click();
+      const save=sheet.getByRole('button',{name:en?'Confirm and save':'确认并保存'});
+      await sheet.locator('.kube-files').waitFor();
+      const pickers=sheet.locator('.kube-files button');
+      assert.equal(await save.count(),0);
+      await pickers.first().click();
+      await sheet.getByText('kube_ca.pem').waitFor();
+      const context=sheet.locator('fieldset select').first();
+      await context.selectOption('other-context');
+      await context.selectOption('fixture-context');
+      assert.equal(await sheet.getByText('kube_ca.pem').count(),0);
+      for(let i=0;i<3;i++)await pickers.nth(i).click();
+      await sheet.getByText(/fixture-fingerprint/).waitFor();
+      await save.waitFor();
+      await page.setViewportSize({width:860,height:600});
+      assert.ok(await save.evaluate(el=>el.getBoundingClientRect().bottom<=window.innerHeight));
+      await page.setViewportSize({width:1280,height:950});
+      assert.equal(await save.isDisabled(),true);
+      await sheet.locator('input').fill('shop');
+      const terminalPolicy=sheet.locator("select").last();
+      assert.equal(await terminalPolicy.inputValue(),"false");
+      await terminalPolicy.selectOption("true");
+      const scalePolicy=sheet.locator("select").nth(-2);
+      assert.equal(await scalePolicy.inputValue(),"false");
+      await scalePolicy.selectOption("true");
+      const kube=page.locator(".kube-detail:visible");
+      await save.click();
+      await kube.getByRole('button',{name:en?'Read':'查询',exact:true}).click();
+      await kube.getByText('worker',{exact:true}).waitFor();
+      const binding=await page.evaluate(()=>window.hostBundleFixture.calls.find(c=>c.method==='ImportKube').args[2]);
+      const source=await page.evaluate(()=>window.hostBundleFixture.calls.find(c=>c.method==='ImportKube').args);
+      assert.equal(source[0].key,'/fixture/kube_key.pem');
+      assert.equal(source[1],'reviewed');
+      assert.equal(binding.read_policy,'deny');
+      assert.equal(binding.log_policy,'deny');
+      assert.equal(binding.terminal_enabled,true);
+      assert.equal(binding.scale_enabled,true);
+      await kube.getByRole('button',{name:en?'Next page':'下一页'}).click();
+      await kube.getByText('worker-101',{exact:true}).waitFor();
+      assert.equal(await kube.getByRole('button',{name:en?'Next page':'下一页'}).isDisabled(),true);
+      await kube.getByRole('button',{name:en?'Previous page':'上一页'}).click();
+      await kube.getByText('worker',{exact:true}).waitFor();
+      const resource=kube.locator('.kube-resources select').last();
+      await resource.selectOption('deployments');
+      for(const state of ['written','conflict','ready']){
+        await page.evaluate(s=>{window.hostBundleFixture.scaleState=s},state);
+        if(state==='written')await kube.getByRole('button',{name:en?'Read':'查询',exact:true}).click();
+        await kube.getByRole('button',{name:en?'Scale':'扩缩容',exact:true}).click();
+        const scaleDialog=page.getByRole('dialog');
+        const replicas=scaleDialog.getByRole('spinbutton');
+        await replicas.fill('3');
+        const preflight=scaleDialog.getByRole('button',{name:en?'Preflight':'预检',exact:true});
+        const confirm=scaleDialog.getByRole('button',{name:en?'Confirm scaling':'确认变更'});
+        await preflight.click();
+        await confirm.waitFor();
+        await replicas.fill('4');
+        await preflight.waitFor();
+        assert.equal(await confirm.count(),0);
+        await preflight.click();
+        await confirm.click();
+        if(state==='ready'){
+          await kube.getByRole('cell',{name:'4/4',exact:true}).waitFor();
+          assert.equal(await kube.getByText('2/2',{exact:true}).count(),0);
+          continue;
+        }
+        const message=state==='written'?(en?'Readback failed':'回读失败'):(en?'Resource changed':'资源已变化');
+        await kube.getByText(message).waitFor();
+      }
+      await resource.selectOption('pods');
+      await kube.getByRole('button',{name:en?'Read':'查询',exact:true}).click();
+      await kube.getByRole('button',{name:en?'Live logs':'实时日志'}).click();
+      await page.getByRole('dialog').getByRole('button',{name:en?'Connect now':'确认连接'}).click();
+      await kube.getByText('sample live output').waitFor();
+      await page.evaluate(()=>window.hostBundleFixture.failRead=true);
+      await kube.getByRole('alert').waitFor();
+      assert.equal(await kube.locator('pre').innerText(),'sample live output');
+      await page.evaluate(()=>window.hostBundleFixture.failRead=false);
+      await kube.getByRole('button',{name:en?'End session':'结束会话'}).click();
+      assert.equal(await page.evaluate(()=>window.hostBundleFixture.stream),undefined);
+      assert.deepEqual(binding.namespaces,['shop']);
+      await kube.locator('.kube-session').waitFor({state:'hidden'});
+      await page.locator('.sb-cluster[aria-current=page]').waitFor();
+      await page.getByRole('button',{name:en?'Close cluster tab':'关闭集群标签'}).click();
+      await kube.waitFor({state:'hidden'});
+      await page.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
+      await connectionLibrary.getByRole('button',{name:'SSH (1)',exact:true}).click();
+      assert.equal(await connectionLibrary.getByText('fixture-context',{exact:true}).count(),0);
+      await connectionLibrary.getByRole('button',{name:'Kubernetes (1)',exact:true}).click();
+      await connectionLibrary.getByText('fixture-context',{exact:true}).click();
+      assert.equal(await connectionLibrary.locator('.lib-row.selected').count(),1);
+      assert.equal(await connectionLibrary.getByText('Password host',{exact:true}).count(),0);
+      const search=connectionLibrary.getByRole('textbox');
+      await search.fill('no-match');
+      await connectionLibrary.getByText(en?'No matching connections':'没有匹配的连接').waitFor();
+      await search.fill('shop');
+      await connectionLibrary.getByRole('button',{name:en?'Open cluster':'打开集群'}).click();
+      await kube.waitFor();
+      await page.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
+      await search.fill('');
+      await connectionLibrary.locator('.seg button').first().click();
+      await connectionLibrary.getByText('Password host',{exact:true}).waitFor();
+      await page.evaluate(()=>window.hostBundleFixture.manyPods=true);
+      const showSidebar=page.getByRole('button',{name:en?'Show sidebar':'展开侧栏',exact:true});
+      if(await showSidebar.isVisible())await showSidebar.click();
+      await page.locator('.sb-cluster').click();
+      await kube.getByRole('button',{name:en?'Read':'查询',exact:true}).click();
+      const firstRow=kube.locator('tbody tr').first();
+      await firstRow.getByRole('combobox').selectOption('sidecar');
+      await firstRow.getByRole('button',{name:en?'Terminal':'终端',exact:true}).click();
+      const confirmDialog=page.getByRole('dialog');
+      await confirmDialog.getByText('sidecar',{exact:true}).waitFor();
+      assert.ok(await confirmDialog.evaluate(el=>el.getBoundingClientRect().bottom<=window.innerHeight));
+      await page.getByRole('dialog').getByRole('button',{name:en?'Connect now':'确认连接'}).click();
+      await kube.locator('.xterm').waitFor();
+      await page.waitForFunction(()=>window.hostBundleFixture.calls.some(c=>c.method==='KubeStreamAction'&&c.args[0].action==='resize'));
+      await kube.locator('.xterm-helper-textarea').focus();
+      await page.keyboard.type('abc');
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('Control+c');
+      await page.waitForFunction(()=>window.hostBundleFixture.calls.filter(c=>c.method==='KubeStreamAction'&&c.args[0].action==='input').map(c=>c.args[0].input).join('')==='abc\x1b[A\x03');
+      await kube.getByRole('button',{name:en?'Back to resources':'返回资源列表'}).click();
+      await kube.getByRole('button',{name:en?'Show current session':'查看当前会话'}).click();
+      await kube.locator('.xterm').waitFor();
+      await page.setViewportSize({width:1080,height:760});
+      await page.waitForFunction(()=>new Set(window.hostBundleFixture.calls.filter(c=>c.method==='KubeStreamAction'&&c.args[0].action==='resize').map(c=>c.args[0].columns)).size>=2);
+      await kube.getByRole('button',{name:en?'End session':'结束会话'}).click();
+      await kube.getByRole('button',{name:en?'Cluster actions':'集群操作'}).click();
+      await page.getByRole('button',{name:en?'Remove connection':'移除连接'}).click();
+      await page.getByRole('button',{name:en?'Confirm removal':'确认移除'}).click();
+      await page.locator('.sb-cluster').waitFor({state:'hidden'});
+      await page.setViewportSize({width:1280,height:950});
+      console.log('PASS Kubernetes sidebar, detail, logs, terminal keyboard, resize and removal',en?'en':'zh');
+      await page.reload();
+      await page.getByRole('button', { name: en ? 'Add connection' : '添加连接', exact: true }).first().click();
+      await page.getByRole('button', {name:en?'SSH server':'SSH 服务器'}).click();
+      const form = page.getByRole('dialog');
+      await form.getByRole('radio', {name:'ProxyCommand'}).click();
+      await form.locator('#host-address').fill('fixture.invalid');
+      await form.locator('#host-user').fill('tester');
+      await form.locator('#proxy-command').fill('proxy --host %h');
+      const test = form.getByRole('button', { name: en ? /Test connection/i : /测试连接/ });
+      assert.equal(await test.isDisabled(),true);
+      await form.getByRole('button',{name:en?/Review program/:/核对程序/}).click();
+      await form.getByText('/fixture/proxy').waitFor();
+      assert.equal(await test.isEnabled(),true);
+      const trust = form.getByRole('checkbox',{name:en?/Trust this configuration/:/保存后信任/});
+      await trust.check();
+      await form.locator('#host-address').fill('changed.invalid');
+      assert.equal(await test.isDisabled(),true);
+      assert.equal(await trust.count(),0);
+      assert.equal(await page.evaluate(()=>window.hostBundleFixture.calls.some(c=>c.method==='TestHostConnection')),false);
+      console.log('PASS proxy review and target change', en ? 'en' : 'zh');
+      await page.reload();
       await page.getByRole('button', { name: en ? /^Settings/ : /^设置/ }).first().click();
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('button', { name: en ? 'Import & Export' : '导入与导出', exact: true }).click();

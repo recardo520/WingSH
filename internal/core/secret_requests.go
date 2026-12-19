@@ -82,7 +82,7 @@ func (s *secretRuntime) allowRemoval(workspace, host string) error {
 	if s.locked() {
 		return secretLocked()
 	}
-	busy := protocol.Fail("RESOURCE_BUSY", "请先在「隐私 → 项目机密」撤销主机授权或删除项目机密")
+	busy := protocol.Fail("RESOURCE_BUSY", "请先在「隐私 → 项目保险库」撤销主机授权或删除相关机密")
 	for _, r := range s.catalog.Requests {
 		if r.Decision == "" && (workspace == "" || workspace == r.Workspace) && (host == "" || host == r.Host) {
 			return protocol.Fail("RESOURCE_BUSY", "请先在「AI 审批」处理待审批的机密申请")

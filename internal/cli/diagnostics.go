@@ -33,7 +33,7 @@ func agentDiagnostic(e *protocol.Error) {
 	case "TRUST_REQUIRED":
 		e.Message = "Verify host trust in Desktop"
 	case "SECRETS_LOCKED":
-		e.Message = "Unlock project secrets in Desktop"
+		e.Message = "Unlock Project Vault in Desktop"
 	case "REDACTION_MODEL_UNAVAILABLE", "REDACTION_CONTEXT_LOST":
 		e.Message = "Protected output unavailable; check privacy status in Desktop"
 	case "TERMINAL_LOCKED", "INPUT_OWNER_MISMATCH", "TERMINAL_STATE_CHANGED":

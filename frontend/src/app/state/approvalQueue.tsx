@@ -12,6 +12,7 @@ export type Approval = {
   hostId?: string;
   expiresAt?: string;
 } & (
+  | { kind: "kube"; request: import("../../api/desktopContract").protocol_KubeReview }
   | { kind: "job"; request: Job }
   | { kind: "workspace"; request: WorkspaceAccessRequest }
   | { kind: "secret"; request: core_SecretPrompt }
@@ -27,6 +28,7 @@ export function useApprovalQueue() {
 export function ApprovalQueueProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const jobs = useCoreDataStore((s) => s.snapshot?.pending_approvals);
+  const kube = useCoreDataStore(s => s.snapshot?.pending_kube);
   const access = useCoreDataStore((s) => s.snapshot?.pending_workspace_requests);
   const secrets = useCoreDataStore((s) => s.snapshot?.project_secrets);
   const hosts = useCoreDataStore((s) => s.hostMap);
@@ -36,6 +38,11 @@ export function ApprovalQueueProvider({ children }: { children: ReactNode }) {
   const pending = useMemo<Approval[]>(() => {
     const list: Approval[] = [];
     const now = Date.now();
+    for (const r of kube ?? []) {
+      if (Date.parse(r.expires_at) <= now) continue;
+      list.push({kind: "kube", request: r, key: "kube:" + r.id, expiresAt: r.expires_at,
+        title: "Kubernetes · " + (r.action ?? r.query.resource), subtitle: r.context + " / " + r.query.namespace});
+    }
     for (const r of access ?? []) {
       if (!(Date.parse(r.expires_at) > now)) continue;
       list.push({
@@ -74,7 +81,7 @@ export function ApprovalQueueProvider({ children }: { children: ReactNode }) {
     // A successful decision must not reappear if the next snapshot fails.
     const handled = new Set(history.map((row) => row.key));
     return list.filter((item) => !handled.has(item.key));
-  }, [access, secrets, jobs, hosts, t, expiryTick, history]);
+  }, [access, kube, secrets, jobs, hosts, t, expiryTick, history]);
 
   useEffect(() => {
     if (secrets?.locked)

@@ -57,6 +57,8 @@ export function useHostConnectionTest({
     input.clear_private_key,
     input.replace_private_key,
     input.ssh,
+    input.proxy,
+    input.remove_proxy,
   ]);
   const [testId, setTestId] = useState("");
   const [testedConfiguration, setTestedConfiguration] = useState("");

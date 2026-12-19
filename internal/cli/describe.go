@@ -59,6 +59,20 @@ func commandSpecs() []commandSpec {
 	add("status", "", "desktop", "build_match? cli_capabilities[] capabilities[] directory_checked")
 	add("workspaces", "", "workspace", "[] id name host_ids")
 	add("ls", "", "workspace", "[] id name policy connections[] active_terminals")
+	add("k8s clusters", "", "workspace", "[] id workspace_id context namespaces read_policy log_policy scale_enabled? terminal_enabled?", "requires Desktop "+protocol.KubeCapability, "immutable project bindings; use exact IDs")
+	add("k8s list", "CLUSTER_ID NAMESPACE RESOURCE", "cluster_read_policy", "cluster_id namespace resource items[] truncated next_page_token?", "pods|deployments|statefulsets|services; up to 100 per page; pass next_page_token as --page-token for the same session and query; each page is authorized separately. KUBE_PAGE_EXPIRED: restart from page one; truncated without token: incomplete")
+	add("k8s logs", "CLUSTER_ID NAMESPACE POD CONTAINER", "cluster_log_policy", "cluster_id namespace resource text? truncated", "bounded filtered sample only: last hour, 200 lines, 64 KiB; separate approval")
+	const streamFields = "id query caller state owner next_after sequence text? truncated gap"
+	add("k8s follow", "CLUSTER_ID NAMESPACE POD CONTAINER", "cluster_log_policy", streamFields, "requires k8s-ops-v1; running container; partial tail plus live logs; poll by ID; max 10 min / 4 MiB")
+	add("k8s terminal", "CLUSTER_ID NAMESPACE POD CONTAINER", "interactive_review", streamFields, "requires terminal_enabled and k8s-ops-v1; fixed /bin/sh over WebSocket v5; no stdin until control; 10 min / 4 MiB max")
+	add("k8s poll", "STREAM_ID [AFTER]", "same_session", streamFields, "logs: pass next_after; gap indicates lost output. Terminal: filtered text screen. Stop on takeover, refusal or interruption.")
+	add("k8s control", "STREAM_ID", "input_review", streamFields, "separate Desktop approval for stdin on this terminal only; poll before sending")
+	add("k8s input", "STREAM_ID SEQUENCE", "terminal_owner", streamFields, "read 1-4096 UTF-8 bytes from stdin including any newline; use sequence from poll. Never retry uncertain input.")
+	add("k8s close", "STREAM_ID", "same_session", streamFields, "explicitly stop an owned stream; never reconnect implicitly")
+	const scaleFields = "id cluster_id namespace deployment before? desired state ready? converged readback?"
+	const scaleOutcomes = " State: pending|written|unknown|conflict|rejected|denied|preflight_failed|stopped|interrupted|failed. Only written confirms persistence; readback: ready|progressing|failed|replaced|desired_changed. Only converged confirms replica readiness. Never replay unknown."
+	add("k8s scale", "CLUSTER_ID NAMESPACE DEPLOYMENT REPLICAS KEY", "scale_review", scaleFields, "requires scale_enabled and k8s-ops-v1; replicas 0..2147483647; unique key [A-Za-z0-9._:-]{1,128}; dry-run before approval; on error check details.scale_state and receipt by key."+scaleOutcomes)
+	add("k8s receipt", "(ID | --key KEY)", "workspace", scaleFields, "durable evidence only, not a live read. unknown: check deployment separately, never infer causation or repeat the write."+scaleOutcomes)
 	add("pending", "", "workspace", "items[].kind items[].id items[].state items[].host_id? items[].environment? items[].recovery next_page_token?", "requires desktop "+protocol.PendingCapability, "discovery only; not a transfer of permission or proof of non-execution")
 	add("connect", "HOST", "desktop_connection", "id host_id state wait_timed_out error?")
 	add("disconnect", "HOST_OR_CONNECTION", "workspace", "id host_id state")

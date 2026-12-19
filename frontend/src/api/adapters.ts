@@ -67,6 +67,8 @@ export function adaptSnapshot(snapshot: SnapshotWire, partial?: { previous: Snap
     pending_connect_requests: connections ? connections.pending_connect_requests : snapshot.pending_connect_requests ?? undefined,
     pending_terminal_requests: terminals ? terminals.pending_terminal_requests : snapshot.pending_terminal_requests ?? undefined,
     project_secrets: workspaces ? workspaces.project_secrets : snapshot.project_secrets,
+    kube_bindings: workspaces ? workspaces.kube_bindings : snapshot.kube_bindings ?? undefined,
+    pending_kube: workspaces ? workspaces.pending_kube : snapshot.pending_kube ?? undefined,
     pending_workspace_requests: workspaces ? workspaces.pending_workspace_requests : snapshot.pending_workspace_requests ?? undefined,
     workspaces: workspaces?.workspaces ?? requiredList(snapshot.workspaces, "workspaces").map(workspace => ({
       ...workspace, host_ids: requiredList(workspace.host_ids, "workspaces[].host_ids"),

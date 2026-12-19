@@ -178,7 +178,7 @@ export function JobApproval({
               <dt>{t("发起方", "Caller")}</dt><dd><AICaller caller={currentJob.caller} /></dd>
               <dt>{t("目标主机", "Target host")}</dt>
               <dd className="approval-host">
-                {jumpHost ? `${jumpHost.name} → ` : ""}
+                {targetHost?.proxy_version ? "ProxyCommand → " : jumpHost ? `${jumpHost.name} → ` : ""}
                 {targetHost?.name ?? currentJob.host_id}
                 {targetHost?.production && <span className="approval-prod">{t("生产主机", "Production")}</span>}
                 {activeWorkspace && !activeWorkspace.host_ids.includes(currentJob.host_id) && (

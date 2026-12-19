@@ -62,7 +62,7 @@ var envName = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 var envField = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 
 func secretInvalid() error {
-	return Fail("INVALID_ARGUMENT", "项目机密参数无效；请检查环境、键名、类型、用途和使用范围，不接受真实值")
+	return Fail("INVALID_ARGUMENT", "项目保险库参数无效；请检查环境、键名、类型、用途和使用范围，不接受真实值")
 }
 func validSecretText(s string) bool {
 	return utf8.ValidString(s) && strings.IndexFunc(s, func(r rune) bool {

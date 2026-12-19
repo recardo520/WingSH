@@ -5,6 +5,8 @@ import type { TerminalAttachRequestItem } from "./terminal";
 import type { protocol_WorkspaceAccessRequest } from "../desktopContract";
 
 export interface Snapshot {
+  kube_bindings?: import("../desktopContract").protocol_KubeBinding[];
+  pending_kube?: import("../desktopContract").protocol_KubeReview[];
   project_secrets?: import("../desktopContract").core_SecretOverview;
   pending_workspace_requests?: WorkspaceAccessRequest[];
   pending_connect_requests?: ConnectRequestItem[];

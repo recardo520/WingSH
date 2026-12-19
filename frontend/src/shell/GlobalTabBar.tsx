@@ -82,7 +82,12 @@ export function GlobalTabBar({
   const [newTabOpen, setNewTabOpen] = useState(false);
   const [newTabQuery, setNewTabQuery] = useState("");
   const menuSearchRef = useRef<HTMLInputElement>(null);
-  const hostTabs = useActiveTabScroll(mainView === "session" ? activeSessionId : undefined);
+  const clusterTabs = useNavigationStore(s=>s.clusterTabs);
+  const clusterId = useNavigationStore(s=>s.clusterId);
+  const openCluster = useNavigationStore(s=>s.openCluster);
+  const closeCluster = useNavigationStore(s=>s.closeCluster);
+  const clusters = useCoreDataStore(s=>s.snapshot?.kube_bindings);
+  const hostTabs = useActiveTabScroll(mainView === "session" ? activeSessionId : mainView==="cluster"?clusterId:undefined);
   const { tabs, closing, exiting } = useTabExit(sessions);
   const tabRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -263,7 +268,7 @@ export function GlobalTabBar({
       )}
 
       <div className="tabbar-sessions">
-        <div className="tabs-scroll" ref={hostTabs} role="tablist" aria-label={t("已打开主机会话", "Open host sessions")}>
+        <div className="tabs-scroll" ref={hostTabs} role="tablist" aria-label={t("已打开连接", "Open connections")}>
           {tabs.map((session, position) => {
             const leaving = position === closing;
             const idx = closing >= 0 && position > closing ? position - 1 : position;
@@ -368,6 +373,22 @@ export function GlobalTabBar({
               </div>
             );
           })}
+          {clusterTabs.map(id=>{
+            const b=clusters?.find(c=>c.id===id);
+            if(!b)return null;
+            const selected=mainView==="cluster"&&clusterId===id;
+            const project=workspaces.find(ws=>ws.id===b.workspace_id)?.name;
+            return <div key={id} className={selected?"gtab active":"gtab"} role="tab" aria-selected={selected}
+              title={[project,b.context,id].join(" · ")} tabIndex={0}
+              onClick={()=>openCluster(id)}
+              onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openCluster(id)}}}>
+              <Icon name="cluster" className="sm"/>
+              <span className="gtab-ws">{project}</span>
+              <span className="gtab-name">{b.context}</span>
+              <button className="gtab-close" aria-label={t("关闭集群标签","Close cluster tab")}
+                onClick={e=>{e.stopPropagation();closeCluster(id)}}><Icon name="close" className="sm"/></button>
+            </div>
+          })}
         </div>
 
         <Popover.Root
@@ -380,7 +401,7 @@ export function GlobalTabBar({
           <Popover.Trigger asChild>
             <button
               type="button"
-              className={`${sessions.length === 0 ? "tabbar-open-session" : "tb-icon tabbar-plus"} ${newTabOpen ? "active" : ""}`}
+              className={`${sessions.length+clusterTabs.length === 0 ? "tabbar-open-session" : "tb-icon tabbar-plus"} ${newTabOpen ? "active" : ""}`}
               aria-label={t("打开会话", "Open session")}
               aria-haspopup="menu"
               title={
@@ -389,8 +410,8 @@ export function GlobalTabBar({
                   : t("选择主机打开会话", "Choose a host to open a session")
               }
             >
-              <Icon name="plus" className={sessions.length === 0 ? "sm" : ""} />
-              {sessions.length === 0 && (
+              <Icon name="plus" className={sessions.length+clusterTabs.length === 0 ? "sm" : ""} />
+              {sessions.length + clusterTabs.length === 0 && (
                 <span>
                   {activeWorkspace
                     ? t("打开 {name} 会话", "Open {name} session", { name: activeWorkspace.name })

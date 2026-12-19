@@ -207,7 +207,7 @@ export function CommandPalette({
       }
     }
 
-    if (activeHost && !activeHost.jump_host_id) {
+    if (activeHost && !activeHost.jump_host_id && !activeHost.proxy_version) {
       commands.push({
         id: `add-via:${activeHost.id}`,
         group: t("当前主机操作", "Current host"),
@@ -375,10 +375,10 @@ export function CommandPalette({
       {
         id: "action:library",
         group: t("面板与导航", "Navigation"),
-        title: t("前往主机库", "Go to Hosts"),
+        title: t("前往连接库", "Go to Connections"),
         subtitle: t("浏览并管理全部主机", "Browse and manage all hosts"),
         icon: "grid",
-        keywords: "主机库 library hosts",
+        keywords: "连接库 主机库 library hosts connections",
         run: () => {
           close();
           openLibrary();

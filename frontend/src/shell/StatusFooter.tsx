@@ -323,7 +323,7 @@ export function StatusFooter() {
             onClick={() => toggleDock("inspector")}
           >
             {activeHost.user}@{activeHost.address}:{activeHost.port}
-            {jumpHost ? t(" · 经由 {name}", " · via {name}", { name: jumpHost.name }) : ""}
+            {activeHost?.proxy_version ? " · ProxyCommand" : jumpHost ? t(" · 经由 {name}", " · via {name}", { name: jumpHost.name }) : ""}
           </button>
         ) : (
           <span className="sf-static">
@@ -341,7 +341,7 @@ export function StatusFooter() {
               className="sf-btn num"
               title={t("查看活跃 SSH 连接", "View active SSH connections")}
             >
-              {t("{n} 连接", "{n} conn", { n: readyConnections.length })}
+              {t("{n} SSH 连接", "{n} SSH conn", { n: readyConnections.length })}
             </button>
           </Popover.Trigger>
           <Popover.Portal>
@@ -421,7 +421,7 @@ export function StatusFooter() {
               className="sf-btn num"
               title={t("快速跳转到活跃交互终端", "Jump to an active terminal")}
             >
-              {t("{n} 终端", "{n} term", { n: activeTerminals.length })}
+              {t("{n} SSH 终端", "{n} SSH term", { n: activeTerminals.length })}
             </button>
           </Popover.Trigger>
           <Popover.Portal>

@@ -10,8 +10,10 @@ import (
 )
 
 type Core struct {
-	mu sync.Mutex
-	db *store.Store
+	kubeOps   map[string]*kubeOperation
+	kubePages map[string]kubePage
+	mu        sync.Mutex
+	db        *store.Store
 
 	changed        chan struct{}
 	desktopReady   chan struct{}

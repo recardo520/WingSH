@@ -18,7 +18,7 @@ export interface SidebarTreeProps {
   onToggleOpen: () => void;
   searchRef: React.RefObject<HTMLInputElement | null>;
   filterOpenSignal?: number;
-  onAddHost: (workspaceId?: string) => void;
+  onAddConnection: (workspaceId: string, kind: "ssh" | "kube") => void;
   onAddViaJump: (jumpHost: Host) => void;
   onEditHost: (host: Host) => void;
   onOpenHostInspector: (host: Host) => void;

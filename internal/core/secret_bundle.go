@@ -115,7 +115,7 @@ func (c *Core) ExportSecretBundle(workspace, environment string, selected []Secr
 }
 
 func invalidSecretBundle() error {
-	return protocol.Fail("INVALID_ARGUMENT", "口令不正确，或文件不是有效的 WingSH 项目机密包")
+	return protocol.Fail("INVALID_ARGUMENT", "口令不正确，或文件不是有效的 WingSH 项目保险库包")
 }
 
 // Require the exact S1 encoding. In particular, duplicate members, unknown
@@ -137,7 +137,7 @@ func readSecretBundle(path, password, expected string) (SecretBundlePreview, map
 	}
 	sealed, err := readEncryptedBundle(path, info)
 	if err != nil {
-		return preview, nil, protocol.Fail("INVALID_ARGUMENT", "无法读取项目机密文件，请检查访问权限")
+		return preview, nil, protocol.Fail("INVALID_ARGUMENT", "无法读取项目保险库文件，请检查访问权限")
 	}
 	hash := sha256.Sum256(sealed)
 	digest := hex.EncodeToString(hash[:])

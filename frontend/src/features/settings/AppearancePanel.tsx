@@ -59,7 +59,7 @@ export function AppearancePanel() {
         <h4>{t("效果预览", "Preview")}</h4>
         <div className="theme-preview" role="img" aria-label={t("多主机标签与终端配色预览", "Host tabs and terminal preview")}>
           <div className="preview-tabs">
-            <span>{t("主机库", "Hosts")}</span>
+            <span>{t("连接库", "Connections")}</span>
             <span className="preview-current"><i />web-01 <Icon name="close" className="sm" /></span>
             <span><i />db-02</span>
           </div>

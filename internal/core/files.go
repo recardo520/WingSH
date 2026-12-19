@@ -252,7 +252,7 @@ func (c *Core) fileStart(ctx context.Context, r store.FileRecord, connection, re
 			return protocol.Job{}, secretDenied()
 		}
 		workspace = auth.WorkspaceID
-		name = []rune("项目机密 · 受控写入")
+		name = []rune("项目保险库 · 受控写入")
 	}
 	if r.Spec.UploadID != "" {
 		up, err := c.db.Upload(r.Spec.UploadID)

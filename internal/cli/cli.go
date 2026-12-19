@@ -20,7 +20,7 @@ import (
 )
 
 func cliCapabilities() []string {
-	return []string{"agent-recovery-v1", "private-terminal-leases", "structured-inspection", "secret-request-lookup", "remote-file-hash", "describe-v1", "secret-wait", protocol.PendingCapability}
+	return []string{"agent-recovery-v1", "private-terminal-leases", "structured-inspection", "secret-request-lookup", "remote-file-hash", "describe-v1", "secret-wait", protocol.PendingCapability, protocol.KubeCapability, protocol.KubeOpsCapability}
 }
 
 type cli struct {
@@ -242,7 +242,7 @@ func (c *cli) execute(args []string) error {
 	}
 	command := args[leading]
 	rest := args[leading+1:]
-	if command == "term" || command == "report" || command == "file" || command == "secrets" {
+	if command == "k8s" || command == "term" || command == "report" || command == "file" || command == "secrets" {
 		if len(rest) == 0 {
 			return invalid("Missing " + command + " subcommand")
 		}
@@ -459,6 +459,8 @@ func (c *cli) registerCommand(fs *flag.FlagSet, command string) func([]string) e
 	switch command {
 	case "describe":
 		action = c.describe
+	case "k8s clusters", "k8s list", "k8s logs", "k8s follow", "k8s terminal", "k8s scale", "k8s receipt", "k8s poll", "k8s control", "k8s input", "k8s close":
+		action = c.kubeCommand(fs, command)
 	case "pending":
 		action = c.pendingCommand(fs)
 	case "workspaces":

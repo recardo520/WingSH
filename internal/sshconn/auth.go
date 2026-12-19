@@ -25,6 +25,7 @@ func (e *AuthenticationError) Unwrap() error { return e.Err }
 
 // Secrets and challenge answers are session-only and never serialized into Host.
 type AuthOptions struct {
+	Proxy      *ProxyProgram
 	Password   string
 	Passphrase string
 	PrivateKey []byte

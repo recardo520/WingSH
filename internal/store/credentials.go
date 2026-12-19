@@ -19,9 +19,12 @@ type HostPrivateKeyMutation struct {
 
 // HostCredentialMutation commits credentials and host metadata together.
 type HostCredentialMutation struct {
-	PrivateKey  *HostPrivateKeyMutation
-	Secret      *string
-	ClearSecret bool
+	ProxyConfig  []byte
+	ProxyVersion string
+	ClearProxy   bool
+	PrivateKey   *HostPrivateKeyMutation
+	Secret       *string
+	ClearSecret  bool
 }
 
 func hostSecretAAD(hostID string) []byte     { return []byte("host-secret:" + hostID) }
@@ -88,6 +91,20 @@ func (s *Store) applyCredentialMutationTx(tx *sql.Tx, hostID string, mutation *H
 	if mutation == nil {
 		return nil
 	}
+	if mutation.ClearProxy {
+		if _, err := tx.Exec("DELETE FROM host_proxies WHERE host_id=?", hostID); err != nil {
+			return err
+		}
+	} else if len(mutation.ProxyConfig) > 0 {
+		if s.cipher == nil || mutation.ProxyVersion == "" {
+			return errors.New("代理配置无法加密")
+		}
+		sealed := s.cipher.Seal(nil, nil, mutation.ProxyConfig, proxyAAD(hostID, mutation.ProxyVersion))
+		if _, err := tx.Exec(`INSERT INTO host_proxies(host_id,version,config_cipher) VALUES(?,?,?)
+        ON CONFLICT(host_id) DO UPDATE SET version=excluded.version,config_cipher=excluded.config_cipher`, hostID, mutation.ProxyVersion, sealed); err != nil {
+			return err
+		}
+	}
 	if mutation.Secret != nil {
 		if s.cipher == nil {
 			return errors.New("本地凭据加密组件不可用")
@@ -135,4 +152,17 @@ func (s *Store) applyPrivateKeyMutationTx(tx *sql.Tx, hostID string, mutation *H
 		}
 	}
 	return nil
+}
+
+func proxyAAD(id, version string) []byte { return []byte("host-proxy:" + id + ":" + version) }
+
+func (s *Store) HostProxy(id, version string) ([]byte, error) {
+	var sealed []byte
+	if s.cipher == nil {
+		return nil, errors.New("本地凭据加密组件不可用")
+	}
+	if err := s.read.QueryRow("SELECT config_cipher FROM host_proxies WHERE host_id=? AND version=?", id, version).Scan(&sealed); err != nil {
+		return nil, err
+	}
+	return s.cipher.Open(nil, nil, sealed, proxyAAD(id, version))
 }

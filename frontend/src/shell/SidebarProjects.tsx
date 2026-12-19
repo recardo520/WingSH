@@ -1,4 +1,6 @@
+import { AddConnectionMenu } from "../features/hosts/AddConnectionMenu";
 import * as ContextMenu from "@radix-ui/react-context-menu";
+import { useNavigationStore } from "../app/state/tabsStore";
 import { SidebarBranch } from "./SidebarBranch";
 import { Icon } from "../shared/ui/Icon";
 import { useI18n } from "../shared/i18n";
@@ -15,7 +17,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
     expandedWs,
     toggleProjectExpanded,
     toggleProjectScope,
-    onAddHost,
+    onAddConnection,
     onOpenWorkspaces,
     ungroupedHosts,
     ungroupedOpen,
@@ -23,10 +25,12 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
     allHosts,
     workspaces,
   } = model;
+  const openCluster = useNavigationStore(s=>s.openCluster);
+  const selectedCluster = useNavigationStore(s=>s.mainView==="cluster"?s.clusterId:"");
   const showUngrouped = ungroupedOpen || Boolean(q);
   return (
     <>
-      {projectEntries.map(({ workspace: ws, hosts: wsHosts, pendingCount }) => {
+      {projectEntries.map(({ workspace: ws, hosts: wsHosts, clusters, pendingCount }) => {
         const isSelected = activeWorkspaceId === ws.id;
         const isExpanded = Boolean(q) || expandedWs.has(ws.id);
         return (
@@ -65,8 +69,8 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                         title={t("当前项目筛选", "Active workspace filter")}
                       />
                     )}
-                    <span className="sb-proj-count num" title={t("{n} 台主机", "{n} hosts", { n: wsHosts.length })}>
-                      {wsHosts.length}<span className="sb-proj-unit">{t(" 台", " hosts")}</span>
+                    <span className="sb-proj-count num" title={t("{n} 个连接", "{n} connections", { n: wsHosts.length+clusters.length })}>
+                      {wsHosts.length+clusters.length}<span className="sb-proj-unit">{t(" 个", " connections")}</span>
                     </span>
                     {pendingCount > 0 && (
                       <span
@@ -79,18 +83,16 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                     )}
                   </button>
                   <span className="sb-proj-actions">
-                    <button
-                      type="button"
-                      className="tb-icon"
-                      aria-label={t("添加主机到 {name}", "Add host to {name}", { name: ws.name })}
-                      title={t("添加主机到「{name}」", "Add host to \"{name}\"", { name: ws.name })}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onAddHost(ws.id);
-                      }}
-                    >
-                      <Icon name="plus" />
-                    </button>
+                    <AddConnectionMenu onAdd={(kind) => onAddConnection(ws.id, kind)}>
+                      <button
+                        type="button"
+                        className="tb-icon"
+                        aria-label={t("添加连接到 {name}", "Add connection to {name}", { name: ws.name })}
+                        title={t("添加连接到「{name}」", "Add connection to \"{name}\"", { name: ws.name })}
+                     >
+                        <Icon name="plus" />
+                      </button>
+                    </AddConnectionMenu>
                     <button
                       type="button"
                       className="tb-icon"
@@ -126,9 +128,12 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                   </ContextMenu.Item>
                   <ContextMenu.Item
                     className="popover-item"
-                    onSelect={() => onAddHost(ws.id)}
+                    onSelect={() => onAddConnection(ws.id, "ssh")}
                   >
-                    <span>{t("添加主机到此项目…", "Add host to workspace…")}</span>
+                    <span>{t("添加 SSH 服务器…", "Add SSH server…")}</span>
+                  </ContextMenu.Item>
+                  <ContextMenu.Item className="popover-item" onSelect={() => onAddConnection(ws.id, "kube")}>
+                    <span>{t("添加 Kubernetes 集群…", "Add Kubernetes cluster…")}</span>
                   </ContextMenu.Item>
                   <ContextMenu.Item
                     className="popover-item"
@@ -143,9 +148,16 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
             <SidebarBranch open={isExpanded}>
               <div className="sb-proj-children">
                 {wsHosts.map((h) => <SidebarHostRow key={`ws:${ws.id}:${h.id}`} scopeKey={`ws:${ws.id}`} h={h} model={model} />)}
-                {wsHosts.length === 0 && (
+                {clusters.map(b=><button key={b.id} type="button" className="sb-cluster"
+                  aria-current={selectedCluster===b.id?"page":undefined}
+                  title={["Kubernetes",b.context,b.id,b.namespaces?.join(", ")].join(" · ")}
+                  onClick={()=>openCluster(b.id)}>
+                  <Icon name="cluster"/><span>{b.context}</span>
+                  <small>{clusters.some(other=>other.id!==b.id && other.context===b.context)?b.id.slice(-6):"K8s"}</small>
+                </button>)}
+                {!clusters.length && wsHosts.length === 0 && (
                   <div className="sb-proj-empty">
-                    <span>{t("暂无主机", "No hosts")}</span>
+                    <span>{t("暂无连接", "No connections")}</span>
                     <button
                       type="button"
                       className="link-btn"
@@ -193,19 +205,20 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
       {projectEntries.length === 0 && ungroupedHosts.length === 0 && (
         <div className="sb-empty">
           {allHosts.length || workspaces.length ? (
-            t("没有匹配的项目或主机", "No matching workspaces or hosts")
+            t("没有匹配的项目或连接", "No matching workspaces or connections")
           ) : (
             <div className="sb-empty-actions">
-              <span>{t("还没有主机或项目", "No hosts or projects yet")}</span>
+              <span>{t("还没有连接或项目", "No connections or projects yet")}</span>
               <div className="sb-empty-btns">
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => onAddHost(undefined)}
-                >
-                  <Icon name="serverPlus" className="sm" />
-                  <span>{t("添加主机", "Add host")}</span>
-                </button>
+                <AddConnectionMenu onAdd={(kind) => onAddConnection("", kind)}>
+                  <button
+                    type="button"
+                    className="btn sm"
+                 >
+                    <Icon name="serverPlus" className="sm" />
+                    <span>{t("添加连接", "Add connection")}</span>
+                  </button>
+                </AddConnectionMenu>
                 <button
                   type="button"
                   className="btn sm"

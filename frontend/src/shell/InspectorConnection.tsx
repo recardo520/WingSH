@@ -86,7 +86,7 @@ export function InspectorConnection({ model }: {
           <span>
             {jumpHost ? t("经 {jump}", "Via {jump}", { jump: jumpHost.name })
               : activeHost.jump_host_id ? t("跳板机不可用", "Jump host unavailable")
-              : t("直连", "Direct")}
+              : activeHost.proxy_version ? "ProxyCommand" : t("直连", "Direct")}
             {dependents > 0 && t("（服务 {n} 台目标）", " (serves {n} targets)", { n: dependents })}
           </span>
         </div>

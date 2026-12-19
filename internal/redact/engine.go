@@ -466,6 +466,9 @@ func mergeSpans(spans []Span) []Span {
 func (e *Engine) Text(s string) string { s = StripANSI(s); return e.Replace(s, e.Spans(s)) }
 
 // Discard terminal control payloads (including OSC links), not just SGR colors.
+// StripANSIChunk retains incomplete escape sequences across network frames.
+func StripANSIChunk(s string, state *byte) string { return stripANSI(s, state) }
+
 func StripANSI(s string) string { state := byte(0); return stripANSI(s, &state) }
 func stripANSI(s string, saved *byte) string {
 	return stripANSIProjected(s, saved, nil)

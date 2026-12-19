@@ -15,6 +15,7 @@ import {
   useHostConnectionTest,
 } from "./HostConnectionTestPanel";
 
+import { useProxyForm } from "./useProxyForm";
 import { ALL_INSPECT_KINDS } from "./hostFormOptions";
 import { parseSSHCommand } from "./parseSSHCommand";
 import { message, useMessageState, useI18n } from "../../shared/i18n";
@@ -46,7 +47,7 @@ export function useHostForm({
   const initialJumpValid = Boolean(
     !initial &&
       defaultJumpHostID &&
-      hosts.some((h) => h.id === defaultJumpHostID && !h.jump_host_id),
+      hosts.some((h) => h.id === defaultJumpHostID && !h.jump_host_id && !h.proxy_version),
   );
   const [workspaceIDs, setWorkspaceIDs] = useState<string[]>(() => {
     if (initial) {
@@ -164,7 +165,9 @@ export function useHostForm({
         ? defaultJumpHostID
         : "",
   );
-  const [connectionMode, setConnectionMode] = useState<"direct" | "jump">(() =>
+  const proxy = useProxyForm(initial, address, port, user);
+  const [connectionMode, setConnectionMode] = useState<"direct" | "jump" | "proxy">(() =>
+    initial?.proxy_version ? "proxy" :
     (initial ? Boolean(initial.jump_host_id) : initialJumpValid)
       ? "jump"
       : "direct",
@@ -297,11 +300,10 @@ export function useHostForm({
     : [];
   const isUsedAsJump = dependentHosts.length > 0;
   const jumpCandidates = hosts.filter(
-    (h) => h.id !== initial?.id && !h.jump_host_id,
+    (h) => h.id !== initial?.id && !h.jump_host_id && !h.proxy_version,
   );
-  const showConnectionMode = isUsedAsJump || jumpCandidates.length > 0;
   const effectiveJumpHostID =
-    isUsedAsJump || connectionMode === "direct" ? "" : jumpHostID;
+    isUsedAsJump || connectionMode !== "jump" ? "" : jumpHostID;
   const selectedJumpHost = effectiveJumpHostID
     ? jumpCandidates.find((h) => h.id === effectiveJumpHostID)
     : undefined;
@@ -380,11 +382,15 @@ export function useHostForm({
       agent_fingerprint:
         authMethod === "agent" ? agentFingerprint.trim() : "",
       jump_host_id: effectiveJumpHostID,
+      proxy_version: initial?.proxy_version,
+      proxy_trusted: initial?.proxy_trusted,
       channel_budget:
         Number.isFinite(budgetNum) && budgetNum > 0 ? budgetNum : 0,
     };
     return {
       id: initial?.id ?? "",
+      proxy: connectionMode === "proxy" ? proxy.input : undefined,
+      remove_proxy: Boolean(initial?.proxy_version && connectionMode !== "proxy"),
       name: targetName,
       address: address.trim(),
       port: Number(port) || 22,
@@ -412,6 +418,10 @@ export function useHostForm({
     agentSocket,
     agentFingerprint,
     effectiveJumpHostID,
+    connectionMode,
+    proxy.input,
+    initial?.proxy_version,
+    initial?.proxy_trusted,
     initial?.id,
     targetName,
     address,
@@ -426,7 +436,7 @@ export function useHostForm({
     workspaceIDs,
   ]);
 
-  const testDisabled = busy || !address.trim() || !user.trim();
+  const testDisabled = busy || (connectionMode === "proxy" && (proxy.loading || !proxy.input.review)) || !address.trim() || !user.trim();
   const connectionTest = useHostConnectionTest({
     buildHostInput,
     disabled: testDisabled,
@@ -621,7 +631,7 @@ export function useHostForm({
     dependentHosts,
     isUsedAsJump,
     jumpCandidates,
-    showConnectionMode,
+    proxy,
     selectedJumpHost,
     viaJump,
     needsSecretField,

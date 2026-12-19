@@ -38,11 +38,19 @@ func (s *Store) SaveWorkspace(w protocol.Workspace) error {
 }
 
 func (s *Store) Workspaces() ([]protocol.Workspace, error) {
-	return workspaces(context.Background(), s.read)
+	return workspaces(context.Background(), s.read, nil)
 }
 
-func workspaces(ctx context.Context, q snapshotReader) ([]protocol.Workspace, error) {
-	rows, err := q.QueryContext(ctx, `SELECT w.id,w.name,w.local_path,h.host_id FROM workspaces w LEFT JOIN workspace_hosts h ON h.workspace_id=w.id ORDER BY w.name,w.id,h.host_id`)
+func workspaces(ctx context.Context, q snapshotReader, clusters *[]protocol.KubeBinding) ([]protocol.Workspace, error) {
+	// A desktop snapshot includes cluster metadata in the same read. Union the
+	// children instead of multiplying hosts by clusters in each workspace.
+	query := `SELECT w.id,w.name,w.local_path,h.host_id,NULL AS cluster_id,NULL AS metadata
+ FROM workspaces w LEFT JOIN workspace_hosts h ON h.workspace_id=w.id`
+	if clusters != nil {
+		query += ` UNION ALL SELECT w.id,w.name,w.local_path,NULL,k.id,k.metadata
+ FROM workspaces w JOIN kube_bindings k ON k.workspace_id=w.id`
+	}
+	rows, err := q.QueryContext(ctx, query+" ORDER BY 2,1,4,5")
 	if err != nil {
 		return nil, err
 	}
@@ -50,12 +58,20 @@ func workspaces(ctx context.Context, q snapshotReader) ([]protocol.Workspace, er
 	items := []protocol.Workspace{}
 	for rows.Next() {
 		var id, name, path string
-		var host sql.NullString
-		if err = rows.Scan(&id, &name, &path, &host); err != nil {
+		var host, cluster sql.NullString
+		var raw []byte
+		if err = rows.Scan(&id, &name, &path, &host, &cluster, &raw); err != nil {
 			return nil, err
 		}
 		if len(items) == 0 || items[len(items)-1].ID != id {
 			items = append(items, protocol.Workspace{ID: id, Name: name, LocalPath: path, HostIDs: []string{}})
+		}
+		if cluster.Valid && clusters != nil {
+			binding, e := decodeBinding(id, cluster.String, raw)
+			if e != nil {
+				return nil, e
+			}
+			*clusters = append(*clusters, binding)
 		}
 		if host.Valid {
 			items[len(items)-1].HostIDs = append(items[len(items)-1].HostIDs, host.String)

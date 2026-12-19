@@ -10,6 +10,7 @@ import (
 // SnapshotRows contains the persisted portion of the desktop snapshot. Core
 // overlays live task state after releasing the database transaction.
 type SnapshotRows struct {
+	KubeBindings     []protocol.KubeBinding
 	Jobs             []protocol.Job
 	DeletedHosts     []DeletedHost
 	PendingApprovals []protocol.Job
@@ -66,7 +67,7 @@ func readSnapshotDomains(ctx context.Context, q snapshotReader, d SnapshotDomain
 		}
 	}
 	if d.Workspaces {
-		result.Workspaces, err = workspaces(ctx, q)
+		result.Workspaces, err = workspaces(ctx, q, &result.KubeBindings)
 	}
 	return result, err
 }

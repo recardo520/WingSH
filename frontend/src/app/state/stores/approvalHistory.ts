@@ -6,7 +6,7 @@ import { jobName, type Host, type Job } from "../../../api";
 export type ApprovalSummary = {
   key: string;
   caller: string;
-  category: "workspace" | "secret" | "file" | "command";
+  category: "kube" | "workspace" | "secret" | "file" | "command";
   project?: string;
   session?: string;
   directory?: string;

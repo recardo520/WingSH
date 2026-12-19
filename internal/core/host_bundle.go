@@ -129,6 +129,9 @@ func (c *Core) ExportHostBundle(ids []string, password string) ([]byte, HostBund
 		if !exists || closed {
 			return nil, result, errors.New("A selected host was removed or the application is closing")
 		}
+		if h.ProxyVersion != "" || h.ProxyTrusted {
+			return nil, result, errors.New("ProxyCommand 主机不支持导出，请取消选择")
+		}
 		entry := bundledHost{Host: h, TrustedKey: h.TrustedKey, Secret: secret}
 		if !loaded && h.AuthMethod != "agent" {
 			var err error
@@ -333,6 +336,9 @@ func validateHostBundle(doc *bundleDocument) error {
 	for i := range doc.Hosts {
 		entry := &doc.Hosts[i]
 		h := entry.Host
+		if h.ProxyVersion != "" || h.ProxyTrusted {
+			return errors.New("unsupported proxy route in host bundle")
+		}
 		if h.ID == "" || len(h.ID) > 200 || hosts[h.ID].ID != "" || strings.TrimSpace(h.Name) == "" || len(h.Name) > 100 || h.Address == "" || len(h.Address) > 255 || strings.ContainsAny(h.Address, "\x00\r\n /\\") || strings.HasPrefix(h.Address, "-") || h.User == "" || len(h.User) > 1024 || strings.ContainsAny(h.User, "\x00\r\n") || h.Port < 1 || h.Port > 65535 || (h.Policy != "deny" && h.Policy != "confirm" && h.Policy != "auto") || len(entry.Secret) > 1024 || strings.ContainsRune(entry.Secret, 0) || len(h.AgentSocket) > 4096 || strings.ContainsAny(h.AgentSocket, "\x00\r\n") || len(h.AgentFingerprint) > 1024 || len(h.PrivateKeyName) > 4096 {
 			return errors.New("invalid host")
 		}

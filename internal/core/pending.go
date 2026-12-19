@@ -30,7 +30,10 @@ func (c *Core) pendingPage(ctx context.Context, w protocol.Workspace, p protocol
 	allowed := make(map[string]bool)
 	trust := make(map[string]string)
 	var hosts []string
-	var items []protocol.PendingItem
+	items, err := c.db.PendingScales(w.ID)
+	if err != nil {
+		return empty, err
+	}
 	c.mu.Lock()
 	for _, host := range w.HostIDs {
 		if c.allowed(host) {
@@ -42,6 +45,17 @@ func (c *Core) pendingPage(ctx context.Context, w protocol.Workspace, p protocol
 		}
 	}
 	now := time.Now()
+	for _, op := range c.kubeOps {
+		if op.ctx.Err() != nil || !op.ai || op.review.Query.WorkspaceID != w.ID || !sameWorkspaceAuthorization(op.auth, workspaceAuthorization(ctx)) {
+			continue
+		}
+		if op.stream != nil && !op.stream.taken.Load() {
+			items = append(items, protocol.PendingItem{Kind: "kube_stream", ID: op.review.ID, State: op.review.Query.Resource})
+		}
+		if op.waiting && now.Before(op.deadline) {
+			items = append(items, protocol.PendingItem{Kind: "kube_review", ID: op.review.ID, State: "pending"})
+		}
+	}
 	items = c.appendPendingConnectionsLocked(items, w.ID, allowed, now)
 	items = c.appendPendingTerminalsLocked(items, w.ID, allowed, now)
 	for _, conn := range c.connectionState.connections {

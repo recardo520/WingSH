@@ -33,7 +33,7 @@ export function useSidebarTree({
   onToggleOpen,
   searchRef,
   filterOpenSignal,
-  onAddHost,
+  onAddConnection,
   onAddViaJump,
   onEditHost,
   onOpenHostInspector,
@@ -107,6 +107,14 @@ export function useSidebarTree({
   }, [effectiveFilterOpenSignal, searchRef]);
 
   const workspaces = snapshot?.workspaces ?? [];
+  const clusterId = useNavigationStore(s=>s.clusterId);
+  const bindings = snapshot?.kube_bindings;
+  useEffect(()=>{
+    const workspace=bindings?.find(b=>b.id===clusterId)?.workspace_id;
+    if (mainView==="cluster" && workspace) {
+      setExpandedWs(prev=>prev.has(workspace)?prev:new Set([...prev,workspace]));
+    }
+  },[clusterId,bindings,mainView]);
   const allHosts = snapshot?.hosts ?? [];
 
   // Map each host to its primary workspace name for right-side tags.
@@ -264,7 +272,7 @@ export function useSidebarTree({
         .includes(q);
 
     const assigned = new Set<string>();
-    const entries: { workspace: Workspace; hosts: Host[]; pendingCount: number }[] = [];
+    const entries: { workspace: Workspace; hosts: Host[]; clusters: NonNullable<typeof bindings>; pendingCount: number }[] = [];
 
     for (const ws of workspaces) {
       const wsHosts = ws.host_ids
@@ -273,15 +281,17 @@ export function useSidebarTree({
       for (const h of wsHosts) assigned.add(h.id);
       const visibleHosts = wsHosts.filter((h) => matches(h, ws.name));
       const wsNameMatch = !q || ws.name.toLocaleLowerCase().includes(q);
-      if (!q || wsNameMatch || visibleHosts.length > 0) {
+      const clusters=(bindings??[]).filter(b=>b.workspace_id===ws.id &&
+        (wsNameMatch || ["kubernetes", "k8s", b.context, b.id, ...(b.namespaces??[])].join(" ").toLocaleLowerCase().includes(q)));
+      if (wsNameMatch || visibleHosts.length > 0 || clusters.length > 0) {
         const pendingCount = wsHosts.reduce(
           (acc, h) => acc + (pendingByHost.get(h.id) ?? 0),
           0,
         );
         entries.push({
           workspace: ws,
-          hosts: visibleHosts,
-          pendingCount,
+          hosts: visibleHosts, clusters,
+          pendingCount:pendingCount+(snapshot?.pending_kube?.filter(r=>r.query.workspace_id===ws.id).length??0),
         });
       }
     }
@@ -294,7 +304,7 @@ export function useSidebarTree({
     projectEntries: entries,
     ungroupedHosts: ungrouped,
   };
-  }, [t, workspaces, allHosts, q, pendingByHost]);
+  }, [t, workspaces, allHosts, q, pendingByHost,bindings,snapshot?.pending_kube]);
 
   // Activity timeline view (grouped by 今天 / 昨天 / 更早)
   const activityGroups = useMemo(() => {
@@ -344,7 +354,7 @@ export function useSidebarTree({
     open,
     onToggleOpen,
     searchRef,
-    onAddHost,
+    onAddConnection,
     onAddViaJump,
     onEditHost,
     onOpenHostInspector,

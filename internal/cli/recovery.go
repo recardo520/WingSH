@@ -43,6 +43,11 @@ func (c *cli) recovery(e *protocol.Error) recoveryInfo {
 		r.Manual, r.Next = true, "verify_remote"
 	}
 	switch {
+	case c.stage == "k8s.scale":
+		r.Admission, r.Next = "unknown", "k8s_receipt"
+		if id, ok := e.Details["receipt_id"].(string); ok && id != "" {
+			r.RequestID, r.Admission = id, "accepted"
+		}
 	case c.stage == "pending.list":
 		r.Admission, r.Next, r.Manual = "unknown", "check_desktop", true
 	case c.secretAccepted:
@@ -189,6 +194,8 @@ func (r recoveryInfo) hint() string {
 		s += "; review in Desktop > AI Approvals > Pending, then query the same scope using wingsh secrets list --request-id " + r.RequestID
 	case "lookup_secret_request":
 		s += "; use wingsh secrets list with the original --idempotency-key and --file in the same scope; do not resubmit"
+	case "k8s_receipt":
+		s += "; use wingsh k8s receipt --key with the original key; do not replay"
 	case "lookup_key":
 		s += "; check the original key with wingsh jobs --idempotency-key; do not rerun"
 	case "read_screen":

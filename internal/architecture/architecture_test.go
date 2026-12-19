@@ -26,7 +26,7 @@ func repository() string {
 var dependencies = map[string][]string{
 	"buildinfo":         {"protocol"},
 	"cli":               {"buildinfo", "ipc", "platform", "protocol", "workspacepath"},
-	"core":              {"buildinfo", "filepatch", "hostbundle", "output", "privacymodel", "protocol", "redact", "risk", "sftptransfer", "sshconfig", "sshconn", "store", "terminal", "workspacepath"},
+	"core":              {"buildinfo", "filepatch", "hostbundle", "kube", "output", "privacymodel", "protocol", "redact", "risk", "sftptransfer", "sshconfig", "sshconn", "store", "terminal", "workspacepath"},
 	"credential":        {"platform"},
 	"desktop":           {"buildinfo", "core", "platform", "privacymodel", "protocol", "redact", "sshconn", "store", "update"},
 	"filepatch":         {},
@@ -34,6 +34,7 @@ var dependencies = map[string][]string{
 	"guardmodel/kernel": {},
 	"hostbundle":        {},
 	"ipc":               {"protocol", "workspacepath"},
+	"kube":              {"protocol"},
 	"output":            {},
 	"platform":          {},
 	"privacymodel":      {"protocol", "redact"},

@@ -6,13 +6,29 @@ import (
 	"fmt"
 )
 
-const schemaVersion = 3
+const schemaVersion = 6
+const kubeScaleSchema = `CREATE TABLE IF NOT EXISTS kube_scales(
+ id TEXT PRIMARY KEY, binding TEXT NOT NULL REFERENCES kube_bindings(id) ON DELETE CASCADE,
+ state TEXT NOT NULL, body BLOB NOT NULL);
+ CREATE INDEX IF NOT EXISTS kube_scales_pending ON kube_scales(state,binding);`
+
+const kubeSchema = `CREATE TABLE IF NOT EXISTS kube_bindings(
+ id TEXT PRIMARY KEY,
+ workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+ metadata BLOB NOT NULL,
+ config_cipher BLOB NOT NULL);
+ CREATE INDEX IF NOT EXISTS kube_workspace ON kube_bindings(workspace_id);`
+
+const proxySchema = `CREATE TABLE IF NOT EXISTS host_proxies(
+ host_id TEXT PRIMARY KEY REFERENCES hosts(id) ON DELETE CASCADE,
+ version TEXT NOT NULL,
+ config_cipher BLOB NOT NULL);`
 
 const secretSchema = `CREATE TABLE IF NOT EXISTS project_secrets(
  id INTEGER PRIMARY KEY CHECK(id=1), account TEXT NOT NULL, sealed BLOB NOT NULL);`
 
 const controlSchema = `CREATE TABLE app_schema(version INTEGER NOT NULL);
-INSERT INTO app_schema VALUES(3);
+INSERT INTO app_schema VALUES(6);
 CREATE TABLE hosts(id TEXT PRIMARY KEY, body BLOB NOT NULL, trusted_key TEXT NOT NULL DEFAULT '');
 CREATE TABLE jobs(id TEXT PRIMARY KEY, host_id TEXT NOT NULL, idem_key TEXT NOT NULL UNIQUE, submission_digest TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, body BLOB NOT NULL, script_cipher BLOB, audit_expires_at TEXT, archived INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX jobs_order ON jobs(created_at DESC,id DESC);
@@ -72,7 +88,7 @@ func initializeSchema(db *sql.DB, aead cipher.AEAD) error {
 		return err
 	}
 	if tables == 0 {
-		if _, err = tx.Exec(controlSchema + appPrivacySchema + secretSchema); err != nil {
+		if _, err = tx.Exec(controlSchema + appPrivacySchema + secretSchema + proxySchema + kubeSchema + kubeScaleSchema); err != nil {
 			return err
 		}
 		if _, err = writePrivacy(tx, aead, DefaultPrivacy()); err != nil {
@@ -93,7 +109,22 @@ func initializeSchema(db *sql.DB, aead cipher.AEAD) error {
 		}
 		if version < 3 {
 			if _, err = tx.Exec(secretSchema + "UPDATE app_schema SET version=3"); err != nil {
-				return fmt.Errorf("升级项目机密存储失败: %w", err)
+				return fmt.Errorf("升级项目保险库存储失败: %w", err)
+			}
+		}
+		if version < 4 {
+			if _, err = tx.Exec(proxySchema + "UPDATE app_schema SET version=4"); err != nil {
+				return fmt.Errorf("升级代理配置失败: %w", err)
+			}
+		}
+		if version < 5 {
+			if _, err = tx.Exec(kubeSchema + "UPDATE app_schema SET version=5"); err != nil {
+				return fmt.Errorf("upgrade cluster bindings: %w", err)
+			}
+		}
+		if version < 6 {
+			if _, err = tx.Exec(kubeScaleSchema + "UPDATE app_schema SET version=6"); err != nil {
+				return fmt.Errorf("upgrade cluster changes: %w", err)
 			}
 		}
 		if _, err = decodePrivacy(tx.QueryRow("SELECT "+privacyColumns+" FROM app_privacy WHERE id=1"), aead); err != nil {

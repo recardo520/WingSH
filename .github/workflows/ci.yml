@@ -79,6 +79,11 @@ jobs:
           NO_COLOR: "1"
           WINGSH_CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
         run: npm --prefix frontend run test:ui
+      - name: Windows ProxyCommand transport and trust tests
+        if: runner.os == 'Windows'
+        env:
+          CGO_ENABLED: '0'
+        run: go test -run "^TestProxy" -timeout 90s ./internal/sshconfig ./internal/sshconn ./internal/core
       - name: Windows IPC, workspace and update tests
         if: runner.os == 'Windows'
         env:

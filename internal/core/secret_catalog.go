@@ -65,19 +65,20 @@ func (r secretRequest) hasKey(key string) bool {
 }
 
 type secretProtection struct {
-	hosts  map[string]*redact.SecretFilter
-	paths  map[string]map[string]bool
-	locked bool
+	projects map[string]*redact.SecretFilter
+	hosts    map[string]*redact.SecretFilter
+	paths    map[string]map[string]bool
+	locked   bool
 }
 
 func secretDenied() error {
-	return protocol.Fail("PERMISSION_DENIED", "机密未授权、目标已变化或文件受保护，请在桌面检查项目机密")
+	return protocol.Fail("PERMISSION_DENIED", "机密未授权、目标已变化或文件受保护，请在桌面检查项目保险库")
 }
 func secretLocked() error {
-	return protocol.Fail("SECRETS_LOCKED", "项目机密无法解锁，请检查系统凭据服务及原始密钥")
+	return protocol.Fail("SECRETS_LOCKED", "项目保险库无法解锁，请检查系统凭据服务及原始密钥")
 }
 func secretCapacity() error {
-	return protocol.Fail("QUOTA_EXCEEDED", "项目机密或回显保护超出容量，未保存更改")
+	return protocol.Fail("QUOTA_EXCEEDED", "项目保险库或回显保护超出容量，未保存更改")
 }
 
 func systemSecretKey(account string, create bool) (cipher.AEAD, error) {
@@ -233,6 +234,8 @@ func (s *secretRuntime) protected(host, path string) bool {
 
 func (s secretCatalog) protection(a cipher.AEAD) (*secretProtection, error) {
 	g := &secretProtection{hosts: map[string]*redact.SecretFilter{}, paths: map[string]map[string]bool{}}
+	g.projects = map[string]*redact.SecretFilter{}
+	projectValues := map[string][]string{}
 	values := map[string][]string{}
 	budget := 0
 	for _, e := range s.Entries {
@@ -252,6 +255,7 @@ func (s secretCatalog) protection(a cipher.AEAD) (*secretProtection, error) {
 				return nil, secretLocked()
 			}
 			lines := redact.SecretLiterals(b)
+			projectValues[e.Workspace] = append(projectValues[e.Workspace], lines...)
 			clear(b)
 			for _, h := range e.Hosts {
 				for _, lit := range lines {
@@ -263,6 +267,9 @@ func (s secretCatalog) protection(a cipher.AEAD) (*secretProtection, error) {
 				values[h] = append(values[h], lines...)
 			}
 		}
+	}
+	for workspace, items := range projectValues {
+		g.projects[workspace] = redact.NewSecretFilter(items)
 	}
 	for host, items := range values {
 		g.hosts[host] = redact.NewSecretFilter(items)

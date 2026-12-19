@@ -13,7 +13,7 @@ import (
 // project targets have been reviewed. GUI calls do not pass through this gate.
 func workspaceRPCMethod(method string) bool {
 	switch method {
-	case "pending.list", "workspaces.list", "hosts.list", "connections.list", "connections.open", "connections.ensure", "connections.cancel_request", "connections.status", "connections.wait", "connections.close",
+	case "k8s.scale", "k8s.receipt", "k8s.open", "k8s.stream", "k8s.clusters", "k8s.read", "pending.list", "workspaces.list", "hosts.list", "connections.list", "connections.open", "connections.ensure", "connections.cancel_request", "connections.status", "connections.wait", "connections.close",
 		"jobs.start", "jobs.list", "jobs.status", "jobs.wait", "jobs.cancel", "jobs.output",
 		"terminals.list", "terminals.attach", "terminals.cancel_attach", "terminals.session", "terminals.open", "terminals.read", "terminals.write", "terminals.close",
 		"secrets.request", "secrets.list", "secrets.apply", "file.read", "file.change.create", "file.rollback", "file.upload.init", "file.upload.status", "file.upload.chunk", "file.upload.abort", "file.upload.commit",
@@ -25,7 +25,7 @@ func workspaceRPCMethod(method string) bool {
 
 func workspaceRPCRead(method string) bool {
 	switch method {
-	case "pending.list", "secrets.list", "secrets.request", "workspaces.list", "hosts.list", "connections.list", "connections.status", "connections.wait", "jobs.list", "jobs.status", "jobs.wait", "jobs.output", "terminals.list", "terminals.session", "terminals.read", "file.read", "file.upload.status", "inspect.pulse", "reports.start", "reports.read":
+	case "k8s.scale", "k8s.receipt", "k8s.open", "k8s.stream", "k8s.clusters", "k8s.read", "pending.list", "secrets.list", "secrets.request", "workspaces.list", "hosts.list", "connections.list", "connections.status", "connections.wait", "jobs.list", "jobs.status", "jobs.wait", "jobs.output", "terminals.list", "terminals.session", "terminals.read", "file.read", "file.upload.status", "inspect.pulse", "reports.start", "reports.read":
 		return true
 	}
 	return false
@@ -198,6 +198,39 @@ func (c *Core) checkWorkspaceResponse(ctx context.Context, req protocol.Request,
 	}
 	hosts := []string{}
 	switch v := data.(type) {
+	case protocol.KubeScale:
+		_, e := c.scaleStatus(w.ID, v.ID)
+		return e
+	case protocol.KubeStream:
+		if v.State == "closed" {
+			return nil
+		}
+		op, e := c.clusterLookup(ctx, protocol.KubeStreamRequest{WorkspaceID: w.ID, ID: v.ID}, true)
+		if e != nil {
+			return e
+		}
+		if !c.clusterPrivacyValid(op.stream) {
+			return protocol.Fail("REDACTION_CONFIG_CHANGED", "Protection settings changed")
+		}
+		return c.checkKube(op)
+	case protocol.KubeResult:
+		q, e := protocol.Decode[protocol.KubeQuery](req.Params)
+		if e != nil {
+			return e
+		}
+		q.WorkspaceID = w.ID
+		_, _, e = c.kubeTarget(q, true)
+		return e
+	case []protocol.KubeBinding:
+		current, e := c.db.KubeBindings(w.ID)
+		if e != nil {
+			return e
+		}
+		for _, b := range v {
+			if !slices.ContainsFunc(current, func(other protocol.KubeBinding) bool { return sameKubeBinding(b, other) }) {
+				return protocol.Fail("PERMISSION_DENIED", "Cluster bindings changed")
+			}
+		}
 	case protocol.Page[protocol.PendingItem]:
 		for _, item := range v.Items {
 			if item.HostID != "" {

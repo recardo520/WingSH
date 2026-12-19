@@ -220,7 +220,11 @@ func (c *Core) ensureConnection(ctx context.Context, p protocol.ConnectParams, c
 				break
 			}
 		}
-		if c.hostState.hosts[p.Host].AllowAIAutoConnect && !p.NoAutoConnect || c.bestConnectionLocked(p.Host) != nil {
+		target := c.hostState.hosts[p.Host]
+		needsReview := target.ProxyVersion != "" && !target.ProxyTrusted
+		if needsReview {
+			state = "pending"
+		} else if target.AllowAIAutoConnect && !p.NoAutoConnect || c.bestConnectionLocked(p.Host) != nil {
 			state = "approved_auto"
 		}
 		for _, existing := range c.connectionState.connectRequests {
@@ -343,6 +347,14 @@ func (c *Core) RespondConnectRequest(id, decision string) (protocol.ConnectReque
 		return protocol.ConnectRequestResult{}, protocol.Fail("CONNECT_REQUEST_EXPIRED", "请求已结束或主机配置已变化")
 	}
 	c.mu.Unlock()
+	if decision != "reject" {
+		c.mu.Lock()
+		target := c.hostState.hosts[host]
+		c.mu.Unlock()
+		if target.ProxyVersion != "" && !target.ProxyTrusted {
+			return protocol.ConnectRequestResult{}, protocol.Fail("PROXY_REVIEW_REQUIRED", "连接授权不能替代代理信任，请先在主机设置核对代理")
+		}
+	}
 	if err := c.db.Activity(protocol.Activity{Method: "connections.respond." + decision, HostID: host, ResourceID: id}); err != nil {
 		return protocol.ConnectRequestResult{}, err
 	}

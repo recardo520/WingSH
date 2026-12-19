@@ -23,7 +23,7 @@ export function SecretLockBanner() {
   if (visible || !secrets?.locked) return null;
   return <div className="global-alerts"><div className="global-alert warn" role="status">
     <Icon name="shield" className="sm" />
-    <div className="global-alert-text">{t("项目机密已锁定，AI 操作已暂停。", "Project secrets locked. AI operations paused.")}</div>
+    <div className="global-alert-text">{t("项目保险库已锁定，AI 操作已暂停。", "Project Vault is locked. AI operations paused.")}</div>
     <button type="button" className="btn sm" onClick={() => open("secrets")}>{t("查看", "Review")}</button>
   </div></div>;
 }

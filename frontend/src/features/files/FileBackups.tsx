@@ -687,7 +687,7 @@ export function FileBackupsModal({
                 const targetConnId = resolveConnId(targetHostId);
                 const isDeletedHost = deletedHostIds.has(targetHostId);
                 const changeId = item.spec.change_id;
-                const displayPath = item.spec.project_secret ? t("项目机密 · 加密备份", "Project secret · Encrypted backup") : item.spec.path;
+                const displayPath = item.spec.project_secret ? t("项目保险库 · 加密备份", "Project Vault · Encrypted backup") : item.spec.path;
                 const isChecked = selected.has(changeId);
                 const isConfirmRollback = confirmRollbackID === changeId;
                 const isConfirmDelete = confirmDeleteID === changeId;

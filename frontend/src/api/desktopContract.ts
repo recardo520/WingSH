@@ -26,6 +26,7 @@ export interface DesktopMethods {
   Diagnostics: { args: []; result: desktop_Diagnostics };
   DiscoverAgents: { args: []; result: (Array<sshconn_AgentSocket> | null) };
   DownloadUpdate: { args: [arg0: string]; result: void };
+  EditProxy: { args: [arg0: string, arg1: string]; result: core_ProxyInput };
   EnableNotifications: { args: []; result: boolean };
   ExpandTerminalConnection: { args: [arg0: string]; result: protocol_Connection };
   ExportHostBundle: { args: [arg0: (Array<string> | null), arg1: string]; result: core_HostBundleResult };
@@ -41,9 +42,11 @@ export interface DesktopMethods {
   GetOnboardingStatus: { args: []; result: desktop_OnboardingStatus };
   ImportHostBundle: { args: [arg0: string, arg1: string, arg2: string, arg3: (Array<string> | null), arg4: string]; result: core_HostBundleResult };
   ImportKnownHost: { args: [arg0: string, arg1: string, arg2: string]; result: protocol_Host };
+  ImportKube: { args: [arg0: protocol_KubeSource, arg1: string, arg2: protocol_KubeBinding]; result: protocol_KubeBinding };
   ImportSecretBundle: { args: [arg0: string, arg1: string, arg2: string, arg3: string, arg4: string, arg5: (Array<core_SecretBundleSelection> | null)]; result: number };
   Inspect: { args: [arg0: Input<protocol_StartParams, "connection_id" | "inspection">]; result: protocol_Job };
   InspectPrivateKeyFile: { args: [arg0: string]; result: core_PrivateKeyInspection };
+  InspectProxy: { args: [arg0: core_ProxyInput, arg1: string, arg2: number, arg3: string]; result: core_ProxyReview };
   InstallCLI: { args: []; result: desktop_InstallResult };
   InstallPrivacyModel: { args: []; result: privacymodel_Status };
   InstallSkill: { args: [arg0: string]; result: desktop_InstallResult };
@@ -51,15 +54,21 @@ export interface DesktopMethods {
   Job: { args: [arg0: string]; result: protocol_Job };
   JobOutputSearch: { args: [arg0: string, arg1: string, arg2: number, arg3: number]; result: core_OutputSearchPage };
   Jobs: { args: [arg0: Partial<protocol_ListParams>]; result: protocol_Page_wingsh_internal_protocol_Job_ };
+  KubeBindings: { args: [arg0: string]; result: (Array<protocol_KubeBinding> | null) };
+  KubeStreamAction: { args: [arg0: protocol_KubeStreamRequest]; result: protocol_KubeStream };
+  KubeStreams: { args: [arg0: string, arg1: string]; result: (Array<protocol_KubeStream> | null) };
   Language: { args: []; result: string };
   ListAgentKeys: { args: [arg0: string]; result: (Array<sshconn_AgentKey> | null) };
   LoadAuthenticationSecret: { args: [arg0: string]; result: void };
   MarkOnboardingSeen: { args: [arg0: string]; result: void };
+  OpenKubeStream: { args: [arg0: protocol_KubeQuery]; result: protocol_KubeStream };
   Output: { args: [arg0: string, arg1: number]; result: protocol_OutputPage };
   OutputLogPolicy: { args: []; result: protocol_OutputLogPolicy };
   PickDirectory: { args: [arg0: string]; result: string };
   PickSSHFile: { args: [arg0: string, arg1: string]; result: string };
   PreviewHostBundle: { args: [arg0: string, arg1: string]; result: core_HostBundlePreview };
+  PreviewKube: { args: [arg0: protocol_KubeSource]; result: protocol_KubePreview };
+  PreviewKubeScale: { args: [arg0: protocol_KubeScaleRequest, arg1: string]; result: void };
   PreviewPrivacy: { args: [arg0: privacyconfig_Config, arg1: string]; result: string };
   PreviewSecretBundle: { args: [arg0: string, arg1: string]; result: core_SecretBundlePreview };
   PreviewSkillChange: { args: [arg0: string]; result: desktop_SkillChange };
@@ -68,12 +77,15 @@ export interface DesktopMethods {
   PrivacyStats: { args: [arg0: string]; result: core_PrivacyDashboard };
   Pulse: { args: [arg0: Partial<protocol_PulseParams>]; result: protocol_Pulse };
   PurgeTerminalHistory: { args: [arg0: string]; result: void };
+  ReadKube: { args: [arg0: protocol_KubeQuery]; result: protocol_KubeResult };
+  RemoveKube: { args: [arg0: string, arg1: string]; result: void };
   RemoveSkill: { args: [arg0: string, arg1: string]; result: void };
   ReportClose: { args: [arg0: string]; result: void };
   ReportStart: { args: [arg0: Input<protocol_ReportParams, "job_ids">]; result: protocol_ReportPage };
   RequestUninstall: { args: []; result: void };
   ResolveUnresolvedJob: { args: [arg0: string, arg1: string]; result: protocol_Job };
   RespondConnectRequest: { args: [arg0: string, arg1: string]; result: protocol_ConnectRequestResult };
+  RespondKube: { args: [arg0: string, arg1: boolean]; result: void };
   RespondTerminalRequest: { args: [arg0: string, arg1: string]; result: protocol_TerminalAttachResult };
   RespondWorkspaceAccess: { args: [arg0: string, arg1: string, arg2: boolean]; result: void };
   RevealPrivacyMapping: { args: [arg0: string]; result: core_PrivacyMappingReveal };
@@ -107,6 +119,7 @@ export interface DesktopMethods {
   SaveOutputLogPolicy: { args: [arg0: protocol_OutputLogPolicy]; result: void };
   SaveReport: { args: [arg0: string]; result: string };
   SaveWorkspace: { args: [arg0: Input<core_WorkspaceInput, "name" | "host_ids">]; result: protocol_Workspace };
+  ScaleKube: { args: [arg0: protocol_KubeScaleRequest, arg1: string]; result: protocol_KubeScale };
   SetApprovalGrant: { args: [arg0: string, arg1: number]; result: core_ApprovalGrant };
   SetInspectionGrant: { args: [arg0: string, arg1: (Array<string> | null), arg2: number]; result: core_ApprovalGrant };
   SetLanguage: { args: [arg0: string]; result: void };
@@ -297,6 +310,13 @@ export type sshconn_AgentSocket = {
   "error"?: string;
 };
 
+export type core_ProxyInput = {
+  "command": string;
+  "alias"?: string;
+  "review"?: string;
+  "trust"?: boolean;
+};
+
 export type core_HostBundleResult = {
   "path": string;
   "count": number;
@@ -373,6 +393,8 @@ export type protocol_Host = {
   "private_key_stored"?: boolean;
   "private_key_name"?: string;
   "inspect_allow"?: (Array<string> | null);
+  "proxy_version"?: string;
+  "proxy_trusted"?: boolean;
   "auth_method"?: string;
   "private_key_path"?: string;
   "agent_socket"?: string;
@@ -390,6 +412,26 @@ export type protocol_Host = {
   "policy": string;
   "production": boolean;
   "fingerprint": string;
+};
+
+export type protocol_KubeSource = {
+  "path": string;
+  "context"?: string;
+  "config_digest"?: string;
+  "ca"?: string;
+  "cert"?: string;
+  "key"?: string;
+};
+
+export type protocol_KubeBinding = {
+  "id": string;
+  "workspace_id": string;
+  "context": string;
+  "namespaces": (Array<string> | null);
+  "read_policy": string;
+  "scale_enabled"?: boolean;
+  "terminal_enabled"?: boolean;
+  "log_policy": string;
 };
 
 export type protocol_StartParams = {
@@ -416,6 +458,12 @@ export type core_PrivateKeyInspection = {
   "encrypted": boolean;
   "key_type"?: string;
   "fingerprint"?: string;
+};
+
+export type core_ProxyReview = {
+  "path": string;
+  "args": (Array<string> | null);
+  "digest": string;
 };
 
 export type desktop_InstallResult = {
@@ -470,10 +518,47 @@ export type protocol_Page_wingsh_internal_protocol_Job_ = {
   "next_page_token"?: string;
 };
 
+export type protocol_KubeStreamRequest = {
+  "columns"?: number;
+  "rows"?: number;
+  "workspace_id": string;
+  "id": string;
+  "action": string;
+  "after"?: number;
+  "input"?: string;
+  "sequence"?: number;
+};
+
+export type protocol_KubeStream = {
+  "frame"?: string;
+  "columns"?: number;
+  "rows"?: number;
+  "id": string;
+  "query": protocol_KubeQuery;
+  "caller": string;
+  "state": string;
+  "owner": string;
+  "text"?: string;
+  "next_after": number;
+  "sequence": number;
+  "truncated": boolean;
+  "gap": boolean;
+};
+
 export type sshconn_AgentKey = {
   "fingerprint": string;
   "public_key": string;
   "comment": string;
+};
+
+export type protocol_KubeQuery = {
+  "page_token"?: string;
+  "workspace_id": string;
+  "cluster_id": string;
+  "namespace": string;
+  "resource": string;
+  "pod"?: string;
+  "container"?: string;
 };
 
 export type protocol_OutputPage = {
@@ -500,6 +585,20 @@ export type core_HostBundlePreview = {
   "path": string;
   "digest": string;
   "hosts": (Array<core_HostBundleCandidate> | null);
+};
+
+export type protocol_KubePreview = {
+  "digest": string;
+  "contexts": (Array<protocol_KubeContext> | null);
+};
+
+export type protocol_KubeScaleRequest = {
+  "workspace_id": string;
+  "cluster_id": string;
+  "namespace": string;
+  "deployment": string;
+  "replicas": (number | null);
+  "key": string;
 };
 
 export type privacyconfig_Config = {
@@ -595,6 +694,16 @@ export type protocol_Pulse = {
   "text"?: string;
   "message"?: string;
   "redacted"?: boolean;
+};
+
+export type protocol_KubeResult = {
+  "next_page_token"?: string;
+  "cluster_id": string;
+  "namespace": string;
+  "resource": string;
+  "items": (Array<protocol_KubeResource> | null);
+  "text"?: string;
+  "truncated": boolean;
 };
 
 export type protocol_ReportParams = {
@@ -768,6 +877,8 @@ export type core_SSHImportPreview = {
 };
 
 export type core_HostInput = {
+  "proxy"?: core_ProxyInput;
+  "remove_proxy"?: boolean;
   "allow_ai_auto_connect"?: boolean;
   "inspect_allow"?: (Array<string> | null);
   "workspace_ids"?: (Array<string> | null);
@@ -798,6 +909,19 @@ export type protocol_Workspace = {
   "name": string;
   "local_path"?: string;
   "host_ids": (Array<string> | null);
+};
+
+export type protocol_KubeScale = {
+  "readback"?: string;
+  "id": string;
+  "cluster_id": string;
+  "namespace": string;
+  "deployment": string;
+  "desired": number;
+  "state": string;
+  "before"?: number;
+  "ready"?: number;
+  "converged": boolean;
 };
 
 export type core_ApprovalGrant = {
@@ -1101,6 +1225,19 @@ export type core_HostBundleCandidate = {
   "warnings": (Array<string> | null);
 };
 
+export type protocol_KubeContext = {
+  "name": string;
+  "cluster": string;
+  "user": string;
+  "namespace": string;
+  "server": string;
+  "ca": string;
+  "auth": string;
+  "blocked"?: string;
+  "files"?: (Array<string> | null);
+  "client_fingerprint"?: string;
+};
+
 export type core_SecretBundleItem = {
   "key": string;
   "type": string;
@@ -1195,6 +1332,15 @@ export type core_PrivacyAirlockEvent = {
   "reason"?: string;
 };
 
+export type protocol_KubeResource = {
+  "revision"?: string;
+  "name": string;
+  "state": string;
+  "ready": number;
+  "desired": number;
+  "containers"?: (Array<string> | null);
+};
+
 export type protocol_ConnectRequestItem = {
   "request_id": string;
   "host_id": string;
@@ -1254,6 +1400,8 @@ export type protocol_SFTPEntry = {
 };
 
 export type core_SSHImportCandidate = {
+  "has_proxy"?: boolean;
+  "route_line"?: number;
   "alias": string;
   "address": string;
   "port": number;
@@ -1268,6 +1416,8 @@ export type core_SSHImportCandidate = {
 };
 
 export type protocol_SSHSettings = {
+  "proxy_version"?: string;
+  "proxy_trusted"?: boolean;
   "auth_method"?: string;
   "private_key_path"?: string;
   "agent_socket"?: string;
@@ -1277,6 +1427,8 @@ export type protocol_SSHSettings = {
 };
 
 export type core_Snapshot = {
+  "kube_bindings"?: (Array<protocol_KubeBinding> | null);
+  "pending_kube"?: (Array<protocol_KubeReview> | null);
   "project_secrets": core_SecretOverview;
   "pending_workspace_requests"?: (Array<protocol_WorkspaceAccessRequest> | null);
   "pending_connect_requests"?: (Array<protocol_ConnectRequestItem> | null);
@@ -1377,6 +1529,20 @@ export type redact_MappingContext = {
   "host_id": string;
   "channel": string;
   "source_id": string;
+};
+
+export type protocol_KubeReview = {
+  "id": string;
+  "caller": string;
+  "context": string;
+  "query": protocol_KubeQuery;
+  "action"?: string;
+  "identity"?: string;
+  "deployment"?: string;
+  "before": number;
+  "desired": number;
+  "session"?: string;
+  "expires_at": string;
 };
 
 export type core_SecretOverview = {

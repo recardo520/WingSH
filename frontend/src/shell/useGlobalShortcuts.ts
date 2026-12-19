@@ -256,6 +256,11 @@ export function useGlobalShortcuts({ setSidebarOpen }: GlobalShortcutDeps): void
           return;
         }
         case "close-active": {
+          if(nav.mainView==="cluster"){
+            event.preventDefault();
+            nav.closeCluster(nav.clusterId);
+            return;
+          }
           const activeSession = resolveActiveSession(
             nav.mainView,
             sess.sessions,

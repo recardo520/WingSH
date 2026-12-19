@@ -32,7 +32,8 @@ export function parseSSHCommand(raw: string): {
   jump?: string;
 } | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  // Quick paste must not turn a proxy route into a direct connection.
+  if (!trimmed || /proxy(command|jump)\s*[=\s]/i.test(trimmed)) return null;
   const tokens = trimmed.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g)?.map((t) =>
     t.replace(/^["']|["']$/g, ""),
   );

@@ -26,7 +26,7 @@ func TestSafeSubsetFirstValuesAndNegation(t *testing.T) {
 			t.Fatal("unsupported accepted")
 		}
 	}
-	c, e = Parse("Host app\n ProxyCommand touch /tmp/never\n", "/home/test", "u")
+	c, e = Parse("Host app\n ProxyCommand helper %h | other\n", "/home/test", "u")
 	if e != nil || len(c) != 1 || c[0].Supported {
 		t.Fatal(c, e)
 	}

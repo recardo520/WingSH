@@ -249,3 +249,36 @@ func (m *Model) checkpoint() {
 	m.recorder(protocol.TerminalEvent{}, &screen)
 	m.recordBytes = 0
 }
+
+// NewDisplay retains a bounded main-screen history for projected desktop
+// displays. Parser-generated replies must never become user input.
+func NewDisplay(columns, rows int) (*Model, error) {
+	m, err := NewReplay(columns, rows)
+	if err != nil {
+		return nil, err
+	}
+	m.vt.SetScrollbackSize(300)
+	return m, nil
+}
+
+// Display reads cells, styles and history at one sequence. SnapshotANSI
+// includes incomplete control strings and must not cross the privacy boundary.
+func (m *Model) Display(after uint64, desktop bool) (protocol.TerminalScreen, string, []string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if desktop && after != 0 && after == m.seq {
+		return protocol.TerminalScreen{AppliedThrough: m.seq}, "", nil
+	}
+	s := m.snapshotLocked()
+	s.ANSI = ""
+	if !desktop {
+		return s, "", nil
+	}
+	var history []string
+	if !s.Alternate {
+		for _, line := range m.vt.Scrollback().Lines() {
+			history = append(history, strings.TrimRight(line.String(), " "))
+		}
+	}
+	return s, m.vt.Render(), history
+}

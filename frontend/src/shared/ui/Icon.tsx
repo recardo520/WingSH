@@ -2,6 +2,9 @@
 import type { ReactNode } from "react";
 
 const paths = {
+  cluster: (<>
+    <path d="M12 2 21 7v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M8 4.5l9 5"/>
+  </>),
   terminal: (
     <>
       <path d="m5 7 5 5-5 5" />

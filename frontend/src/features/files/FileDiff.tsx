@@ -230,7 +230,7 @@ export function FileDiff({ detail }: { detail: Detail }) {
   if (file.project_secret) {
     const review = detail.secret_review;
     return <section className="insp-sec">
-      <strong>{t("项目机密写入", "Project secret write")}</strong>
+      <strong>{t("项目保险库 · 写入", "Project Vault · Write")}</strong>
       {review ? <>
         <p>{workspace ?? review.workspace} / {review.environment} · {review.overwrite ? t("更新已有文件", "Update existing file") : t("新建文件", "Create file")} · {review.mode.toString(8).padStart(4, "0")}</p>
         <code style={{ overflowWrap: "anywhere" }}>{review.path}</code>

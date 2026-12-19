@@ -86,6 +86,11 @@ func (c *Core) openNew(host string, gui, force bool) (protocol.Connection, error
 	}
 	// Gates freeze endpoints; local credential decryption occurs only after access/reuse checks.
 	c.mu.Unlock()
+	program, proxyErr := c.savedProxy(h)
+	if proxyErr != nil {
+		c.mu.Lock()
+		return protocol.Connection{}, proxyErr
+	}
 	credentialErrors := c.loadConnectionCredentials(host)
 	privateKeys, privateKeyErrors := c.loadConnectionPrivateKeys(host)
 	for id, pkErr := range privateKeyErrors {
@@ -143,6 +148,7 @@ func (c *Core) openNew(host string, gui, force bool) (protocol.Connection, error
 		}
 	}
 	options := c.authenticationOptions(ctx, lc, h, c.hostState.passwords[h.ID], privateKeys[h.ID])
+	options.Proxy = program
 	if h.JumpHostID != "" {
 		jump := c.hostState.hosts[h.JumpHostID]
 		options.Jump = &sshconn.JumpConfig{Host: jump, Auth: c.authenticationOptions(ctx, lc, jump, c.hostState.passwords[jump.ID], privateKeys[jump.ID])}

@@ -94,6 +94,22 @@ export function translateRiskMessage(message: string, locale: Locale = getLocale
 }
 
 const EXACT_BACKEND_MESSAGES: Record<string, string> = {
+  "请先填写目标地址、端口和用户": "Enter the destination address, port and user first.",
+  "代理程序必须是可执行的普通文件（最大 512 MiB）": "Choose a regular executable file up to 512 MiB.",
+  "Windows 代理仅支持本机 .exe 程序，请使用绝对路径或系统程序名": "Use a local .exe with an absolute path or a system program name.",
+  "未找到代理程序，请使用绝对路径": "Proxy program not found. Use an absolute path.",
+  "请在主机设置中核对并信任本机代理程序": "Review and trust the local proxy in host settings.",
+  "请在主机设置中核对本机代理程序及参数": "Review the local program and its arguments in host settings.",
+  "代理程序或目标已变化，请在主机设置中重新确认": "The proxy or destination has changed. Review it again in host settings.",
+  "代理程序已变化，请在主机设置中重新确认": "The proxy binary changed. Review it again in host settings.",
+  "代理配置缺失或无法解密，请在主机设置中重新配置": "The proxy configuration is missing or unreadable. Reconfigure it in host settings.",
+  "本机代理启动失败，请检查程序及权限": "Failed to start the local proxy. Check the program and permissions.",
+  "ProxyCommand 仅支持独立程序与参数，不支持 Shell、变量或重定向": "Use a standalone program and arguments, without shell syntax, variables or redirects.",
+  "ProxyCommand 参数禁止包含凭据，请使用代理工具的凭据管理": "Do not put credentials in proxy arguments. Use your proxy tool’s credential manager.",
+  "ProxyCommand 仅支持 %h、%p、%r、%n 和 %%": "ProxyCommand only supports %h, %p, %r, %n and %%.",
+  "ProxyCommand 目标或原始别名缺失或无效": "Missing or invalid ProxyCommand destination or original alias.",
+  "配置文件移除了代理，请先在主机表单手动确认新的连接方式": "This config removes the proxy. Confirm the new route in host settings first.",
+  "当前系统尚不支持安全启动代理": "Safe proxy launch is not yet supported on this platform.",
   "此会话的旧项目绑定需要由本机 CLI 重新核验目录": "This session’s existing workspace binding must be reverified by the local CLI.",
   "请求目录与本机调用进程的真实目录不一致；未创建或更改项目绑定": "The reported directory does not match the local caller’s actual directory. The workspace binding was not created or changed.",
   "无法核验本机调用进程的真实目录；请使用匹配的本机 WingSH CLI 并检查进程访问权限": "Cannot verify the local caller’s actual directory. Use a matching local WingSH CLI and check process access permissions.",
@@ -106,7 +122,7 @@ const EXACT_BACKEND_MESSAGES: Record<string, string> = {
   "项目关联主机已变化，请重新读取": "Workspace hosts have changed. Read again.",
   "项目授权已变化，请重新读取": "Workspace authorization has changed. Read again.",
   "请先在「AI 审批」处理待审批的机密写入申请": "Review pending secret writes in AI Approvals first.",
-  "请先在「隐私 → 项目机密」撤销主机授权或删除项目机密": "Revoke host access or delete the secrets in Privacy → Project secrets first.",
+  "请先在「隐私 → 项目保险库」撤销主机授权或删除相关机密": "Revoke host access or delete the secrets in Privacy → Project Vault first.",
   "项目访问请求已达上限": "Too many workspace access requests.",
   "项目请求与 AI 会话身份不匹配": "Workspace access request does not match this AI session.",
 

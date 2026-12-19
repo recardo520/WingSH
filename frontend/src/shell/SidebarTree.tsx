@@ -1,3 +1,4 @@
+import { AddConnectionMenu } from "../features/hosts/AddConnectionMenu";
 import { Icon } from "../shared/ui/Icon";
 import appIconUrl from "../shared/assets/wingsh-icon.svg";
 import { isMac } from "../api";
@@ -18,7 +19,6 @@ export function SidebarTree(props: SidebarTreeProps) {
     open,
     onToggleOpen,
     searchRef,
-    onAddHost,
     onOpenWorkspaces,
     onStartResize,
     resizing,
@@ -44,22 +44,23 @@ export function SidebarTree(props: SidebarTreeProps) {
         <button
           type="button"
           className="sb-brand"
-          title={t("返回主机库", "Go to Host Library")}
+          title={t("返回连接库", "Go to Connection Library")}
           onClick={openLibrary}
         >
           <img className="sb-brand-icon" src={appIconUrl} width={20} height={20} alt="" aria-hidden="true" />
           <span>WingSH</span>
         </button>
         <div className="sb-top-actions">
-          <button
-            type="button"
-            className="tb-icon"
-            aria-label={t("添加主机", "Add host")}
-            title={t("添加主机", "Add host")}
-            onClick={() => onAddHost(activeWorkspaceId || undefined)}
-          >
-            <Icon name="serverPlus" />
-          </button>
+          <AddConnectionMenu onAdd={(kind) => props.onAddConnection(activeWorkspaceId??"", kind)}>
+            <button
+              type="button"
+              className="tb-icon"
+              aria-label={t("添加连接", "Add connection")}
+              title={t("添加连接", "Add connection")}
+           >
+              <Icon name="serverPlus" />
+            </button>
+          </AddConnectionMenu>
           <button
             type="button"
             className="tb-icon"
@@ -182,7 +183,7 @@ export function SidebarTree(props: SidebarTreeProps) {
                   ? t("筛选待办事项…", "Filter inbox…")
                   : viewMode === "activity"
                     ? t("筛选动态或任务…", "Filter activity or jobs…")
-                    : t("筛选项目或主机…", "Filter workspaces or hosts…")
+                    : t("筛选项目或连接…", "Filter projects or connections…")
               }
               value={query}
               onChange={(e) => setQuery(e.target.value)}

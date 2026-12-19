@@ -109,7 +109,7 @@ let log='',ready=false;server.stdout.on('data',b=>{log+=b;ready ||= b.toString()
  for(const key of ['Enter','Escape'])await search.dispatchEvent('keydown',{key,isComposing:true,keyCode:229,bubbles:true,cancelable:true});
  assert.equal(await palette.isVisible(),true);await page.keyboard.press('Escape');await palette.waitFor({state:'detached'});
  // The status button toggles both directions; Escape must leave the dock open.
- const footer=page.locator('.status-footer');const connButton=footer.getByRole('button',{name:/^[0-9]+ 连接$/});await connButton.click();await page.locator('.popover-menu').waitFor();await connButton.click();assert.equal(await page.locator('.popover-menu').count(),0);
+ const footer=page.locator('.status-footer');const connButton=footer.getByRole('button',{name:/^[0-9]+ SSH 连接$/});await connButton.click();await page.locator('.popover-menu').waitFor();await connButton.click();assert.equal(await page.locator('.popover-menu').count(),0);
  // Global shortcut listener stays bound once across repeated snapshot refreshes and sidebar toggles.
  await page.evaluate(()=>{
   const stats={add:0,remove:0};window.__keydownChurn=stats;
@@ -160,8 +160,8 @@ let log='',ready=false;server.stdout.on('data',b=>{log+=b;ready ||= b.toString()
  await page.waitForFunction(()=>window.auditFixture.calls.filter(c=>c.method==='Approve').length===2);
  // Connection & grant controls live directly inside the right Inspector dock.
  await page.evaluate(()=>{window.auditFixture.connections=[{id:'c-h1',host_id:'h1',state:'ready'}];window.auditFixture.emit()});
- await page.getByRole('button',{name:'主机库',exact:true}).click();
- await page.locator('[aria-label="主机库"]').getByRole('button',{name:'审查主机一 更多操作',exact:true}).click();
+ await page.getByRole('button',{name:'连接库',exact:true}).click();
+ await page.locator('[aria-label="连接库"]').getByRole('button',{name:'审查主机一 更多操作',exact:true}).click();
  await page.locator('.popover-menu').getByRole('button',{name:'连接与授权',exact:true}).click();
  const insp=page.getByRole('complementary',{name:'主机与会话检查器'});await insp.waitFor();
  await insp.getByText('限时免确认',{exact:true}).click();
@@ -169,7 +169,7 @@ let log='',ready=false;server.stdout.on('data',b=>{log+=b;ready ||= b.toString()
  const toast=page.locator('.toast-stack');await toast.getByText('已授予 15 分钟临时免确认',{exact:true}).waitFor();
  // Toast renders above native modal dialogs without stealing modal focus.
  await insp.getByRole('button',{name:'关闭检查器',exact:true}).click();
- await page.locator('[aria-label="主机库"]').getByRole('button',{name:'审查主机一 更多操作',exact:true}).click();
+ await page.locator('[aria-label="连接库"]').getByRole('button',{name:'审查主机一 更多操作',exact:true}).click();
  await page.locator('.popover-menu').getByRole('button',{name:'文件管理 (SFTP)',exact:true}).click();
  const filesTab=session().locator('[aria-label="审查主机一 文件"]');
  await filesTab.getByText('fixture.conf',{exact:true}).waitFor();

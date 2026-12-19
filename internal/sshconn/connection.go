@@ -128,9 +128,18 @@ func DialWithOptions(ctx context.Context, h protocol.Host, options AuthOptions) 
 	var raw net.Conn
 	var jump *ssh.Client
 	var err error
-	if options.Jump != nil {
+	switch {
+	case h.ProxyVersion != "" || options.Proxy != nil || h.ProxyTrusted:
+		if !strings.HasPrefix(h.ProxyVersion, "proxy1_") || options.Proxy == nil || h.JumpHostID != "" || options.Jump != nil {
+			return nil, errors.New("缺少已确认的代理配置，已停止连接")
+		}
+		raw, err = options.Proxy.start(ctx, h)
+	case options.Jump != nil:
+		if options.Jump.Host.ProxyVersion != "" || options.Jump.Host.ProxyTrusted {
+			return nil, errors.New("代理主机不能用作跳板机")
+		}
 		raw, jump, err = rawThroughJump(ctx, options.Jump, address)
-	} else {
+	default:
 		raw, err = (&net.Dialer{}).DialContext(ctx, "tcp", address)
 	}
 	if err != nil {

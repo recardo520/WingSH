@@ -1,3 +1,5 @@
+import { KubeConnection } from "../kube/KubeConnection";
+import { AddConnectionMenu } from "./AddConnectionMenu";
 import { useMemo, useState } from "react";
 import {
   authMethodLabel,
@@ -27,14 +29,14 @@ import {
 
 export function HostLibraryTab({
   visible,
-  onAddHost,
+  onAddConnection,
   onEditHost,
   onOpenHostInspector,
   onOpenWorkspaces,
   onOpenSettings,
 }: {
   visible: boolean;
-  onAddHost: () => void;
+  onAddConnection: (kind: "ssh" | "kube") => void;
   onAddViaJump?: (jump: Host) => void;
   onEditHost: (host: Host) => void;
   onOpenHostInspector: (host: Host) => void;
@@ -66,7 +68,7 @@ export function HostLibraryTab({
   const { focusOrOpenHost } = useSessionActions();
 
   const [search, setSearch] = useState("");
-  const [scope, setScope] = useState<"all" | "connected" | "production">("all");
+  const [scope, setScope] = useState<"all" | "connected" | "production" | "clusters" | "ssh">("all");
 
   const allHosts = snapshot?.hosts ?? [];
   const hosts = useMemo(() => {
@@ -75,6 +77,17 @@ export function HostLibraryTab({
     return allHosts.filter((h) => set.has(h.id));
   }, [allHosts, activeWorkspace, activeWorkspaceId]);
   const connections = snapshot?.connections ?? [];
+  const openCluster = useNavigationStore((s) => s.openCluster);
+  const projects = new Map(snapshot?.workspaces?.map((ws) => [ws.id, ws.name]));
+  const clusters = (snapshot?.kube_bindings ?? []).filter(
+    (b) => projects.has(b.workspace_id) && (!activeWorkspaceId || b.workspace_id === activeWorkspace?.id),
+  );
+  const total = hosts.length + clusters.length;
+  const query = search.trim().toLocaleLowerCase();
+  const clusterRows = scope === "all" || scope === "clusters"
+    ? clusters.filter((b) => ["Kubernetes", "k8s", b.context, b.id, projects.get(b.workspace_id), ...(b.namespaces ?? [])]
+        .some((value) => value?.toLocaleLowerCase().includes(query)))
+    : [];
 
   const readySet = useMemo(() => {
     const s = new Set<string>();
@@ -101,46 +114,62 @@ export function HostLibraryTab({
   }, [snapshot?.authentication, connections]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase();
+    if (scope === "clusters") return [];
     return hosts.filter((h) => {
       if (scope === "connected" && !readySet.has(h.id)) return false;
       if (scope === "production" && !h.production) return false;
-      if (!q) return true;
-      return `${h.name} ${h.user}@${h.address}:${h.port}`.toLocaleLowerCase().includes(q);
+      if (!query) return true;
+      return `${h.name} ${h.user}@${h.address}:${h.port}`.toLocaleLowerCase().includes(query);
     });
-  }, [hosts, scope, readySet, search]);
+  }, [hosts, scope, readySet, query]);
 
+  const [selectedClusterId, setSelectedClusterId] = useState("");
+  const clusterSelected = clusterRows.find(b => b.id === selectedClusterId);
+  function selectHost(id: string) {
+    setSelectedClusterId("");
+    setSelectedHostForLibrary(id);
+  }
   const selected = useMemo(
     () => filtered.find((h) => h.id === selectedHostForLibrary) ?? filtered[0],
     [filtered, selectedHostForLibrary],
   );
 
   return (
-    <div className="page-wrap host-library" hidden={!visible} aria-label={t("主机库", "Host Library")}>
+    <div className="page-wrap host-library" hidden={!visible} aria-label={t("连接库", "Connection Library")}>
       <div className="page-head">
         <div className="page-tools">
-          <h1 className="page-title">{t("主机库", "Host Library")}</h1>
+          <h1 className="page-title">{t("连接库", "Connection Library")}</h1>
           <div className="sb-filter-box">
             <Icon name="search" className="sm" />
             <input
-              aria-label={t("筛选主机", "Filter hosts")}
-              placeholder={t("筛选名称、地址或用户…", "Filter by name, address, or user…")}
+              aria-label={t("筛选连接", "Filter connections")}
+              placeholder={t("名称、地址、用户或命名空间…", "Name, address, user or namespace…")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="seg" role="group" aria-label={t("主机筛选", "Host filters")}>
+          <div className="seg" role="group" aria-label={t("连接筛选", "Connection filters")}>
             <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>
               {activeWorkspace
-                ? t("本项目全部 ({count})", "In project ({count})", { count: hosts.length })
-                : t("全部 ({count})", "All ({count})", { count: hosts.length })}
+                ? t("本项目全部 ({count})", "In project ({count})", { count: total })
+                : t("全部 ({count})", "All ({count})", { count: total })}
             </button>
-            <button type="button" aria-pressed={scope === "connected"} onClick={() => setScope("connected")}>
+            {(clusters.length > 0 || scope === "clusters" || scope === "ssh") && (<>
+              <button type="button" aria-pressed={scope === "ssh" || scope === "connected" || scope === "production"} onClick={() => setScope("ssh")}>
+                SSH ({hosts.length})
+              </button>
+              <button type="button" aria-pressed={scope === "clusters"} onClick={() => setScope("clusters")}>
+                Kubernetes ({clusters.length})
+              </button>
+            </>)}
+          </div>
+          <div className="seg" role="group" aria-label={t("SSH 状态筛选","SSH status filters")}>
+            <button type="button" aria-pressed={scope === "connected"} onClick={() => setScope(scope === "connected" ? "all" : "connected")}>
               {t("已连接 ({count})", "Connected ({count})", {
                 count: hosts.filter((h) => readySet.has(h.id)).length,
               })}
             </button>
-            <button type="button" aria-pressed={scope === "production"} onClick={() => setScope("production")}>
+            <button type="button" aria-pressed={scope === "production"} onClick={() => setScope(scope === "production" ? "all" : "production")}>
               {t("生产 ({count})", "Production ({count})", {
                 count: hosts.filter((h) => h.production).length,
               })}
@@ -162,34 +191,36 @@ export function HostLibraryTab({
                 className="link-btn"
                 onClick={() => setActiveWorkspaceId("")}
               >
-                {t("切换到全部主机", "Show all hosts")}
+                {t("切换到全部连接", "Show all connections")}
               </button>
             </div>
           )}
           <button type="button" className="btn" data-tour="host-transfer" onClick={() => onOpenSettings("transfer")}>
             {t("导入与导出", "Import & Export")}
           </button>
-          <button type="button" className="btn primary" data-tour="add-host" onClick={onAddHost}>
-            <Icon name="serverPlus" />
-            <span>{t("添加主机", "Add Host")}</span>
-          </button>
+          <AddConnectionMenu onAdd={onAddConnection}>
+            <button type="button" className="btn primary" data-tour="add-host">
+              <Icon name="serverPlus" />
+              <span>{t("添加连接", "Add connection")}</span>
+            </button>
+          </AddConnectionMenu>
         </div>
       </div>
 
-      {!filtered.length ? (
+      {!filtered.length && !clusterRows.length ? (
         <EmptyState
           icon="server"
           title={
-            hosts.length
-              ? t("没有匹配的主机", "No matching hosts")
+            total
+              ? t("没有匹配的连接", "No matching connections")
               : activeWorkspace && allHosts.length > 0
-                ? t("项目「{name}」暂未关联主机", "No hosts linked to \"{name}\"", {
+                ? t("项目「{name}」暂无连接", "No connections linked to \"{name}\"", {
                     name: activeWorkspace.name,
                   })
                 : t("开始使用 WingSH", "Get Started with WingSH")
           }
           action={
-            hosts.length ? (
+            total ? (
               <button
                 type="button"
                 className="btn"
@@ -209,22 +240,26 @@ export function HostLibraryTab({
                 >
                   {t("关联已有主机", "Link existing hosts")}
                 </button>
-                <button type="button" className="btn" onClick={onAddHost}>
-                  {t("添加主机", "Add Host")}
-                </button>
+                <AddConnectionMenu onAdd={onAddConnection}>
+                  <button type="button" className="btn">
+                    {t("添加连接", "Add connection")}
+                  </button>
+                </AddConnectionMenu>
                 <button
                   type="button"
                   className="btn"
                   onClick={() => setActiveWorkspaceId("")}
                 >
-                  {t("查看全部主机", "Show all hosts")}
+                  {t("查看全部连接", "Show all connections")}
                 </button>
               </>
             ) : (
               <>
-                <button type="button" className="btn primary" onClick={onAddHost}>
-                  {t("添加主机", "Add Host")}
-                </button>
+                <AddConnectionMenu onAdd={onAddConnection}>
+                  <button type="button" className="btn primary">
+                    {t("添加连接", "Add connection")}
+                  </button>
+                </AddConnectionMenu>
                 <button
                   type="button"
                   className="btn"
@@ -239,25 +274,25 @@ export function HostLibraryTab({
             )
           }
         >
-          {hosts.length ? (
+          {total ? (
             t("换一个关键词或筛选范围。", "Try a different keyword or filter.")
           ) : activeWorkspace && allHosts.length > 0 ? (
             t(
-              "该项目尚未关联主机，可以关联已有主机或直接新增一台。",
-              "This project has no hosts yet. Link existing hosts or add a new one.",
+              "可以关联已有主机，或添加 SSH 服务器和 Kubernetes 集群。",
+              "Link existing hosts or add an SSH server or Kubernetes cluster.",
             )
           ) : (
             t(
-              "添加服务器，让 AI 按主机权限自动执行或提交审批。凭据保留在本机，输出按隐私设置保护。",
-              "Add a server and let AI run tasks automatically or request approval according to host permissions. Credentials stay on your device, and output follows your privacy settings.",
+              "添加 SSH 服务器或 Kubernetes 集群，按项目设置 AI 操作权限。凭据保留在本机，输出按隐私设置保护。",
+              "Add an SSH server or Kubernetes cluster and set AI permissions per project. Credentials stay on your device, and output follows your privacy settings.",
             )
           )}
         </EmptyState>
       ) : (
         <div className="lib-layout">
-          <div className="lib-table" role="region" aria-label={t("主机列表", "Host list")}>
+          <div className="lib-table" role="region" aria-label={t("连接列表", "Connection list")}>
             <div className="lib-row head" aria-hidden="true">
-              <span>{t("主机", "Host")}</span>
+              <span>{t("连接", "Connection")}</span>
               <span>{t("连接状态", "Status")}</span>
               <span className="lib-col-jump">{t("链路", "Route")}</span>
               <span>{t("AI 策略", "AI Policy")}</span>
@@ -266,17 +301,18 @@ export function HostLibraryTab({
             {filtered.map((h) => {
               const conn = connectionForHost(connections, h.id);
               const state = conn?.state ?? "closed";
-              const isSel = selected?.id === h.id;
+              const isSel = !clusterSelected && selected?.id === h.id;
               const rowBusy = isHostBusy(h.id, conn?.id);
               const rowTrust = trustHostSet.has(h.id);
               const rowMfa = mfaHostSet.has(h.id);
               const address = `${h.user}@${h.address}${h.port !== 22 ? `:${h.port}` : ""}`;
+              const proxyRoute = h.proxy_version ? (h.proxy_trusted ? "ProxyCommand" : t("代理待确认", "Review proxy")) : undefined;
               const jump = h.jump_host_id ? hostMap.get(h.jump_host_id)?.name ?? t("跳板机不可用", "Jump host unavailable") : undefined;
               return (
                 <div
                   key={h.id}
                   className={`lib-row ${isSel ? "selected" : ""}`}
-                  onClick={() => setSelectedHostForLibrary(h.id)}
+                  onClick={() => selectHost(h.id)}
                   onDoubleClick={() => focusOrOpenHost(h, false)}
                 >
                   <button
@@ -284,7 +320,7 @@ export function HostLibraryTab({
                     className="lib-cell-main lib-row-select"
                     aria-pressed={isSel}
                     title={t("单击选中，双击打开会话", "Click to select, double-click to open session")}
-                    onClick={() => setSelectedHostForLibrary(h.id)}
+                    onClick={() => selectHost(h.id)}
                     onDoubleClick={(e) => {
                       e.stopPropagation();
                       focusOrOpenHost(h, false);
@@ -299,13 +335,14 @@ export function HostLibraryTab({
                       <span className="mono lib-address" title={address}>{address}</span>
                       <span>{authMethodLabel(h.auth_method)}</span>
                     </span>
+                    {proxyRoute && <span className="lib-inline-route">{proxyRoute}</span>}
                     {jump && <span className="lib-inline-route">{t("经 {jump}", "Via {jump}", { jump })}</span>}
                   </button>
                   <div>
                     <ConnectionStateLabel state={state} />
                   </div>
-                  <div className="lib-col-jump" title={jump}>
-                    {jump ?? t("直连", "Direct")}
+                  <div className="lib-col-jump" title={proxyRoute ?? jump}>
+                    {proxyRoute ?? jump ?? t("直连", "Direct")}
                   </div>
                   <div data-tour={isSel ? "host-policy" : undefined} className="lib-policy">
                     {labels[h.policy]}
@@ -374,6 +411,35 @@ export function HostLibraryTab({
                       { label: t("连接与授权", "Connection & Access"), icon: "shield", onSelect: () => onOpenHostInspector(h) },
                       { label: t("配置主机", "Edit Host"), icon: "edit", onSelect: () => onEditHost(h) },
                     ]} />
+                  </div>
+                </div>
+              );
+            })}
+            {clusterRows.map((b) => {
+              const duplicate = clusters.some(other => other.id !== b.id && other.context === b.context);
+              const info = [projects.get(b.workspace_id), b.namespaces?.join(", "), duplicate && b.id.slice(-6)].filter(Boolean).join(" · ");
+              return (
+                <div key={b.id} className={clusterSelected?.id===b.id?"lib-row selected":"lib-row"} onClick={() => setSelectedClusterId(b.id)} onDoubleClick={()=>openCluster(b.id)}>
+                  <button className="lib-cell-main lib-row-select" type="button" aria-pressed={clusterSelected?.id===b.id} title={t("单击选中，双击打开集群","Click to select, double-click to open cluster")}>
+                    <Icon name="cluster" className="lg lib-host-icon" />
+                    <span className="lib-host-title">
+                      <span className="lib-cell-name" title={b.context}>{b.context}</span>
+                    </span>
+                    <span className="lib-host-meta">
+                      <span className="lib-address" title={info}>{info}</span>
+                    </span>
+                    <span className="lib-inline-route">Kubernetes</span>
+                  </button>
+                  <span>{t("按需连接", "On demand")}</span>
+                  <span className="lib-col-jump">Kubernetes</span>
+                  <div className="lib-policy">
+                    <div>{t("查询", "Read")} · {labels[b.read_policy]}</div>
+                    <div>{t("日志", "Logs")} · {labels[b.log_policy]}</div>
+                    <div>{t("扩缩容","Scale")} {b.scale_enabled?t("开","On"):t("关","Off")} · {t("终端","Shell")} {b.terminal_enabled?t("开","On"):t("关","Off")}</div>
+                  </div>
+                  <div className="lib-actions" onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
+                    <button type="button" className="btn sm" onClick={()=>openCluster(b.id)}>{t("打开集群", "Open cluster")}</button>
+                    <KubeConnection binding={b}/>
                   </div>
                 </div>
               );

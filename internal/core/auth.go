@@ -650,14 +650,17 @@ func validateSSHSettings(s protocol.SSHSettings, id string, hosts map[string]pro
 	if s.ChannelBudget != 0 && (s.ChannelBudget < 2 || s.ChannelBudget > 64) {
 		return protocol.Fail("INVALID_ARGUMENT", "通道预算必须为 2–64")
 	}
+	if (s.ProxyVersion != "" && (!strings.HasPrefix(s.ProxyVersion, "proxy1_") || s.JumpHostID != "")) || (s.ProxyTrusted && s.ProxyVersion == "") {
+		return protocol.Fail("INVALID_ARGUMENT", "代理连接配置无效或与跳板机冲突")
+	}
 	if s.JumpHostID != "" {
 		jump, ok := hosts[s.JumpHostID]
-		if !ok || jump.ID == id || jump.JumpHostID != "" {
+		if !ok || jump.ID == id || jump.JumpHostID != "" || jump.ProxyVersion != "" {
 			return protocol.Fail("INVALID_ARGUMENT", "跳板必须是已配置的另一台主机，仅支持单跳")
 		}
 	}
 	for _, h := range hosts {
-		if h.JumpHostID == id && s.JumpHostID != "" {
+		if h.JumpHostID == id && (s.JumpHostID != "" || s.ProxyVersion != "") {
 			return protocol.Fail("INVALID_ARGUMENT", "被用作跳板的主机不能再配置跳板")
 		}
 	}

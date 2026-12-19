@@ -196,12 +196,18 @@ func (c *Core) SSHImportApply(name, digest string, aliases []string) ([]SSHImpor
 		}
 		source := store.SSHSource{Path: preview.Path, Alias: alias}
 		in := HostInput{ID: candidate.ExistingID, Name: alias, Address: candidate.Address, Port: candidate.Port, User: candidate.User, Policy: "confirm", SSH: &ssh, SSHSource: &source}
+		if candidate.HasProxy {
+			in.Proxy = &ProxyInput{Command: candidate.ProxyCommand, Alias: alias}
+		}
 		if in.ID != "" {
 			c.mu.Lock()
 			old, ok := c.hostState.hosts[in.ID]
 			c.mu.Unlock()
 			if !ok {
 				return fail("已导入主机不存在")
+			}
+			if old.ProxyVersion != "" && !candidate.HasProxy {
+				return fail("配置文件移除了代理，请先在主机表单手动确认新的连接方式")
 			}
 			in.Name = old.Name
 			in.Policy = old.Policy

@@ -6,6 +6,7 @@ import { HostConnectionTestButton, HostConnectionTestTray } from "./HostConnecti
 
 import { useHostForm, type HostFormProps } from "./useHostForm";
 import { HostConnectionFields } from "./HostConnectionFields";
+import { ProxyFields } from "./ProxyFields";
 import { HostAuthenticationFields } from "./HostAuthenticationFields";
 import { HostPermissionFields } from "./HostPermissionFields";
 import { HostAdvancedFields } from "./HostAdvancedFields";
@@ -99,6 +100,7 @@ export function HostFormSheet(props: HostFormProps) {
         }}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (model.connectionMode === "proxy" && model.proxy.loading) return;
           setBusy(true);
           setError("");
           setConfirmDiscard(false);
@@ -168,6 +170,11 @@ export function HostFormSheet(props: HostFormProps) {
 
           {/* Section 2: Authentication */}
           <HostAuthenticationFields model={model} />
+          {model.connectionMode === "proxy" && (
+            <section className="host-section">
+              <ProxyFields proxy={model.proxy} busy={busy} />
+            </section>
+          )}
 
           {/* Section 3: AI permissions & safety */}
           <HostPermissionFields model={model} />
@@ -274,7 +281,7 @@ export function HostFormSheet(props: HostFormProps) {
           >
             {t("取消", "Cancel")}
           </button>
-          <button type="submit" className="btn primary" disabled={busy}>
+          <button type="submit" className="btn primary" disabled={busy || (model.connectionMode === "proxy" && model.proxy.loading)}>
             {busy ? t("保存中…", "Saving…") : t("保存主机", "Save Host")}
           </button>
         </div>

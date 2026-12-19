@@ -225,7 +225,7 @@ export function SidebarHostRow({ model, scopeKey, h }: {
                 <span>{t("查看服务器状态", "Server status")}</span>
               </ContextMenu.Item>
               <ContextMenu.Separator className="popover-sep" />
-              {!h.jump_host_id && (
+              {!h.jump_host_id && !h.proxy_version && (
                 <ContextMenu.Item
                   className="popover-item"
                   onSelect={() => {

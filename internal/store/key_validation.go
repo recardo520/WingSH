@@ -35,6 +35,8 @@ func ValidateEncryptionKey(dir string, aead cipher.AEAD) error {
 		{"app_privacy", "allow_cipher", `SELECT allow_cipher,'privacy:allow' FROM app_privacy WHERE length(allow_cipher)>0 LIMIT 1`},
 		{"jobs", "script_cipher", `SELECT script_cipher,id||':'||json_extract(CAST(body AS TEXT),'$.execution_digest') FROM jobs WHERE length(script_cipher)>0 LIMIT 1`},
 		{"file_changes", "body_cipher", `SELECT body_cipher,'file-change:'||id FROM file_changes WHERE length(body_cipher)>0 LIMIT 1`},
+		{"kube_bindings", "config_cipher", `SELECT config_cipher,'kube:'||workspace_id||':'||id FROM kube_bindings LIMIT 1`},
+		{"host_proxies", "config_cipher", `SELECT config_cipher,'host-proxy:'||host_id||':'||version FROM host_proxies LIMIT 1`},
 		{"host_credentials", "secret_cipher", `SELECT secret_cipher,'host-secret:'||host_id FROM host_credentials WHERE length(secret_cipher)>0 LIMIT 1`},
 		{"host_credentials", "private_key_cipher", `SELECT private_key_cipher,'host-private-key:'||host_id FROM host_credentials WHERE length(private_key_cipher)>0 LIMIT 1`},
 	} {

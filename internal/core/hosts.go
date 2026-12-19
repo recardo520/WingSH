@@ -29,6 +29,8 @@ type hostRuntime struct {
 }
 
 type HostInput struct {
+	Proxy              *ProxyInput           `json:"proxy,omitempty"`
+	RemoveProxy        bool                  `json:"remove_proxy,omitempty"`
 	AllowAIAutoConnect *bool                 `json:"allow_ai_auto_connect,omitempty"`
 	SSHSource          *store.SSHSource      `json:"-"`
 	InspectAllow       *[]string             `json:"inspect_allow,omitempty"`
@@ -173,6 +175,13 @@ func (c *Core) SaveHost(in HostInput) (protocol.Host, error) {
 		return h, protocol.Fail("INVALID_ARGUMENT", "修改连接目标（地址、端口或用户）会清除旧凭据，请重新选择私钥文件或粘贴私钥内容")
 	}
 	willHaveStoredKey := h.AuthMethod == "private_key" && (privateKeyInput != "" || (!in.ClearPrivateKey && !targetChanged && exists && old.PrivateKeyStored && !pathChanged))
+	c.mu.Unlock()
+	proxyData, _, err := c.prepareProxy(in, old, &h, false)
+	c.mu.Lock()
+	defer clear(proxyData)
+	if err != nil {
+		return h, err
+	}
 	if err := validateSSHSettings(h.SSHSettings, h.ID, c.hostState.hosts, willHaveStoredKey); err != nil {
 		return h, err
 	}
@@ -266,7 +275,10 @@ func (c *Core) SaveHost(in HostInput) (protocol.Host, error) {
 	if resetPassword {
 		h.CredentialStatus = "none"
 	}
-	err = c.db.SaveHostWithCredentials(h, in.WorkspaceIDs, in.SSHSource, &store.HostCredentialMutation{PrivateKey: pkMutation, ClearSecret: resetPassword})
+	err = c.db.SaveHostWithCredentials(h, in.WorkspaceIDs, in.SSHSource, &store.HostCredentialMutation{
+		PrivateKey: pkMutation, ClearSecret: resetPassword,
+		ProxyConfig: proxyData, ProxyVersion: h.ProxyVersion, ClearProxy: in.RemoveProxy,
+	})
 	c.mu.Lock()
 	if err != nil {
 		return h, workspaceConstraint(err)

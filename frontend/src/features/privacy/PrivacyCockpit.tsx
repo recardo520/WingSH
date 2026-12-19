@@ -327,7 +327,7 @@ export function PrivacyCockpit({ visible }: { visible: boolean }) {
               aria-selected={privacySubtab === "secrets"}
               className={privacySubtab === "secrets" ? "active" : ""}
               onClick={() => requestSubtab("secrets")}>
-              {t("项目机密", "Project secrets")}
+              {t("项目保险库", "Project Vault")}
             </button>
           </div>
         </div>

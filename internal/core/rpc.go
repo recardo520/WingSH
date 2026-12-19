@@ -121,6 +121,12 @@ func (c *Core) RPC(ctx context.Context, req protocol.Request) (r protocol.Respon
 		var params protocol.ListParams
 		_ = json.Unmarshal(req.Params, &params)
 		activity := protocol.Activity{RequestID: req.RequestID, Caller: req.Caller, Method: req.Method, ResourceID: params.ID, HostID: params.HostID}
+		if strings.HasPrefix(req.Method, "k8s.") {
+			activity.ResourceID, activity.HostID = "", ""
+			if auth := workspaceAuthorization(ctx); auth != nil {
+				activity.ResourceID = auth.WorkspaceID
+			}
+		}
 		if req.Method == "connections.open" {
 			var target struct {
 				Host string `json:"host"`
@@ -254,6 +260,57 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 		}
 		return c.ensureConnection(ctx, p, req.Caller, workspaceAuthorization(ctx))
 	}
+	if req.Method == "k8s.clusters" {
+		bindings, err := c.db.KubeBindings(workspace.ID)
+		if err != nil {
+			return nil, err
+		}
+		return slices.DeleteFunc(bindings, func(b protocol.KubeBinding) bool {
+			return b.ReadPolicy == "deny" && b.LogPolicy == "deny" && !b.TerminalEnabled && !b.ScaleEnabled
+		}), nil
+	}
+	switch req.Method {
+	case "k8s.scale":
+		p, err := protocol.Decode[protocol.KubeScaleRequest](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		p.WorkspaceID = workspace.ID
+		return c.scaleKube(ctx, p, req.Caller, "")
+	case "k8s.receipt":
+		p, err := protocol.Decode[struct {
+			ID  string `json:"id"`
+			Key string `json:"key"`
+		}](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		if p.Key != "" {
+			p.ID = receiptID(workspace.ID, p.Key)
+		}
+		return c.scaleStatus(workspace.ID, p.ID)
+	case "k8s.open":
+		q, err := protocol.Decode[protocol.KubeQuery](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		q.WorkspaceID = workspace.ID
+		return c.openClusterStream(ctx, q, req.Caller, true)
+	case "k8s.stream":
+		p, err := protocol.Decode[protocol.KubeStreamRequest](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		p.WorkspaceID = workspace.ID
+		return c.clusterAction(ctx, p, true)
+	case "k8s.read":
+		q, err := protocol.Decode[protocol.KubeQuery](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		q.WorkspaceID = workspace.ID
+		return c.readKube(ctx, q, req.Caller, true)
+	}
 	if strings.HasPrefix(req.Method, "secrets.") {
 		return c.secretRPC(ctx, req)
 	}
@@ -311,7 +368,7 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 		w, accessErr := c.workspaceForSession(req)
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		health := map[string]any{"build_id": buildinfo.ID, "app_version": protocol.AppVersion, "protocol_major": 1, "protocol_minor": 1, "capabilities": []string{"exec-stdin-v1", "terminals-screen", "terminals-raw", "terminal-leases", "terminal-history-screen", "terminal-collaboration", "terminal-attach", "connection-requests", "ssh-auth", "ssh-jump", "password-session", "jobs-idempotency", "jobs-wait", "jobs-output", "jobs-cancel", "gui-approval", "workspaces", "structured-inspection", "script-risk-hints", "redacted-reports", "project-secrets", "secret-request-lookup", "secret-target-grants", "secrets-saved-only", protocol.PendingCapability}, "sleep_inhibited": c.sleepState.sleepHeld, "sleep_error": c.sleepState.sleepError, "prune_error": c.pruneError, "storage_error": c.storageError, "accepting_jobs": !c.closed && c.storageError == ""}
+		health := map[string]any{"build_id": buildinfo.ID, "app_version": protocol.AppVersion, "protocol_major": 1, "protocol_minor": 1, "capabilities": []string{"exec-stdin-v1", "terminals-screen", "terminals-raw", "terminal-leases", "terminal-history-screen", "terminal-collaboration", "terminal-attach", "connection-requests", "ssh-auth", "ssh-jump", "password-session", "jobs-idempotency", "jobs-wait", "jobs-output", "jobs-cancel", "gui-approval", "workspaces", "structured-inspection", "script-risk-hints", "redacted-reports", "project-secrets", "secret-request-lookup", "secret-target-grants", "secrets-saved-only", protocol.PendingCapability, protocol.KubeCapability, protocol.KubeOpsCapability}, "sleep_inhibited": c.sleepState.sleepHeld, "sleep_error": c.sleepState.sleepError, "prune_error": c.pruneError, "storage_error": c.storageError, "accepting_jobs": !c.closed && c.storageError == ""}
 		// Health only observes an existing binding. Directory matching belongs
 		// to workspaces.resolve and may create an approval request.
 		health["directory_checked"] = false

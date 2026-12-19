@@ -106,6 +106,7 @@ function stabilizeSnapshot(prev: Snapshot | null, next: Snapshot): Snapshot {
       next.connections,
       (c) => c.id,
     ),
+    kube_bindings: stabilizeListById(prev.kube_bindings, next.kube_bindings, b => b.id),
     workspaces: stabilizeListById(
       prev.workspaces,
       next.workspaces,

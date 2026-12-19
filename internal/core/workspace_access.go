@@ -272,6 +272,13 @@ func (c *Core) RevokeWorkspaceAccess(workspace string) error {
 // Caller holds the affected host gates and Core.mu. A nil host set revokes
 // the entire project; membership edits revoke only removed targets.
 func (c *Core) revokeWorkspaceResourcesLocked(workspace string, hosts map[string]bool) error {
+	if hosts == nil {
+		for _, op := range c.kubeOps {
+			if op.ai && op.review.Query.WorkspaceID == workspace {
+				op.cancel()
+			}
+		}
+	}
 	c.revokeWorkspaceConnectRequestsLocked(workspace, hosts)
 	terminalErr := c.revokeWorkspaceTerminalsLocked(workspace, hosts)
 	jobErr := c.revokeJobsLocked(func(t *task) bool {

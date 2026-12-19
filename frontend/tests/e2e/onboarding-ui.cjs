@@ -58,7 +58,7 @@ let serverLog='',serverFailure;server.stdout.on('data',x=>serverLog+=x);server.s
  }
  for(const en of [false,true]){
   const tour=await open({empty:true},en);await tour.waitFor();
-  await tour.getByRole('heading',{name:en?'Add hosts':'添加主机'}).waitFor();
+  await tour.getByRole('heading',{name:en?'Add connection':'添加连接'}).waitFor();
   await page.waitForFunction(()=>window.tourFixture.calls.filter(c=>c.method==='MarkOnboardingSeen').length===1);
   assert.equal(await page.getByRole('dialog').count(),1);
   await page.screenshot({path:path.join(output,en?'intro-en.png':'intro-zh.png')});

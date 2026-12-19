@@ -385,9 +385,10 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.screenshot({ path: path.join(output, '04-output-history-search.png') });
 
     // 4. Draft Connection Test & Auto-Connect Opt-In in HostFormSheet
-    await page.getByRole('button', { name: '主机库', exact: true }).click();
-    const library = page.locator('[aria-label="主机库"]');
-    await library.getByRole('button', { name: '添加主机', exact: true }).click();
+    await page.getByRole('button', { name: '连接库', exact: true }).click();
+    const library = page.locator('[aria-label="连接库"]');
+    await library.getByRole('button', { name: '添加连接', exact: true }).click();
+    await page.getByRole('button', { name: 'SSH 服务器', exact: true }).click();
     const hostDlg = page.getByRole('dialog', { name: '添加主机', exact: true });
     await hostDlg.locator('summary').filter({hasText:'高级 SSH 选项'}).click();
     await hostDlg.getByText(/决定单条 SSH 连接上同时打开的终端/).waitFor();
@@ -608,7 +609,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(await contextHistory.getByLabel('按关键字搜索任务',{exact:true}).inputValue(),'检查服务');
     await contextPage.waitForFunction(top=>[...document.querySelectorAll('.output-viewport')].some(el=>el.clientHeight>0&&Math.abs(el.scrollTop-top)<30),savedOutputTop);
     await contextPage.evaluate(()=>window.workflowFixture.outputModelFail=true);
-    await contextPage.getByRole('button',{name:'主机库',exact:true}).click();
+    await contextPage.getByRole('button',{name:'连接库',exact:true}).click();
     await contextPage.getByRole('button',{name:'任务与回放',exact:true}).click();
     await contextHistory.getByRole('button',{name:'检查隐私模型',exact:true}).click();
     await contextPage.getByRole('tab',{name:'规则与模型',exact:true}).waitFor();
@@ -682,8 +683,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
     // 8. Unmount during an unresolved RPC must cancel its later returned test ID.
     scenario = await scenarioPage(runtime.replace('connectionTests.splice(0, connectionTests.length, t);', 'connectionTests.splice(0, connectionTests.length, t); await new Promise(resolve => { f.releaseDraftStart = resolve; });'));
-    await scenario.getByRole('button', { name:'主机库', exact:true }).click();
-    await scenario.locator('[aria-label="主机库"]').getByRole('button', { name:'添加主机', exact:true }).click();
+    await scenario.getByRole('button', { name:'连接库', exact:true }).click();
+    await scenario.locator('[aria-label="连接库"]').getByRole('button', { name:'添加连接', exact:true }).click();
+    await scenario.getByRole('button', { name: 'SSH 服务器', exact: true }).click();
     const closingDraft = scenario.getByRole('dialog', { name:'添加主机', exact:true });
     await closingDraft.locator('input[name="address"]').fill('192.0.2.44');
     await closingDraft.locator('input[name="user"]').fill('ops');
@@ -698,8 +700,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
     // A changed draft can start a new test while its obsolete start still waits.
     scenario = await scenarioPage(runtime.replace('connectionTests.splice(0, connectionTests.length, t);', 'connectionTests.splice(0, connectionTests.length, t); await new Promise(resolve => { f.releaseDraftStart = resolve; });'));
-    await scenario.getByRole('button', { name:'主机库', exact:true }).click();
-    await scenario.locator('[aria-label="主机库"]').getByRole('button', { name:'添加主机', exact:true }).click();
+    await scenario.getByRole('button', { name:'连接库', exact:true }).click();
+    await scenario.locator('[aria-label="连接库"]').getByRole('button', { name:'添加连接', exact:true }).click();
+    await scenario.getByRole('button', { name: 'SSH 服务器', exact: true }).click();
     const changingDraft = scenario.getByRole('dialog', { name:'添加主机', exact:true });
     await changingDraft.locator('input[name="address"]').fill('192.0.2.44');
     await changingDraft.locator('input[name="user"]').fill('ops');
@@ -739,8 +742,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
     // 11. Remembering defaults, private-key wording, and explicit temporary use.
     const openNewHost = async (p) => {
-      await p.getByRole('button', { name:'主机库', exact:true }).click();
-      await p.locator('[aria-label="主机库"]').getByRole('button', { name:'添加主机', exact:true }).click();
+      await p.getByRole('button', { name:'连接库', exact:true }).click();
+      await p.locator('[aria-label="连接库"]').getByRole('button', { name:'添加连接', exact:true }).click();
+      await p.getByRole('button', { name: 'SSH 服务器', exact: true }).click();
       return p.getByRole('dialog', { name:'添加主机', exact:true });
     };
     scenario = await scenarioPage(runtime);
@@ -836,7 +840,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     const keyRuntime = runtime.replace('const connectionTests = [];', "connections.length=0; terminals.length=0; Object.assign(hosts[0], {auth_method:'private_key', private_key_path:'/fixture/id_ed25519', private_key_stored:true, private_key_name:'id_ed25519'}); const connectionTests = [];");
     for (const replace of [false, true]) {
       scenario = await scenarioPage(keyRuntime);
-      await scenario.getByRole('button', { name:'主机库', exact:true }).click();
+      await scenario.getByRole('button', { name:'连接库', exact:true }).click();
       await scenario.getByRole('button', { name:'确认策略主机 更多操作', exact:true }).click();
       await scenario.locator('.popover-menu').getByRole('button',{name:'配置主机',exact:true}).click();
       credentials = scenario.getByRole('dialog', { name:'配置主机 · 确认策略主机', exact:true });
@@ -1016,7 +1020,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       }
       f.emit();
     });
-    const hostTabs = scenario.getByRole('tablist', { name: '已打开主机会话' });
+    const hostTabs = scenario.getByRole('tablist', { name: '已打开连接' });
     const addHostTab = scenario.getByRole('button', { name: '打开会话', exact: true });
     await hostTabs.getByRole('tab', { name: /项目主机-4/ }).waitFor();
     await scenario.keyboard.press(process.platform === 'darwin' ? 'Meta+4' : 'Alt+4');

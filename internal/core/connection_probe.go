@@ -14,6 +14,7 @@ import (
 )
 
 type connectionTest struct {
+	proxy       *sshconn.ProxyProgram
 	result      protocol.TestConnectionResult
 	lc          *liveConnection
 	host        protocol.Host
@@ -101,6 +102,16 @@ func (c *Core) TestHostConnection(in HostInput) (protocol.TestConnectionResult, 
 	if h.Address == "" || len(h.Address) > 255 || strings.ContainsAny(h.Address, "\x00\r\n /\\") || strings.HasPrefix(h.Address, "-") || h.User == "" || strings.ContainsAny(h.User, "\x00\r\n") || h.Port < 1 || h.Port > 65535 {
 		return protocol.TestConnectionResult{}, protocol.Fail("INVALID_ARGUMENT", "测试主机地址、用户或端口无效")
 	}
+	c.mu.Unlock()
+	data, program, err := c.prepareProxy(in, old, &h, true)
+	clear(data)
+	c.mu.Lock()
+	if err != nil {
+		return protocol.TestConnectionResult{}, err
+	}
+	if c.closed {
+		return protocol.TestConnectionResult{}, protocol.Fail("RESOURCE_BUSY", "应用正在退出")
+	}
 	hasStoredKey := len(draftKey) > 0 || (saved && old.PrivateKeyStored && !in.ClearPrivateKey && connectionConfiguration(h) == connectionConfiguration(old))
 	if err := validateSSHSettings(h.SSHSettings, h.ID, c.hostState.hosts, hasStoredKey); err != nil {
 		return protocol.TestConnectionResult{}, err
@@ -139,6 +150,7 @@ func (c *Core) TestHostConnection(in HostInput) (protocol.TestConnectionResult, 
 	ctx, cancel := context.WithDeadline(c.ctx, time.Now().Add(2*time.Minute))
 	id := protocol.ID("ctest")
 	test := &connectionTest{
+		proxy:       program,
 		host:        h,
 		lc:          &liveConnection{view: protocol.Connection{ID: id, HostID: h.ID, State: "connecting"}, cancel: cancel},
 		secrets:     map[string]string{},
@@ -258,6 +270,7 @@ func (c *Core) startConnectionTestLocked(ctx context.Context, t *connectionTest)
 		}
 	}
 	options := c.authenticationOptions(ctx, t.lc, t.host, t.secrets[t.host.ID], t.privateKeys[t.host.ID])
+	options.Proxy = t.proxy
 	if t.jump != nil {
 		options.Jump = &sshconn.JumpConfig{Host: *t.jump, Auth: c.authenticationOptions(ctx, t.lc, *t.jump, t.secrets[t.jump.ID], t.privateKeys[t.jump.ID])}
 	}

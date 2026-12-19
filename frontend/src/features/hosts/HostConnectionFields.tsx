@@ -24,7 +24,6 @@ type HostConnectionFieldsProps = {
     | "dependentHosts"
     | "isUsedAsJump"
     | "jumpCandidates"
-    | "showConnectionMode"
     | "selectedJumpHost"
     | "viaJump"
   >;
@@ -52,7 +51,6 @@ export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
     dependentHosts,
     isUsedAsJump,
     jumpCandidates,
-    showConnectionMode,
     selectedJumpHost,
     viaJump,
   } = model;
@@ -67,87 +65,11 @@ export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
         <span className="host-section-title">{t("连接与目标", "Connection & Target")}</span>
       </div>
 
-      {showConnectionMode ? (
-        <div className="host-row-name-mode">
-          <div className="field">
-            <label htmlFor="host-name">
-              {viaJump ? t("目标名称", "Target name") : t("主机名称", "Host name")}
-            </label>
-            <input
-              id="host-name"
-              name="name"
-              value={targetName}
-              onChange={(e) => setTargetName(e.target.value)}
-              required
-              maxLength={100}
-              autoFocus
-              placeholder={
-                viaJump
-                  ? t("例如：内网数据库 / 应用节点", "e.g. Internal DB / App node")
-                  : t("例如：开发测试机", "e.g. Dev server")
-              }
-            />
-          </div>
-          <div className="field">
-            <span className="field-label">{t("连接方式", "Connection mode")}</span>
-            <div
-              className="seg host-mode-seg"
-              role="radiogroup"
-              aria-label={t("连接方式", "Connection mode")}
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={connectionMode === "direct"}
-                className={connectionMode === "direct" ? "active" : ""}
-                disabled={busy}
-                onClick={() => {
-                  if (connectionMode === "direct") return;
-                  setConnectionMode("direct");
-                  setJumpHostID("");
-                  setDirty(true);
-                  setConfirmDiscard(false);
-                }}
-              >
-                {t("直连", "Direct")}
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={connectionMode === "jump"}
-                className={connectionMode === "jump" ? "active" : ""}
-                disabled={
-                  busy || isUsedAsJump || jumpCandidates.length === 0
-                }
-                title={
-                  isUsedAsJump
-                    ? t(
-                        "当前主机正被其他主机用作跳板，仅支持直连",
-                        "This host is used as a jump host by other hosts and must connect directly",
-                      )
-                    : t(
-                        "通过已有直连主机作为跳板访问内网目标",
-                        "Reach an internal target through an existing direct jump host",
-                      )
-                }
-                onClick={() => {
-                  if (connectionMode === "jump") return;
-                  setConnectionMode("jump");
-                  if (!jumpHostID && jumpCandidates.length > 0) {
-                    setJumpHostID(jumpCandidates[0].id);
-                  }
-                  setDirty(true);
-                  setConfirmDiscard(false);
-                }}
-              >
-                {t("通过跳板机", "Via jump host")}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
+      <div className="host-row-name-mode">
         <div className="field">
-          <label htmlFor="host-name">{t("主机名称", "Host name")}</label>
+          <label htmlFor="host-name">
+            {viaJump ? t("目标名称", "Target name") : t("主机名称", "Host name")}
+          </label>
           <input
             id="host-name"
             name="name"
@@ -156,10 +78,82 @@ export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
             required
             maxLength={100}
             autoFocus
-            placeholder={t("例如：开发测试机", "e.g. Dev server")}
+            placeholder={
+              viaJump
+                ? t("例如：内网数据库 / 应用节点", "e.g. Internal DB / App node")
+                : t("例如：开发测试机", "e.g. Dev server")
+            }
           />
         </div>
-      )}
+        <div className="field">
+          <span className="field-label">{t("连接方式", "Connection mode")}</span>
+          <div
+            className="seg host-mode-seg"
+            role="radiogroup"
+            aria-label={t("连接方式", "Connection mode")}
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={connectionMode === "direct"}
+              className={connectionMode === "direct" ? "active" : ""}
+              disabled={busy}
+              onClick={() => {
+                if (connectionMode === "direct") return;
+                setConnectionMode("direct");
+                setJumpHostID("");
+                setDirty(true);
+                setConfirmDiscard(false);
+              }}
+            >
+              {t("直连", "Direct")}
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={connectionMode === "jump"}
+              className={connectionMode === "jump" ? "active" : ""}
+              disabled={
+                busy || isUsedAsJump || jumpCandidates.length === 0
+              }
+              title={
+                isUsedAsJump
+                  ? t(
+                      "当前主机正被其他主机用作跳板，仅支持直连",
+                      "This host is used as a jump host by other hosts and must connect directly",
+                    )
+                  : t(
+                      "通过已有直连主机作为跳板访问内网目标",
+                      "Reach an internal target through an existing direct jump host",
+                    )
+              }
+              onClick={() => {
+                if (connectionMode === "jump") return;
+                setConnectionMode("jump");
+                if (!jumpHostID && jumpCandidates.length > 0) {
+                  setJumpHostID(jumpCandidates[0].id);
+                }
+                setDirty(true);
+                setConfirmDiscard(false);
+              }}
+            >
+              {t("通过跳板机", "Via jump host")}
+            </button>
+            <button
+              type="button" role="radio" aria-checked={connectionMode === "proxy"}
+              className={connectionMode === "proxy" ? "active" : ""}
+              disabled={busy || isUsedAsJump}
+              onClick={() => {
+                if (connectionMode === "proxy") return;
+                setConnectionMode("proxy");
+                setJumpHostID("");
+                setDirty(true);
+                setConfirmDiscard(false);
+              }}
+            >ProxyCommand</button>
+          </div>
+        </div>
+      </div>
 
       {isUsedAsJump && (
         <p className="footnote">

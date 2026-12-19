@@ -152,7 +152,8 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
   const [refreshError, setRefreshError] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const selectedExportIDs = exportIDs.filter(hostID => hosts.some(host => host.id === hostID));
+  const exportable = hosts.filter(host => !host.proxy_version);
+  const selectedExportIDs = exportIDs.filter(hostID => exportable.some(host => host.id === hostID));
   const exportPasswordTooLong = new TextEncoder().encode(exportPassword).byteLength > 1024;
   const importPasswordTooLong = new TextEncoder().encode(password).byteLength > 1024;
   const exportPasswordValid = exportPassword.trim().length > 0 && Array.from(exportPassword).length >= 8 && !exportPasswordTooLong;
@@ -319,7 +320,7 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
             <div role="status">
               <span className="transfer-check"><Icon name="check" /></span>
               <h3>{t("已导入 {count} 台主机", "Imported {count} hosts", { count: importResult.count })}</h3>
-              <p className="footnote">{t("已保存到主机库，未自动连接。", "Saved to your host library. No connections were opened.")}</p>
+              <p className="footnote">{t("已保存到连接库，未自动连接。", "Saved to your connection library. No connections were opened.")}</p>
               {importResult.warnings?.map((warning, index) => <p className="transfer-warning" key={index}>{bundleText(warning, locale)}</p>)}
             </div>
             {refreshError && <div className="transfer-recovery" role="alert">
@@ -398,7 +399,8 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
               <p className="footnote">{t("支持所有认证方式和 Git 服务，自动加入所需跳板机。SSH Agent 和 MFA 仍需在目标设备上配置或验证。", "All authentication methods and Git services are supported. Required jump hosts are added automatically. SSH Agent and MFA still require setup or verification on the target device.")} {fileLimit}</p>
             </details>
           </div>
-          <HostChoices hosts={hosts} selected={selectedExportIDs} onChange={ids => { setExportIDs(ids); resetExport(); }} label={t("选择导出主机", "Select hosts to export")} />
+          {exportable.length !== hosts.length && <p className="footnote">{t("当前文件格式不支持 ProxyCommand，已排除这些主机。", "ProxyCommand hosts are excluded because the bundle format does not support them.")}</p>}
+          <HostChoices hosts={exportable} selected={selectedExportIDs} onChange={ids => { setExportIDs(ids); resetExport(); }} label={t("选择导出主机", "Select hosts to export")} />
           <div className="host-transfer-passwords">
             <label htmlFor={`${id}-export-password`}>{t("加密口令（至少 8 位）", "Passphrase (at least 8 characters)")}
               <input id={`${id}-export-password`} className="native-input" type="password" autoComplete="new-password" minLength={8} aria-invalid={Boolean(exportPassword && !exportPasswordValid)} value={exportPassword} onChange={event => { setExportPassword(event.target.value); resetExport(); }} />

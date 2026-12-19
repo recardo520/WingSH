@@ -9,6 +9,8 @@ import (
 )
 
 type Snapshot struct {
+	KubeBindings             []protocol.KubeBinding               `json:"kube_bindings,omitempty"`
+	PendingKube              []protocol.KubeReview                `json:"pending_kube,omitempty"`
 	ProjectSecrets           SecretOverview                       `json:"project_secrets"`
 	PendingWorkspaceRequests []protocol.WorkspaceAccessRequest    `json:"pending_workspace_requests,omitempty"`
 	PendingConnectRequests   []protocol.ConnectRequestItem        `json:"pending_connect_requests,omitempty"`
@@ -84,6 +86,14 @@ func (c *Core) SnapshotDomains(d SnapshotDomains) (Snapshot, error) {
 	if d.Privacy || d.Hosts {
 		c.privacyState.privacyMu.RUnlock()
 	}
+	if d.Workspaces {
+		for _, op := range c.kubeOps {
+			if op.waiting {
+				s.PendingKube = append(s.PendingKube, op.review)
+			}
+		}
+		sort.Slice(s.PendingKube, func(i, j int) bool { return s.PendingKube[i].ExpiresAt < s.PendingKube[j].ExpiresAt })
+	}
 	if d.Terminals {
 		s.PendingTerminalRequests = c.pendingTerminalRequestsLocked()
 	}
@@ -114,6 +124,7 @@ func (c *Core) SnapshotDomains(d SnapshotDomains) (Snapshot, error) {
 	if e != nil {
 		return s, e
 	}
+	s.KubeBindings = rows.KubeBindings
 	s.DeletedHosts, s.Workspaces = rows.DeletedHosts, rows.Workspaces
 	if !d.Jobs {
 		return s, nil

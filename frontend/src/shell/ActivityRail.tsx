@@ -44,8 +44,8 @@ export function ActivityRail({
         <button
           type="button"
           className="rail-mark"
-          aria-label={t("WingSH · 主机库", "WingSH · Host Library")}
-          title={t("WingSH · 返回主机库", "WingSH · Go to Host Library")}
+          aria-label={t("WingSH · 连接库", "WingSH · Connection Library")}
+          title={t("WingSH · 返回连接库", "WingSH · Go to Connection Library")}
           onClick={openLibrary}
         >
           <img className="rail-mark-icon" src={appIconUrl} width={24} height={24} alt="" aria-hidden="true" />
@@ -73,12 +73,12 @@ export function ActivityRail({
           type="button"
           className={`rail-btn ${mainView === "library" ? "active" : ""}`}
           data-tour="hosts-nav"
-          aria-label={t("主机库", "Hosts")}
+          aria-label={t("连接库", "Connections")}
           aria-pressed={mainView === "library"}
-          title={t("主机库", "Hosts")}
+          title={t("连接库", "Connections")}
           onClick={openLibrary}
         >
-          <Icon name="grid" /><span className="rail-label">{t("主机", "Hosts")}</span>
+          <Icon name="grid" /><span className="rail-label">{t("连接", "Library")}</span>
         </button>
 
         <button

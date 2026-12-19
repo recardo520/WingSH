@@ -38,5 +38,8 @@ func SSHConnectionDigest(h protocol.Host) string {
 		Port                                                      int
 		User, AuthMethod, PrivateKeyPath, AgentSocket, JumpHostID string
 	}{h.Address, h.Port, h.User, h.AuthMethod, h.PrivateKeyPath, h.AgentSocket, h.JumpHostID})
+	if h.ProxyVersion != "" {
+		v, _ = protocol.Digest([]string{v, h.ProxyVersion})
+	}
 	return v
 }

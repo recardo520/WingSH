@@ -131,7 +131,7 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
           }}>{readyConnection ? t("读取当前文件", "Read current file") : t("连接以核对文件", "Connect to check file")}</button>}
         </div>}
         {currentJob.file_apply && <div className="job-result-line">
-          <code className="job-result-path" title={currentJob.file_apply.path}>{currentJob.file_apply.project_secret ? t("项目机密", "Project secrets") : currentJob.file_apply.path}</code>
+          <code className="job-result-path" title={currentJob.file_apply.path}>{currentJob.file_apply.project_secret ? t("项目保险库", "Project Vault") : currentJob.file_apply.path}</code>
           {currentJob.file_apply.upload_id ? <span className="mono">{formatBytes(currentJob.file_apply.size)}</span> : <>
             {(pendingApproval || (tab !== "script" && (tab !== "output" || !model.outputStrip))) && (
               <button type="button" className="link-btn" onClick={() => setTab("script")}>{t("查看变更", "View changes")}</button>

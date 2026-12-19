@@ -421,3 +421,32 @@ dialog.host-form-sheet,
     align-items: stretch;
   }
 }
+.host-proxy .inset-block {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.host-proxy .btn { justify-self: start; }
+.host-proxy .proxy-argv {
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.host-mode-seg { max-width: 100%; }
+@media (max-width: 520px) {
+  .host-mode-seg button { padding: 0 5px; }
+}
+.host-proxy textarea { resize: vertical; line-height: 1.5; }
+.host-proxy .proxy-argv {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-small);
+  background: var(--bg-canvas);
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+}
+.host-proxy .proxy-argv span { color: var(--ink-3); font-family: var(--font-ui); }
+.host-proxy .proxy-argv strong + span { margin-top: 6px; }
+.host-proxy .proxy-trust { display: flex; gap: 6px; align-items: center; }

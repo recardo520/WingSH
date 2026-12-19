@@ -101,7 +101,7 @@ export function SecretTransfer({ mode, workspace, environment, entries, close, d
     } finally { setBusy(false); }
   }
 
-  return <Modal title={importing ? t("导入项目机密", "Import project secrets") : t("导出项目机密", "Export project secrets")}
+  return <Modal title={importing ? t("导入到项目保险库", "Import into Project Vault") : t("从项目保险库导出", "Export from Project Vault")}
     close={close} busy={busy} className="secret-transfer">
     <form onSubmit={submit} autoComplete="off">
       <div className="dialog-body">

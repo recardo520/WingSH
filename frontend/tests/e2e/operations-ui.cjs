@@ -186,8 +186,9 @@ const settleLayout=async page=>{
      await probe.addInitScript(locale=>localStorage.setItem('wingsh.language',locale),locale);
      await probe.route('**/tests/fixtures/privacy-runtime.ts*',r=>r.fulfill({contentType:'application/javascript',body:runtime}));
      await probe.goto('http://127.0.0.1:5199');
-     const library=probe.locator('.page-wrap[aria-label="'+(en?'Host Library':'主机库')+'"]');
-     await library.getByRole('button',{name:en?'Add Host':'添加主机',exact:true}).first().click();
+     const library=probe.locator('.page-wrap[aria-label="'+(en?'Connection Library':'连接库')+'"]');
+     await library.getByRole('button',{name:en?'Add connection':'添加连接',exact:true}).first().click();
+     await probe.getByRole('button', { name: en?'SSH server':'SSH 服务器', exact: true }).click();
      let dialog=probe.getByRole('dialog');
      await dialog.locator('select[name="auth_method"]').selectOption('private_key');
      const choose=()=>dialog.getByRole('button',{name:en?'Choose file…':'选择文件…',exact:true});
@@ -282,7 +283,7 @@ const settleLayout=async page=>{
      assert.equal(await gemini.isChecked(),false,'collapsed row remained selected');
      await gemini.check();
      // Restoring the page also starts collapsed, despite retained store selections.
-     await probe.getByRole('button',{name:en?'Hosts':'主机库',exact:true}).click();
+     await probe.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
      await probe.getByRole('button',{name:en?'AI Setup':'AI 接入',exact:true}).click();
      await install.click();
      await ai.getByRole('status').filter({hasText:en?'Skills installed for all detected tools':'已检测工具均已安装'}).waitFor();
@@ -325,7 +326,7 @@ const settleLayout=async page=>{
      await access.goto('http://127.0.0.1:5199');
      await access.waitForFunction(()=>window.operationsFixture);
      const en=locale==='en';
-     const lib=access.locator('.page-wrap[aria-label="'+(en?'Host Library':'主机库')+'"]');
+     const lib=access.locator('.page-wrap[aria-label="'+(en?'Connection Library':'连接库')+'"]');
      await lib.getByText('项目外主机',{exact:true}).waitFor();
      await lib.locator('.lib-row').getByText('项目外主机',{exact:true}).click();
      assert.equal(await access.getByRole('complementary',{name:en?'Host & session inspector':'主机与会话检查器'}).isVisible(),false,'selecting a host opened the inspector');
@@ -467,7 +468,7 @@ const settleLayout=async page=>{
      await probe.goto('http://127.0.0.1:5199');
      const en=locale==='en';
      const openStatus=async name=>{
-       await probe.getByRole('button',{name:en?'Hosts':'主机库',exact:true}).click();
+       await probe.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
        await probe.getByRole('button',{name:en?'More actions for '+name:name+' 更多操作',exact:true}).click();
        await probe.locator('.popover-menu').getByRole('button',{name:en?'Server Status':'服务器状态',exact:true}).click();
      };
@@ -508,7 +509,7 @@ const settleLayout=async page=>{
      });
      await probe.waitForFunction(n=>window.operationsFixture.calls.filter(c=>c.method==='Pulse').length>n,appHidden);
      await view.getByRole('button',{name:en?'Sample CPU / Memory / Root disk':'采样 CPU / 内存 / 根分区',exact:true}).waitFor({state:'visible'});
-     await probe.getByRole('button',{name:en?'Hosts':'主机库',exact:true}).click();
+     await probe.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
      const hiddenCount=await pulseCount();
      await probe.clock.fastForward(30_000);
      assert.equal(await pulseCount(),hiddenCount);
@@ -534,7 +535,7 @@ const settleLayout=async page=>{
      await aiPage.getByRole('heading',{name:aiName,exact:true}).waitFor();
      assert.equal(await probe.getByRole('button',{name:aiName,exact:true}).getAttribute('aria-pressed'),'true');
      assert.equal(await probe.evaluate(()=>window.operationsFixture.calls.filter(c=>['InstallCLI','InstallSkill'].includes(c.method)).length),0,'restoring setup installed components without a click');
-     await probe.getByRole('button',{name:en?'Hosts':'主机库',exact:true}).click();
+     await probe.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
      await probe.getByRole('button',{name:en?'Open command palette':'打开全局快速切换',exact:true}).click();
      const palette=probe.getByRole('dialog',{name:en?'Command palette':'全局快速切换',exact:true});
      await palette.getByRole('textbox').fill(aiName);
@@ -629,8 +630,8 @@ const settleLayout=async page=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/tests/fixtures/privacy-runtime.ts*',r=>r.fulfill({contentType:'application/javascript',body:runtime}));
  await page.goto('http://127.0.0.1:5199');
- await page.getByRole('button',{name:'主机库',exact:true}).click();
- const library=page.locator('[aria-label="主机库"]:not([hidden])');
+ await page.getByRole('button',{name:'连接库',exact:true}).click();
+ const library=page.locator('[aria-label="连接库"]:not([hidden])');
  // Independent pending-job fixtures for approval tests below.
  await page.evaluate(()=>{
    const f=window.operationsFixture;
@@ -962,7 +963,7 @@ const settleLayout=async page=>{
  assert.equal(await page.getByRole('dialog').count(),0,'AI setup should be a main page');
  assert.equal(await page.getByRole('button',{name:'AI 接入',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wingsh.location')).mainView),'ai-setup');
- await page.getByRole('button',{name:'主机库',exact:true}).click();
+ await page.getByRole('button',{name:'连接库',exact:true}).click();
  await aiSetup.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'AI 接入',exact:true}).click();
  const toolRow=id=>aiSetup.locator('[data-tool="'+id+'"]');
@@ -1181,7 +1182,7 @@ const settleLayout=async page=>{
  await toolRow('gemini').getByRole('button',{name:'安装或更新 Gemini CLI Skill',exact:true}).click();
  await page.waitForFunction(()=>Boolean(window.operationsFixture.installRelease));
  assert.equal(await toolRow('codex').getByRole('checkbox').isDisabled(),true);
- await page.getByRole('button',{name:'主机库',exact:true}).click();
+ await page.getByRole('button',{name:'连接库',exact:true}).click();
  await page.getByRole('button',{name:'AI 接入',exact:true}).click();
  assert.equal(await toolRow('codex').getByRole('checkbox').isChecked(),true);
  await page.evaluate(()=>{const f=window.operationsFixture;f.installHold=false;f.installRelease();});
@@ -1324,8 +1325,9 @@ const settleLayout=async page=>{
  await page.screenshot({path:path.join(output,'ssh-import.png')});
  await dialog.getByRole('button',{name:'关闭窗口',exact:true}).click();
  // Agent discovery leaves the input usable and surfaces partial discovery errors.
- await page.getByRole('button',{name:'主机库',exact:true}).click();
- await library.getByRole('button',{name:'添加主机',exact:true}).first().click();
+ await page.getByRole('button',{name:'连接库',exact:true}).click();
+ await library.getByRole('button',{name:'添加连接',exact:true}).first().click();
+ await page.getByRole('button', { name: 'SSH 服务器', exact: true }).click();
  dialog=page.getByRole('dialog',{name:'添加主机',exact:true});
  await dialog.locator('select[name="auth_method"]').selectOption('agent');
  await dialog.getByRole('button',{name:'发现本机 Agent',exact:true}).click();
@@ -1422,7 +1424,7 @@ const settleLayout=async page=>{
  await aiSetup.getByRole('region',{name:'命令行工具',exact:true}).getByRole('button',{name:'更新 CLI',exact:true}).waitFor();
  await settleLayout(page);
  await page.screenshot({path:path.join(output,'ai-setup-dark.png')});
- await page.getByRole('button',{name:'主机库',exact:true}).click();
+ await page.getByRole('button',{name:'连接库',exact:true}).click();
  await page.evaluate(()=>{const f=window.operationsFixture;f.hosts[1].jump_host_id='h3';f.emit()});
  await library.locator('.lib-col-jump').filter({hasText:'项目外主机'}).waitFor();
  await page.screenshot({path:path.join(output,'host-library-wide.png')});
@@ -1433,7 +1435,7 @@ const settleLayout=async page=>{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
  await page.setViewportSize({width:720,height:760});
  await library.getByText('经 项目外主机',{exact:true}).waitFor();
- const hostTable=library.getByRole('region',{name:'主机列表'});
+ const hostTable=library.getByRole('region',{name:'连接列表'});
  assert.ok(await hostTable.evaluate(el=>el.scrollWidth<=el.clientWidth),'compact host table overflow');
  assert.equal(await hostTable.locator('.lib-row.selected .sdot').count(),1);
  await hostTable.screenshot({path:path.join(output,'host-library-compact.png')});
@@ -1448,7 +1450,7 @@ const settleLayout=async page=>{
  await row.getByText('巡检主机 A',{exact:true}).dblclick();
  await page.locator('.host-session-wrap:not([hidden])').waitFor();
  assert.equal(await inspector.isVisible(),false,'double click forced inspector open');
- await page.getByRole('button',{name:'主机库',exact:true}).click();
+ await page.getByRole('button',{name:'连接库',exact:true}).click();
  await row.getByText('巡检主机 A',{exact:true}).click();
  assert.equal(await inspector.isVisible(),false);
  await library.getByRole('button',{name:'巡检主机 A 更多操作',exact:true}).click();
@@ -1482,7 +1484,7 @@ const settleLayout=async page=>{
  assert.equal(await page.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='FileRead').at(-1).args[0].path),'/tmp/config');
  assert.equal(await page.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='FileCreate').length),writesBeforeCheck);
  await safeEdit.getByRole('button',{name:'关闭',exact:true}).click();
- await page.getByRole('button',{name:'主机库',exact:true}).click();
+ await page.getByRole('button',{name:'连接库',exact:true}).click();
  // Empty host libraries keep host actions; AI setup has its own navigation entry.
  await page.route('**/tests/fixtures/privacy-runtime.ts*',r=>r.fulfill({contentType:'application/javascript',body:runtime.replace("const spec=", "hosts.length=0;const spec=")}));
  await page.reload();

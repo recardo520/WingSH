@@ -1,3 +1,4 @@
+import { useOverlayStore } from "../app/state/stores/overlayStore";
 import { useEffect, useState } from "react";
 import {
   desktopCall,
@@ -28,6 +29,7 @@ export function ConnectRequestBanner() {
   const pendingConnectRequests = useCoreDataStore(
     (s) => s.snapshot?.pending_connect_requests,
   );
+  const openEditHost = useOverlayStore(s => s.openEditHost);
   const hostMap = useCoreDataStore((s) => s.hostMap);
   const { refresh } = useCoreActions();
   const pushToast = useFeedbackStore((s) => s.pushToast);
@@ -113,6 +115,7 @@ export function ConnectRequestBanner() {
     <div className="global-alerts" aria-label={t("AI 按需连接请求", "AI on-demand connection requests")}>
       {requests.map((req) => {
         const host = hostMap.get(req.host_id);
+        const reviewProxy = host?.proxy_version && !host.proxy_trusted;
         const jump = host?.jump_host_id ? hostMap.get(host.jump_host_id) : undefined;
         const left = formatLeft(req.expires_at, nowMs);
         const busy = busyId === req.request_id;
@@ -129,7 +132,7 @@ export function ConnectRequestBanner() {
               <strong><AICaller caller={req.caller} /></strong>{" "}
               {t("请求连接 ", "requested to connect to ")}
               <strong>
-                {jump ? `${jump.name} → ` : ""}
+                {host?.proxy_version ? "ProxyCommand → " : jump ? `${jump.name} → ` : ""}
                 {host?.name ?? req.host_id}
               </strong>
               {isEn
@@ -137,7 +140,7 @@ export function ConnectRequestBanner() {
                 : `（${connectRequestMethodLabel(req.method)}）`}
               {left ? t(" · 剩余 {left}", " · {left} left", { left }) : ""}
               <span className="muted" style={{ marginLeft: "6px", fontSize: "11.5px" }}>
-                {t(
+                {reviewProxy ? t("请先核对本机代理。保存新配置会取消本次请求，需重新申请。", "Review the local proxy first. Saving a new configuration cancels this request; request a new connection.") : t(
                   "本次授权仅建立 SSH 连接，后续命令仍按主机审批策略执行",
                   "Grants SSH connection only; subsequent commands still follow the host approval policy.",
                 )}
@@ -145,6 +148,12 @@ export function ConnectRequestBanner() {
             </span>
             {req.state === "pending" ? (
               <div className="inline-actions" style={{ marginLeft: "auto" }}>
+                {reviewProxy && host ? (
+                  <button type="button" className="btn sm primary" disabled={busy}
+                    onClick={() => openEditHost(host)}>
+                    {t("核对代理", "Review proxy")}
+                  </button>
+                ) : <>
                 <button
                   type="button"
                   className="btn sm primary"
@@ -161,6 +170,7 @@ export function ConnectRequestBanner() {
                 >
                   {t("连接并开启按需连接", "Connect & enable auto-connect")}
                 </button>
+                </>}
                 <button
                   type="button"
                   className="btn sm danger"
