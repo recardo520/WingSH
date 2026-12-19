@@ -264,3 +264,69 @@ func TestBackupPaginationSearchAndListingNeverDecryptsPayload(t *testing.T) {
 		t.Fatal("path indexed in plaintext")
 	}
 }
+
+func TestFileResultMigrationAndHistoryPurge(t *testing.T) {
+	s := testStore(t)
+	for _, id := range []string{"applied", "missing", "mismatch", "purged", "unknown", "rejected", "expired", "cancelled", "failed", "pending_approval"} {
+		spec := protocol.FileApply{ChangeID: id, Path: "/config", AfterSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte("candidate"))), Mode: 0600}
+		r := FileRecord{Spec: spec, Key: id, HostID: "host", CreatedAt: time.Now()}
+		if err := s.SaveFileRecord(r); err != nil {
+			t.Fatal(err)
+		}
+		j := protocol.Job{ID: id, IdempotencyKey: id, HostID: r.HostID, FileApply: &spec, State: "pending_approval", CreatedAt: r.CreatedAt}
+		if _, _, err := s.InsertJobExecution(j, ExecutionRecord{}); err != nil {
+			t.Fatal(err)
+		}
+		j.State = id
+		switch id {
+		case "applied", "mismatch", "purged", "missing":
+			j.State = "succeeded"
+			if id != "missing" {
+				j.FileEvidence = &protocol.FileEvidence{State: "applied", ChangeID: id, AfterSHA256: spec.AfterSHA256}
+			}
+			if id == "mismatch" {
+				j.FileEvidence.ChangeID = "other"
+			}
+		}
+		if err := s.SaveJob(j, "finished", nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.CheckFileRollback(spec); (err == nil) != (id == "applied" || id == "purged") {
+			t.Fatal(id, err)
+		}
+		if id == "purged" {
+			if err := s.ChangeHistory(id, false, true); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.CheckFileRollback(spec); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// Recreate v6. Only a matching surviving job can supply old evidence.
+	if _, err := s.db.Exec("DROP TABLE file_change_results; DROP INDEX file_uploads_staged_expiry; DROP INDEX file_uploads_orphan_expiry; UPDATE app_schema SET version=6"); err != nil {
+		t.Fatal(err)
+	}
+	if err := initializeSchema(s.db, s.cipher); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ChangeHistory("applied", false, true); err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.FileBackups(FileBackupQuery{})
+	if err != nil || page.Total != 10 {
+		t.Fatal(page, err)
+	}
+	for _, item := range page.Items {
+		if err := s.CheckFileRollback(item.Spec); (err == nil) != (item.Spec.ChangeID == "applied") {
+			t.Fatal(item.Spec.ChangeID, err)
+		}
+	}
+	if err = s.DeleteFileBackup("applied"); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = s.read.QueryRow("SELECT COUNT(*) FROM file_change_results WHERE change_id='applied'").Scan(&count); err != nil || count != 0 {
+		t.Fatal(count, err)
+	}
+}

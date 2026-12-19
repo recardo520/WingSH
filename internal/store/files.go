@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/cipher"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -77,6 +78,83 @@ func (s *Store) SaveFileRecord(r FileRecord) error {
 		return e
 	}
 	return tx.Commit()
+}
+
+// Keep the evidence with the backup, independent of job history. Neither a
+// successful job alone nor an operator acknowledgement proves a remote write.
+func saveFileResult(tx *sql.Tx, aead cipher.AEAD, j protocol.Job) error {
+	f := j.FileApply
+	if f == nil || f.UploadID != "" || f.ProjectSecret || !j.Terminal() {
+		return nil
+	}
+	result := protocol.FileEvidence{ChangeID: f.ChangeID, State: j.State}
+	if j.State == "succeeded" {
+		result.State = "unknown"
+		if e := j.FileEvidence; e != nil && e.State == "applied" && e.ChangeID == f.ChangeID &&
+			e.BeforeSHA256 == f.BeforeSHA256 && e.AfterSHA256 == f.AfterSHA256 {
+			result = *e
+		}
+	}
+	body, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	sealed := aead.Seal(nil, nil, body, []byte("file-result:"+f.ChangeID))
+	_, err = tx.Exec(`INSERT INTO file_change_results(change_id,result_cipher)
+		SELECT id,? FROM file_changes WHERE id=? AND host_id=? AND idem_key=?
+		ON CONFLICT(change_id) DO NOTHING`, sealed, f.ChangeID, j.HostID, j.IdempotencyKey)
+	return err
+}
+
+func backfillFileResults(tx *sql.Tx, aead cipher.AEAD) error {
+	rows, err := tx.Query(`SELECT j.body FROM file_changes f JOIN jobs j
+		ON j.idem_key=f.idem_key AND j.host_id=f.host_id`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var body []byte
+		var j protocol.Job
+		if err = rows.Scan(&body); err != nil {
+			return err
+		}
+		if err = json.Unmarshal(body, &j); err != nil {
+			return err
+		}
+		if err = saveFileResult(tx, aead, j); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+func (s *Store) CheckFileRollback(spec protocol.FileApply) error {
+	var sealed []byte
+	err := s.read.QueryRow("SELECT result_cipher FROM file_change_results WHERE change_id=?", spec.ChangeID).Scan(&sealed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return protocol.Fail("FILE_CONFLICT", "备份缺少已应用证据，无法直接回滚")
+	}
+	if err != nil {
+		return err
+	}
+	body, err := s.cipher.Open(nil, nil, sealed, []byte("file-result:"+spec.ChangeID))
+	if err != nil {
+		return err
+	}
+	var result protocol.FileEvidence
+	if err = json.Unmarshal(body, &result); err != nil {
+		return err
+	}
+	switch result.State {
+	case "unknown":
+		return protocol.Fail("REMOTE_STATE_UNKNOWN", "原变更结果未知，请手动核验远端文件，禁止直接回滚")
+	case "applied":
+		if result.ChangeID == spec.ChangeID && result.BeforeSHA256 == spec.BeforeSHA256 && result.AfterSHA256 == spec.AfterSHA256 && !spec.Delete {
+			return nil
+		}
+	}
+	return protocol.Fail("FILE_CONFLICT", "原变更没有可回滚的写入记录，拒绝覆盖或删除文件")
 }
 
 func checkFileBackupCapacity(used, required int64) error {

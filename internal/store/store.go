@@ -289,6 +289,9 @@ func (s *Store) SaveJob(j protocol.Job, event string, script *string) error {
 	} else if n != 1 {
 		return errors.New("任务记录已移除或终态已变更")
 	}
+	if err = saveFileResult(tx, s.cipher, j); err != nil {
+		return err
+	}
 	if _, err = tx.Exec("INSERT INTO audit(job_id,event,created_at) VALUES(?,?,?)", j.ID, event, time.Now().UTC().Format(timestampFormat)); err != nil {
 		return err
 	}

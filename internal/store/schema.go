@@ -6,7 +6,14 @@ import (
 	"fmt"
 )
 
-const schemaVersion = 6
+const schemaVersion = 7
+
+const fileResultSchema = `CREATE TABLE IF NOT EXISTS file_change_results(
+ change_id TEXT PRIMARY KEY REFERENCES file_changes(id) ON DELETE CASCADE,
+ result_cipher BLOB NOT NULL);
+ CREATE INDEX IF NOT EXISTS file_uploads_staged_expiry ON file_uploads(expires_at) WHERE total_size>=0;
+ CREATE INDEX IF NOT EXISTS file_uploads_orphan_expiry ON file_uploads(expires_at) WHERE total_size=-2;`
+
 const kubeScaleSchema = `CREATE TABLE IF NOT EXISTS kube_scales(
  id TEXT PRIMARY KEY, binding TEXT NOT NULL REFERENCES kube_bindings(id) ON DELETE CASCADE,
  state TEXT NOT NULL, body BLOB NOT NULL);
@@ -28,7 +35,7 @@ const secretSchema = `CREATE TABLE IF NOT EXISTS project_secrets(
  id INTEGER PRIMARY KEY CHECK(id=1), account TEXT NOT NULL, sealed BLOB NOT NULL);`
 
 const controlSchema = `CREATE TABLE app_schema(version INTEGER NOT NULL);
-INSERT INTO app_schema VALUES(6);
+INSERT INTO app_schema VALUES(7);
 CREATE TABLE hosts(id TEXT PRIMARY KEY, body BLOB NOT NULL, trusted_key TEXT NOT NULL DEFAULT '');
 CREATE TABLE jobs(id TEXT PRIMARY KEY, host_id TEXT NOT NULL, idem_key TEXT NOT NULL UNIQUE, submission_digest TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, body BLOB NOT NULL, script_cipher BLOB, audit_expires_at TEXT, archived INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX jobs_order ON jobs(created_at DESC,id DESC);
@@ -88,7 +95,7 @@ func initializeSchema(db *sql.DB, aead cipher.AEAD) error {
 		return err
 	}
 	if tables == 0 {
-		if _, err = tx.Exec(controlSchema + appPrivacySchema + secretSchema + proxySchema + kubeSchema + kubeScaleSchema); err != nil {
+		if _, err = tx.Exec(controlSchema + appPrivacySchema + secretSchema + proxySchema + kubeSchema + kubeScaleSchema + fileResultSchema); err != nil {
 			return err
 		}
 		if _, err = writePrivacy(tx, aead, DefaultPrivacy()); err != nil {
@@ -125,6 +132,20 @@ func initializeSchema(db *sql.DB, aead cipher.AEAD) error {
 		if version < 6 {
 			if _, err = tx.Exec(kubeScaleSchema + "UPDATE app_schema SET version=6"); err != nil {
 				return fmt.Errorf("upgrade cluster changes: %w", err)
+			}
+		}
+		if version < 7 {
+			if _, err = tx.Exec(fileResultSchema); err != nil {
+				return fmt.Errorf("升级文件变更结果存储失败: %w", err)
+			}
+			if err = backfillFileResults(tx, aead); err != nil {
+				return fmt.Errorf("迁移文件变更结果失败: %w", err)
+			}
+			if _, err = tx.Exec(`UPDATE file_uploads SET total_size=-2 WHERE total_size=-1
+				AND NOT EXISTS(SELECT 1 FROM jobs WHERE idem_key=file_uploads.idem_key)
+				AND NOT EXISTS(SELECT 1 FROM job_tombstones WHERE idem_key=file_uploads.idem_key);
+				UPDATE app_schema SET version=7`); err != nil {
+				return err
 			}
 		}
 		if _, err = decodePrivacy(tx.QueryRow("SELECT "+privacyColumns+" FROM app_privacy WHERE id=1"), aead); err != nil {

@@ -45,7 +45,7 @@ func (s *Store) writeUpload(r UploadRecord) error {
 	if err != nil {
 		return err
 	}
-	result, err := s.db.Exec("UPDATE file_uploads SET total_size=CASE WHEN total_size=-1 THEN -1 ELSE ? END,expires_at=?,body=? WHERE id=?", r.View.TotalSize, r.ExpiresAt.UTC().Format(timestampFormat), b, r.View.ID)
+	result, err := s.db.Exec("UPDATE file_uploads SET total_size=CASE WHEN total_size<0 THEN total_size ELSE ? END,expires_at=?,body=? WHERE id=?", r.View.TotalSize, r.ExpiresAt.UTC().Format(timestampFormat), b, r.View.ID)
 	if err != nil {
 		return err
 	}
@@ -348,7 +348,12 @@ func (s *Store) ReleaseUpload(id string) error {
 	if err := os.RemoveAll(s.uploadDir(id)); err != nil {
 		return err
 	}
-	_, err := s.db.Exec("UPDATE file_uploads SET total_size=-1 WHERE id=?", id)
+	// A receipt backed by a job or tombstone is permanent (-1). Legacy
+	// orphan receipts have no spool either, but still expire (-2).
+	_, err := s.db.Exec(`UPDATE file_uploads SET total_size=CASE WHEN
+		EXISTS(SELECT 1 FROM jobs WHERE idem_key=file_uploads.idem_key) OR
+		EXISTS(SELECT 1 FROM job_tombstones WHERE idem_key=file_uploads.idem_key)
+		THEN -1 ELSE -2 END WHERE id=?`, id)
 	return err
 }
 
@@ -370,7 +375,11 @@ func (s *Store) DeleteUpload(id string) error {
 }
 
 func (s *Store) pruneUploads() error {
-	rows, err := s.read.Query("SELECT id,body FROM file_uploads WHERE expires_at<?", time.Now().UTC().Format(timestampFormat))
+	now := time.Now().UTC().Format(timestampFormat)
+	if _, err := s.db.Exec("DELETE FROM file_uploads WHERE total_size=-2 AND expires_at<?", now); err != nil {
+		return err
+	}
+	rows, err := s.read.Query("SELECT id,body FROM file_uploads WHERE total_size>=0 AND expires_at<?", now)
 	if err != nil {
 		return err
 	}
@@ -397,7 +406,7 @@ func (s *Store) pruneUploads() error {
 	for _, e := range entries {
 		job, lookup := s.ByKey(e.record.Params.IdempotencyKey)
 		if lookup == nil {
-			if !job.Terminal() {
+			if !job.Purged && !job.Terminal() {
 				continue
 			}
 			if err = os.RemoveAll(s.uploadDir(e.id)); err != nil {
