@@ -6,70 +6,66 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-**Let AI manage your servers automatically and safely.**
+**Let your AI agent manage servers. Stay in control.**
 
-WingSH is an open-source desktop SSH client.<br>
-Install one Skill to automate server tasks. You choose which servers your agent can reach and what to mask.
+WingSH is an open-source desktop SSH client built for AI agents.<br>
+You choose which servers your agent can reach, decide what needs approval, and take over at any time.
 
-[![CI status](https://img.shields.io/github/actions/workflow/status/recardo520/WingSH/ci.yml?branch=main&event=push&label=CI&style=flat-square)](https://github.com/recardo520/WingSH/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://img.shields.io/github/v/release/recardo520/WingSH?display_name=tag&label=release&style=flat-square)](https://github.com/recardo520/WingSH/releases/latest) [![Installer downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Frecardo520%2FWingSH%2Fbadges%2Finstallers.json&label=installer%20downloads&style=flat-square)](https://github.com/recardo520/WingSH/releases) [![Supported AI tools](https://img.shields.io/badge/AI%20tools-26-blue?style=flat-square)](#supported-ai-tools) [![License](https://img.shields.io/github/license/recardo520/WingSH?style=flat-square)](LICENSE) [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-blue?style=flat-square)](#installation)
+[![CI status](https://img.shields.io/github/actions/workflow/status/recardo520/WingSH/ci.yml?branch=main&event=push&label=CI&style=flat-square)](https://github.com/recardo520/WingSH/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://img.shields.io/github/v/release/recardo520/WingSH?display_name=tag&label=release&style=flat-square)](https://github.com/recardo520/WingSH/releases/latest) [![Installer downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Frecardo520%2FWingSH%2Fbadges%2Finstallers.json&label=installer%20downloads&style=flat-square)](https://github.com/recardo520/WingSH/releases) [![Supported AI tools](https://img.shields.io/badge/AI%20tools-26-blue?style=flat-square)](#supported-ai-tools) [![License](https://img.shields.io/github/license/recardo520/WingSH?style=flat-square)](LICENSE) [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-blue?style=flat-square)](#download)
 
-**[Download WingSH](https://github.com/recardo520/WingSH/releases/latest)** · [Quick start](#quick-start) · [Security and privacy](#security-and-privacy) · [User guide](docs/guide.md)
+**[Download WingSH](https://github.com/recardo520/WingSH/releases/latest)** · [Supported AI tools](#supported-ai-tools) · [Security boundaries](#security-boundaries)
 
 </div>
 
 https://github.com/user-attachments/assets/93c3f6e7-d0aa-4735-a9e4-b471070ba5d7
 
-## How WingSH works
+## Why WingSH?
 
-### You set the goal. Your agent handles the rest.
+### Scope access by project and host
 
-With **Auto-run** enabled, your AI agent uses WingSH to run commands on the servers you’ve authorized. It uses each result to decide what to do next and checks whether it met your goal. No more copying commands and logs between chat and the terminal.
+WingSH identifies the project from your working directory and limits the session to its authorized servers. Each host can allow automatic execution, require approval for each command, or block AI access.
 
-![You set the goal. The agent runs commands through WingSH, checks the results, and repeats as needed before reporting back.](docs/images/auto-run.svg)
+![Host Library with 10 hosts grouped by project, their connection status and AI policies](docs/images/wingsh-hosts.png)
 
-### Your agent can use an alias instead of a secret
+### Go from investigation to verification
 
-Turn on **Privacy Shield** to scan server output on your computer. Before your agent sees it, WingSH replaces detected database passwords, API keys, login tokens, server IPs, and customer phone numbers with aliases.
+Ask your agent to investigate a failed deployment. It can read logs, check configuration, apply an authorized fix, and verify that the service is back. No copying commands between chat and the terminal.
+
+### Review requests and take over live
+
+Review requests in one inbox, watch commands run, and take over the terminal or hand it back to your agent. Tabbed SSH terminals, SFTP, and resource monitoring also work without AI.
+
+![Codex checking service health, request logs and disk usage in a terminal you can take over](docs/images/wingsh-terminal.png)
+
+### Deploy secrets by name
+
+Project Vault encrypts and stores passwords, API keys, and private keys on your computer. Your agent requests `DB_PASSWORD` by name. Once authorized, WingSH writes the value to the server’s `.env` file without you pasting it into chat.
+
+### Mask server output locally
+
+With Privacy Shield enabled, WingSH replaces detected sensitive values with aliases before sending output to your agent. The agent can reuse an IP alias in a command. WingSH checks permissions before resolving the address.
 
 | Server output | What your agent sees |
 | --- | --- |
-| Database password: `ExamplePass789` | `sx-sec-k3v6x2mq7n4p` |
 | Server IP: `10.24.8.15` | `sx-ip4p-i44r4cpkftxh` |
+| Database password: `ExamplePass789` | `sx-sec-k3v6x2mq7n4p` |
 
-**Your agent can use the IP alias in its next command.** WingSH checks the target host, permissions, and intended use, then restores the address locally before running the command. You don't need to paste the original value into chat or share your SSH password or private key.
-
-### Each project has its own servers
-
-Choose which servers each project can access. WingSH identifies the project from your working directory and binds the session to its approved servers. Here's how that works with two separate projects:
-
-![The AI session in Store can access web-01 and api-01, but not billing-01 in Billing.](docs/images/project-access.svg)
-
-An agent working on the store can't use WingSH to reach `billing-01`, even if it changes directories. If you link the same host to both projects, they share that host's jobs and terminals.
-
-## Take over at any time
-
-- **Watch the session live.** Click **Take over** to step in, then **Let AI continue** to hand the terminal back.
-- **Choose a policy per server.** Run commands automatically, review each request, or disable AI access.
-- **Work without AI.** Use tabbed SSH terminals, transfer files over SFTP, and monitor server resources in the same app.
-
-![Live SSH session and server metrics in the WingSH workspace](docs/images/wingsh-workspace.png)
-
-[See AI setup, privacy, file transfer, and editing screenshots](docs/guide.md#screenshots)
+![Privacy Shield passing aliases to the agent, with seven-day redaction trends and data categories](docs/images/wingsh-privacy-overview.png)
 
 ## Supported AI tools
 
-WingSH can install and update the same [Skill](skills/wingsh/SKILL.md) in [26 tools](internal/desktop/skill_targets.go). Keep your existing AI account. WingSH doesn't need its own AI API key.
+One [Skill](skills/wingsh/SKILL.md) works with [26 AI tools](internal/desktop/skill_targets.go). Use your existing account without a separate model API key for WingSH.
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/images/ai-tools/claude-code.svg" width="36" height="36" alt=""><br><strong>Claude Code</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/codex.svg" width="36" height="36" alt=""><br><strong>Codex</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/gemini-cli.svg" width="36" height="36" alt=""><br><strong>Gemini CLI</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/claude-code.svg" width="22" height="22" alt="" align="absmiddle"> <strong>Claude Code</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/codex.svg" width="22" height="22" alt="" align="absmiddle"> <strong>Codex</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/gemini-cli.svg" width="22" height="22" alt="" align="absmiddle"> <strong>Gemini CLI</strong></td>
 </tr>
 <tr>
-<td align="center" width="33%"><img src="docs/images/ai-tools/opencode.svg" width="36" height="36" alt=""><br><strong>OpenCode</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/copilot-cli.svg" width="36" height="36" alt=""><br><strong>GitHub Copilot</strong></td>
-<td align="center" width="33%"><img src="docs/images/ai-tools/kimi-code.svg" width="36" height="36" alt=""><br><strong>Kimi Code</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/opencode.svg" width="22" height="22" alt="" align="absmiddle"> <strong>OpenCode</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/copilot-cli.svg" width="22" height="22" alt="" align="absmiddle"> <strong>GitHub Copilot</strong></td>
+<td align="center" width="33%"><img src="docs/images/ai-tools/kimi-code.svg" width="22" height="22" alt="" align="absmiddle"> <strong>Kimi Code</strong></td>
 </tr>
 </table>
 
@@ -82,53 +78,24 @@ WingSH can install and update the same [Skill](skills/wingsh/SKILL.md) in [26 to
 
 </details>
 
-## Quick start
+## Download
 
-### Installation
+[Download the latest release](https://github.com/recardo520/WingSH/releases/latest)
 
-[Download WingSH](https://github.com/recardo520/WingSH/releases/latest) or read the [installation and update guide](docs/guide.md#installation-and-updates).
+| Platform | Installer | Notes |
+| --- | --- | --- |
+| macOS 13+ · Apple Silicon | `.dmg` | Ad hoc signed, not notarized by Apple |
+| Windows · x64 | `Setup.exe` | — |
+| Linux · x86-64 | `.deb`, `.rpm`, `.AppImage` | Requires GTK 4 and WebKitGTK 6.0 |
 
-- **macOS 13+ · Apple Silicon**: `.dmg`, ad hoc signed and not notarized by Apple.
-- **Windows · x64**: `Setup.exe`.
-- **Linux · x86-64**: `.deb`, `.rpm`, or `.AppImage`. Requires GTK 4 and WebKitGTK 6.0.
-
-### Connect your first server
+## Security boundaries
 
 > [!IMPORTANT]
-> New hosts default to **Auto-run** and on-demand connections. **Privacy Shield is off by default.** Linking a server to a project doesn't enable masking.
+> New hosts allow automatic connections on demand and automatic execution by default. **Privacy Shield is off by default.** Linking a project does not enable masking.
 
-1. **Add a test server.** Go to **Hosts → Add Host** or **Settings → SSH Config Import**. Connect manually and verify the SSH host fingerprint.
-2. **Link it to a project.** In **Projects → New workspace**, select your local project folder. For this first test, link only the test server.
-3. **Choose permissions.** To review every request, select **Ask every time**, turn off auto-connect, and clear all options under **Auto-approve read-only inspections**.
-4. **Enable Privacy Shield.** In **Privacy → Rules & model**, select **Built-in rules**, include the test server, and save.
-5. **Connect your agent.** In **AI Setup**, choose your tool and click **Install to selected**. Keep WingSH open and start a new chat in the project folder.
-
-<details>
-<summary>See where to install the Skill</summary>
-
-![AI Setup showing tool selection and Skill installation](docs/images/wingsh-ai-setup-en.png)
-
-</details>
-
-**First, check what your agent can access:**
-
-> Use WingSH to list the servers available to this project. Don't connect or run remote commands.
-
-If the list doesn't match your test server, [check project access](docs/guide.md#project-access) before continuing. Once it matches, try a read-only task:
-
-> Use WingSH to report the hostname and disk usage of the test server. Don't change or delete any files.
-
-Check the hostname and disk usage in the reply. You can review the operation in **Jobs** in WingSH.
-
-## Security and privacy
-
-- **Which servers can the agent reach?** [Project access](docs/guide.md#project-access) applies only to requests through WingSH. It doesn't restrict other tools.
-- **Who can run commands?** Permission to connect is separate from permission to execute commands. To enter a verification code privately, select **Hide screen while assisting** before you [take over](docs/guide.md#permissions-and-terminal-handoff).
-- **What can the agent see?** [Privacy Shield](docs/guide.md#privacy-shield) protects the hosts you select. See what was masked under **Alias mappings**. Anything it misses still reaches your AI tool. WingSH handles SSH authentication locally.
-
-## User guide
-
-[Connection and Skill checks](docs/guide.md#connection-checks) · [Example prompts](docs/guide.md#example-prompts) · [Accounts and SSH credentials](docs/guide.md#accounts-and-ssh-credentials) · [Job recovery](docs/guide.md#job-recovery) · [File backups and rollback](docs/guide.md#file-backups-and-rollback)
+- Project permissions apply only to operations through WingSH, not to other tools.
+- Sensitive data that Privacy Shield misses can still reach your agent.
+- Once a secret is written to a server, that server’s permissions and security settings determine who can read it.
 
 ## Get involved
 
@@ -136,17 +103,13 @@ Check the hostname and disk usage in the reply. You can review the operation in 
 
 ### Contributors
 
-Thanks to everyone who contributes code, documentation, bug reports, and ideas to WingSH.
-
 [![WingSH contributors](https://contrib.rocks/image?repo=recardo520/WingSH)](https://github.com/recardo520/WingSH/graphs/contributors)
 
 ### License
 
 Copyright (c) 2026 WingSH contributors
 
-WingSH is licensed under the [GNU General Public License version 3](LICENSE) (`GPL-3.0-only`). Commercial use, modification, and redistribution are permitted under its terms. When distributing WingSH or a modified version covered by the license, retain copyright and license notices and follow the GPLv3 distribution requirements. When distributing binaries such as installers, provide the corresponding source code or a way to obtain it as required by the license.
-
-Third-party dependencies and assets remain subject to their own licenses.
+WingSH is licensed under [GPL-3.0-only](LICENSE). Third-party dependencies and assets retain their own licenses.
 
 ### Acknowledgments
 
