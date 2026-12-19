@@ -16,6 +16,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 	"wingsh/internal/protocol"
+	"wingsh/internal/sshconn"
+	"wingsh/internal/store"
 )
 
 // Executes the fixed SSH requests against a local shell while retaining a real
@@ -311,5 +313,148 @@ func TestAgentlessExecTimeoutRemainsUnknown(t *testing.T) {
 	done := waitJob(t, h.core, j.ID)
 	if done.State != "unknown" || done.Error == nil || done.Error.Code != "REMOTE_STATE_UNKNOWN" || done.ExecEvidence == nil || done.ExecEvidence.ProcessTreeCleared != nil {
 		t.Fatal(done)
+	}
+}
+
+func TestConcurrentFileCommitSameVersion(t *testing.T) {
+	// Hold both workers at their staged-file hash probe so both have
+	// accepted the same original before either enters the final check.
+	staged := make(chan struct{}, 2)
+	release := make(chan struct{})
+	h := startSFTPLoopbackWithExec(t, "confirm", 8, func(command string, ch ssh.Channel) uint32 {
+		if !strings.Contains(command, "python3") {
+			return localAgentlessExec(command, ch)
+		}
+		raw, err := io.ReadAll(ch)
+		if err != nil {
+			return 1
+		}
+		if _, name, ok := strings.Cut(string(raw), "\x00"); ok && strings.Contains(name, ".wingsh-config-") {
+			if st, err := os.Stat(name); err == nil && st.Size() > 0 {
+				staged <- struct{}{}
+				<-release
+			}
+		}
+		return localAgentlessExecInput(command, ch, strings.NewReader(string(raw)))
+	})
+	h.remote.Platform = runtime.GOOS + "/" + runtime.GOARCH
+	dir, err := filepath.EvalSymlinks(h.remoteHome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(dir, "shared")
+	if err = os.WriteFile(name, []byte("base"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = h.remote.ReadEditableFile(t.Context(), name); err != nil {
+		if runtime.GOOS == "darwin" && asError(err).Code == "CAPABILITY_UNSUPPORTED" {
+			t.Skip("APFS extended metadata rejected; Linux verifies concurrent commits")
+		}
+		t.Fatal(err)
+	}
+	// The metadata control channel is serialized per connection. Use a
+	// second transport to exercise the shared host/path boundary.
+	other, err := sshconn.DialWithOptions(t.Context(), h.host, sshconn.AuthOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { other.Close() })
+	other.Platform = h.remote.Platform
+	id := protocol.ID("conn")
+	_, cancel := context.WithCancel(h.core.ctx)
+	h.core.mu.Lock()
+	h.core.connectionState.connections[id] = &liveConnection{view: protocol.Connection{ID: id, HostID: h.host.ID, State: "ready", Platform: other.Platform, CreatedAt: time.Now()}, conn: other, cancel: cancel}
+	h.core.mu.Unlock()
+	var jobs []protocol.Job
+	for i, text := range []string{"first", "second"} {
+		j, err := h.core.FileCreate(t.Context(), protocol.FileParams{ConnectionID: []string{h.connID, id}[i], Path: name, Text: text, ExpectedSHA256: fileHash([]byte("base")), IdempotencyKey: text}, "test", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		jobs = append(jobs, j)
+	}
+	for _, j := range jobs {
+		if _, err := h.core.Approve(j.ID, j.ExecutionDigest, true); err != nil {
+			close(release)
+			t.Fatal(err)
+		}
+	}
+	for range jobs {
+		select {
+		case <-staged:
+		case <-time.After(5 * time.Second):
+			close(release)
+			t.Fatal("workers did not stage concurrently")
+		}
+	}
+	close(release)
+	var winner string
+	for _, j := range jobs {
+		done := waitJob(t, h.core, j.ID)
+		switch {
+		case done.State == "succeeded" && winner == "":
+			winner = j.IdempotencyKey
+		case done.State == "failed" && done.Error != nil && done.Error.Code == "FILE_CONFLICT" && done.FileEvidence != nil && done.FileEvidence.State == "not_applied":
+		default:
+			t.Fatalf("unexpected commit result %+v", done)
+		}
+	}
+	if data, err := os.ReadFile(name); err != nil || winner == "" || string(data) != winner {
+		t.Fatal("unexpected file content", string(data), winner, err)
+	}
+}
+
+func TestRejectedBackupAndDesktopGrantRevocation(t *testing.T) {
+	h := startSFTPLoopbackWithExec(t, "confirm", 2, localAgentlessExec)
+	h.remote.Platform = runtime.GOOS + "/" + runtime.GOARCH
+	dir, err := filepath.EvalSymlinks(h.remoteHome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := protocol.FileParams{ConnectionID: h.connID, Path: filepath.Join(dir, "manual"), Text: "same", IdempotencyKey: "rejected"}
+	j, err := h.core.FileCreate(t.Context(), p, "test", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = h.core.Approve(j.ID, j.ExecutionDigest, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = h.core.SetApprovalGrant(h.host.ID, 15); err != nil {
+		t.Fatal(err)
+	}
+	h.core.mu.Lock()
+	h.core.jobState.scheduler.scheduling = true
+	h.core.mu.Unlock()
+	p.IdempotencyKey = "manual"
+	manual, err := h.core.FileCreate(t.Context(), p, "desktop", true)
+	if err != nil || manual.State != "queued" || manual.ApprovalGrantID != "" || !manual.GrantExpiresAt.IsZero() {
+		t.Fatal(manual, err)
+	}
+	if err = h.core.RevokeApprovalGrant(h.host.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.core.mu.Lock()
+	h.core.jobState.scheduler.scheduling = false
+	h.core.schedule()
+	h.core.mu.Unlock()
+	if done := waitJob(t, h.core, manual.ID); done.State != "succeeded" {
+		if runtime.GOOS != "darwin" || done.Error == nil || done.Error.Code != "CAPABILITY_UNSUPPORTED" {
+			t.Fatal(done)
+		}
+		// APFS can attach unsupported attributes. Reproduce the independent
+		// creation directly after confirming revocation did not cancel the job.
+		if err = os.WriteFile(p.Path, []byte(p.Text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rollback := protocol.FileParams{ConnectionID: h.connID, ID: j.FileApply.ChangeID, IdempotencyKey: "unsafe-rollback"}
+	if _, err = h.core.FileRollback(t.Context(), rollback, "desktop", true); err == nil || asError(err).Code != "FILE_CONFLICT" {
+		t.Fatal("rejected creation eligible for deletion", err)
+	}
+	if _, err = h.core.db.ByKey(rollback.IdempotencyKey); !store.IsNotFound(err) {
+		t.Fatal("rollback job admitted", err)
+	}
+	if data, err := os.ReadFile(p.Path); err != nil || string(data) != p.Text {
+		t.Fatal(string(data), err)
 	}
 }

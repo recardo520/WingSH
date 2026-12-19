@@ -444,14 +444,14 @@ func (c *Core) startWithFileConsent(p protocol.StartParams, caller string, deskt
 	if p.Inspection != nil && inspectAutoAllowed(h, p.Inspection.Kind) {
 		state, j.State, j.InspectionAuto = "queued", "queued", true
 	}
-	if grant, ok := c.hostState.approvalGrants[h.ID]; ok && c.grantHostValid(h.ID, grant) && inspectionGrantAllows(grant, p.Inspection) {
-		state, j.State = "queued", "queued"
-		j.InspectionAuto = false
-		j.ApprovalGrantID, j.GrantExpiresAt = grant.ID, grant.ExpiresAt
-	}
 	if forceReview {
-		state, j.State = "pending_approval", "pending_approval"
-		j.ApprovalGrantID, j.GrantExpiresAt = "", time.Time{}
+		state, j.State, j.InspectionAuto = "pending_approval", "pending_approval", false
+	} else if state == "pending_approval" {
+		// Revocation must only cancel tasks whose admission depended on the grant.
+		if grant, ok := c.hostState.approvalGrants[h.ID]; ok && c.grantHostValid(h.ID, grant) && inspectionGrantAllows(grant, p.Inspection) {
+			state, j.State = "queued", "queued"
+			j.ApprovalGrantID, j.GrantExpiresAt = grant.ID, grant.ExpiresAt
+		}
 	}
 	if state == "queued" {
 		j.ApprovalExpiresAt = time.Time{}

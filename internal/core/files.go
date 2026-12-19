@@ -453,6 +453,9 @@ func (c *Core) FileRollback(ctx context.Context, p protocol.FileParams, caller s
 	if !store.IsNotFound(e) {
 		return protocol.Job{}, e
 	}
+	if e = c.db.CheckFileRollback(original.Spec); e != nil {
+		return protocol.Job{}, e
+	}
 	current, metadata, e := remote.ReadEditableFile(ctx, original.Spec.Path)
 	if e != nil {
 		return protocol.Job{}, e
@@ -460,7 +463,7 @@ func (c *Core) FileRollback(ctx context.Context, p protocol.FileParams, caller s
 	if f := c.secrets.filter(host); f != nil && (f.Mask(string(current.Data)) != string(current.Data) || f.Mask(string(original.Before)) != string(original.Before)) {
 		return protocol.Job{}, secretDenied()
 	}
-	if !current.Exists || current.SHA256 != original.Spec.AfterSHA256 || original.Spec.Delete {
+	if !current.Exists || current.SHA256 != original.Spec.AfterSHA256 {
 		return protocol.Job{}, protocol.Fail("FILE_CONFLICT", "当前文件不匹配该变更的写后哈希，拒绝覆盖后续修改")
 	}
 	spec := protocol.FileApply{Metadata: metadata, ChangeID: protocol.ID("change"), Path: original.Spec.Path, BeforeSHA256: current.SHA256, Mode: current.Mode, Binary: original.Spec.Binary}
