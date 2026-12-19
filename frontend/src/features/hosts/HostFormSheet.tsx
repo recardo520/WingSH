@@ -117,7 +117,7 @@ export function HostFormSheet(props: HostFormProps) {
           if (!(input instanceof HTMLInputElement) || !input.hasAttribute("data-inline-validation")) return;
           event.preventDefault();
           setShowErrors(true);
-          if (input === event.currentTarget.querySelector(":invalid")) input.focus();
+          if (input === event.currentTarget.querySelector("input:invalid, select:invalid, textarea:invalid")) input.focus();
         }}
         onInput={(e) => {
           if ((e.target as HTMLElement | null)?.closest("[data-ignore-dirty]")) {
@@ -165,6 +165,7 @@ export function HostFormSheet(props: HostFormProps) {
             <div className="input-with-btn">
               <Input
                 ref={quickPasteInputRef}
+                disabled={busy}
                 aria-label={t("粘贴 SSH 命令", "Paste SSH command")}
                 value={quickPaste}
                 onChange={(e) => {
@@ -195,22 +196,24 @@ export function HostFormSheet(props: HostFormProps) {
         )}
 
         <div className="dialog-body">
-          {/* Section 1: Connection & target */}
-          <HostConnectionFields model={model} showErrors={showErrors} />
+          <fieldset className="host-edit-fields" disabled={busy}>
+            {/* Section 1: Connection & target */}
+            <HostConnectionFields model={model} showErrors={showErrors} />
 
-          {/* Section 2: Authentication */}
-          <HostAuthenticationFields model={model} showErrors={showErrors} />
-          {model.connectionMode === "proxy" && (
-            <section className="host-section">
-              <ProxyFields proxy={model.proxy} busy={busy} />
-            </section>
-          )}
+            {/* Section 2: Authentication */}
+            <HostAuthenticationFields model={model} showErrors={showErrors} />
+            {model.connectionMode === "proxy" && (
+              <section className="host-section">
+                <ProxyFields proxy={model.proxy} busy={busy} />
+              </section>
+            )}
 
-          {/* Section 3: AI permissions & safety */}
-          <HostPermissionFields model={model} />
+            {/* Section 3: AI permissions & safety */}
+            <HostPermissionFields model={model} />
 
-          {/* Section 4: Workspace & advanced options */}
-          <HostAdvancedFields model={model} />
+            {/* Section 4: Workspace & advanced options */}
+            <HostAdvancedFields model={model} />
+          </fieldset>
 
           {error && (
             <div ref={errorRef} className="msg-error host-compact-msg" role="alert">

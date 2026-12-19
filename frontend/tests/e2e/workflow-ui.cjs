@@ -807,6 +807,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.ok(await savingHost.isDisabled());
     assert.equal(await savingHost.getAttribute('aria-busy'), 'true');
     assert.equal(await credentials.locator('button[aria-busy="true"]').count(), 1);
+    assert.equal(await credentials.locator('.dialog-body :is(input, select, textarea, button):enabled').count(), 0);
     await scenario.evaluate(() => window.workflowFixture.finishSave());
     await credentials.waitFor({ state:'hidden' });
     assert.equal(await scenario.evaluate(() => window.workflowFixture.calls.filter(c => c.method==='StoreAuthenticationSecret').length), 0);
@@ -827,6 +828,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await credentials.getByRole('button', { name:'保存主机', exact:true }).click();
     credentials = scenario.getByRole('dialog', { name:'配置主机 · 记住密码回归', exact:true });
     await credentials.getByRole('alert').getByText(/主机配置已保存，但未能记住凭据/).waitFor();
+    assert.ok(await credentials.locator('input[name="address"]').isEditable());
     await scenario.waitForFunction(() => {
       const alert=document.querySelector('[role="dialog"] [role="alert"]');
       if (!alert) return false;

@@ -78,6 +78,10 @@ dialog.host-form-sheet,
   flex-direction: column;
   gap: var(--space-20);
 }
+.host-edit-fields {
+  display: contents;
+}
+.host-edit-fields > *,
 .host-form-sheet .dialog-body > * {
   flex-shrink: 0;
 }
