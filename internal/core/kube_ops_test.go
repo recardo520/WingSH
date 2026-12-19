@@ -17,6 +17,7 @@ import (
 	"time"
 	"wingsh/internal/kube"
 	"wingsh/internal/protocol"
+	"wingsh/internal/redact"
 )
 
 const fixtureBearer = "fixture-stream-private-token"
@@ -508,5 +509,62 @@ func TestKubeListMoreThan100(t *testing.T) {
 	expired.Store(true)
 	if _, e = c.ReadKube(q); e == nil || asError(e).Code != "KUBE_PAGE_EXPIRED" {
 		t.Fatal(e)
+	}
+}
+
+func TestKubeLogFinalization(t *testing.T) {
+	for _, tc := range []struct {
+		name, tail, want string
+		interrupted      bool
+	}{
+		{"line", "last line", "last line", false},
+		{"prefix", "ending " + fixtureBearer[:7], "ending " + fixtureBearer[:7], false},
+		{"secret", "masked " + fixtureBearer, "masked [protected]", false},
+		{"project", "ending project-fixture", "ending [protected]", false},
+		{"project-prefix", "ending project-fi", "ending project-fi", false},
+		{"disconnect", "unconfirmed " + fixtureBearer[:7], "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, b, token := clusterFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/log") {
+					if tc.interrupted {
+						w.Header().Set("Content-Length", fmt.Sprint(len(tc.tail)+1))
+					}
+					fmt.Fprint(w, tc.tail)
+					return
+				}
+				fmt.Fprint(w, `{"metadata":{"name":"web","namespace":"shop","uid":"uid-web","resourceVersion":"7"},"status":{"containerStatuses":[{"name":"app","containerID":"runtime://1","state":{"running":{}}}]}}`)
+			})
+			c.secrets.guard.Store(&secretProtection{projects: map[string]*redact.SecretFilter{
+				b.WorkspaceID: redact.NewSecretFilter([]string{"project-fixture"}),
+			}})
+			opened := accessRPC(c, token, "k8s.open", protocol.KubeQuery{ClusterID: b.ID, Namespace: "shop", Pod: "web", Container: "app", Resource: "follow"})
+			if !opened.OK {
+				t.Fatal(opened.Error)
+			}
+			id := opened.Data.(protocol.KubeStream).ID
+			deadline := time.Now().Add(3 * time.Second)
+			for {
+				r := accessRPC(c, token, "k8s.stream", protocol.KubeStreamRequest{ID: id, Action: "read"})
+				if !r.OK {
+					t.Fatal(r.Error)
+				}
+				v := r.Data.(protocol.KubeStream)
+				if v.State != "running" {
+					wantState := "ended"
+					if tc.interrupted {
+						wantState = "interrupted"
+					}
+					if v.State != wantState || v.Gap != tc.interrupted || v.Text != tc.want {
+						t.Fatalf("unexpected final log %+v", v)
+					}
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("log did not end")
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+		})
 	}
 }

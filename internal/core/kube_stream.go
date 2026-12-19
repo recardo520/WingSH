@@ -207,33 +207,18 @@ func (c *Core) consumeCluster(ctx context.Context, st *clusterStream, engine *re
 	incomplete := errors.New("cluster output incomplete")
 	defer first.Finish(own, false)
 	defer second.Finish(project, false)
-	err := st.wire.Pump(ctx, func(raw []byte) error {
-		total += len(raw)
-		if total > 4<<20 || !c.clusterPrivacyValid(st) {
-			return incomplete
-		}
-		raw = append(partial, raw...)
-		partial = nil
-		for n := 0; n < 3 && len(raw) > 0 && !utf8.Valid(raw); n++ {
-			partial = append([]byte{raw[len(raw)-1]}, partial...)
-			raw = raw[:len(raw)-1]
-		}
-		if !utf8.Valid(raw) {
-			return incomplete
-		}
-		mask := func(part []byte) []byte { return second.Push(project, first.Push(own, part, false), false) }
-		if st.screen != nil {
-			return st.screen.Append(terminalChunk(raw, &ansi, mask))
-		}
-		data := mask([]byte(redact.StripANSIChunk(string(raw), &ansi)))
-		if len(data) == 0 {
+	appendLogs := func(data []byte, final bool) error {
+		if len(data) == 0 && !final {
 			return nil
 		}
-		if stream.Last-cursor > 1024 {
+		if len(data) > 0 && stream.Last-cursor > 1024 {
 			return incomplete
 		}
-		err := stream.AppendContext(ctx, []protocol.OutputEvent{{Seq: stream.Last + 1, Stream: "stdout", Text: string(data)}}, stream.First, false)
-		if err != nil {
+		var events []protocol.OutputEvent
+		if len(data) > 0 {
+			events = []protocol.OutputEvent{{Seq: stream.Last + 1, Stream: "stdout", Text: string(data)}}
+		}
+		if err := stream.AppendContext(ctx, events, stream.First, final); err != nil {
 			return err
 		}
 		for cursor < stream.Safe {
@@ -257,11 +242,48 @@ func (c *Core) consumeCluster(ctx context.Context, st *clusterStream, engine *re
 			stream.DiscardBefore(cursor + 1)
 		}
 		return nil
+	}
+	err := st.wire.Pump(ctx, func(raw []byte) error {
+		total += len(raw)
+		if total > 4<<20 || !c.clusterPrivacyValid(st) {
+			return incomplete
+		}
+		raw = append(partial, raw...)
+		partial = nil
+		for n := 0; n < 3 && len(raw) > 0 && !utf8.Valid(raw); n++ {
+			partial = append([]byte{raw[len(raw)-1]}, partial...)
+			raw = raw[:len(raw)-1]
+		}
+		if !utf8.Valid(raw) {
+			return incomplete
+		}
+		mask := func(part []byte) []byte { return second.Push(project, first.Push(own, part, false), false) }
+		if st.screen != nil {
+			return st.screen.Append(terminalChunk(raw, &ansi, mask))
+		}
+		data := mask([]byte(redact.StripANSIChunk(string(raw), &ansi)))
+		return appendLogs(data, false)
 	})
-	if err == nil && (len(partial) > 0 || stream.Last != cursor || ansi != 0) {
+	if err != nil {
+		return err
+	}
+	if len(partial) > 0 || ansi != 0 || ctx.Err() != nil || !c.clusterPrivacyValid(st) {
 		return incomplete
 	}
-	return err
+	if st.screen != nil {
+		return nil
+	}
+	// Only a clean log EOF can release unmatched prefixes. Feed the first
+	// filter's tail through the second before finalizing the pending line.
+	tail := second.Push(project, first.Finish(own, true), false)
+	tail = append(tail, second.Finish(project, true)...)
+	if err = appendLogs(tail, true); err != nil {
+		return err
+	}
+	if stream.Last != cursor {
+		return incomplete
+	}
+	return nil
 }
 
 func (c *Core) KubeStreams(workspace, cluster string) []protocol.KubeStream {
