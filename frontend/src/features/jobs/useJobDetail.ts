@@ -2,6 +2,7 @@ import { jobSummary, recordApproval, useApprovalHistory } from "../../app/state/
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -35,7 +36,7 @@ export interface JobDetailProps {
   hostLabel: string;
   visible: boolean;
   onJobUpdated: (updated: Job) => void;
-  onHistoryChanged: (purged: boolean) => Promise<void>;
+  onHistoryChanged: (targetID: string, purged: boolean) => Promise<void>;
   onOpenHostTerminal?: (host: Host) => void;
 }
 
@@ -91,10 +92,15 @@ export function useJobDetail({
   const [resolveNote, setResolveNote] = useState("");
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [execution, setExecution] = useState<{ jobID: string; kind: ExecutionAction } | null>(null);
-  const [history, setHistory] = useState<{ jobID: string; kind: HistoryAction } | null>(null);
+  const [history, setHistory] = useState(new Map<string, HistoryAction>());
+  const selectedJob = useRef(jobID);
+  useLayoutEffect(() => {
+    selectedJob.current = jobID;
+    return () => { selectedJob.current = ""; };
+  }, [jobID]);
   const executionAction = execution?.jobID === jobID ? execution.kind : null;
-  const historyAction = history?.jobID === jobID ? history.kind : null;
-  const historyBusy = history !== null;
+  const historyAction = history.get(jobID) ?? null;
+  const historyBusy = historyAction !== null;
   const [historyError, setHistoryError] = useMessageState();
 
   const outputBufferRef = useRef<OutputBuffer | null>(null);
@@ -453,11 +459,26 @@ export function useJobDetail({
     });
   };
 
-  const mutateHistory = async (purge: boolean) => {
-    if (!currentJob || historyBusy) return;
-    setHistory({ jobID, kind: purge ? "purge" : "archive" });
+  const runHistoryAction = async (kind: HistoryAction, action: () => Promise<void>) => {
+    setHistory(previous => new Map(previous).set(jobID, kind));
     setHistoryError("");
     try {
+      await action();
+    } catch (err) {
+      if (selectedJob.current === jobID) setHistoryError(errorText(err));
+      else pushToast(message("任务 {id} 操作失败：{error}", "Job {id} action failed: {error}", { id: jobID, error: errorText(err) }), "warn");
+    } finally {
+      setHistory(previous => {
+        const next = new Map(previous);
+        next.delete(jobID);
+        return next;
+      });
+    }
+  };
+
+  const mutateHistory = async (purge: boolean) => {
+    if (!currentJob || historyBusy) return;
+    return runHistoryAction(purge ? "purge" : "archive", async () => {
       await desktopCall("ChangeHistory", currentJob.job_id, !currentJob.archived, purge);
       pushToast(
         purge
@@ -467,20 +488,14 @@ export function useJobDetail({
             : message("已归档任务记录", "Job archived"),
       );
       if (purge) useApprovalHistory.setState(rows => rows.filter(r => r.key !== "job:" + currentJob.job_id), true);
-      setConfirmPurge(false);
-      await onHistoryChanged(purge);
-    } catch (err) {
-      setHistoryError(errorText(err));
-    } finally {
-      setHistory(null);
-    }
+      if (selectedJob.current === jobID) setConfirmPurge(false);
+      await onHistoryChanged(jobID, purge);
+    });
   };
 
   const resolveManually = async (noteOverride?: string) => {
     if (!currentJob || historyBusy) return;
-    setHistory({ jobID, kind: noteOverride === undefined ? "note" : "resolve" });
-    setHistoryError("");
-    try {
+    return runHistoryAction(noteOverride === undefined ? "note" : "resolve", async () => {
       const note = (noteOverride !== undefined ? noteOverride : resolveNote).trim();
       const updated = await desktopCall(
         "ResolveUnresolvedJob",
@@ -491,15 +506,13 @@ export function useJobDetail({
       setDetail((cur) =>
         cur?.job.job_id === updated.job_id ? { ...cur, job: updated } : cur,
       );
-      setResolveOpen(false);
-      setResolveNote("");
-      await onHistoryChanged(false);
+      if (selectedJob.current === jobID) {
+        setResolveOpen(false);
+        setResolveNote("");
+      }
+      await onHistoryChanged(jobID, false);
       pushToast(message("已确认远端状态并写入记录", "Remote state verified and recorded"));
-    } catch (err) {
-      setHistoryError(errorText(err));
-    } finally {
-      setHistory(null);
-    }
+    });
   };
 
   const frozenTarget =

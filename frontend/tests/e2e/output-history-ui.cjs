@@ -21,6 +21,13 @@ export const Call={ByName:async(full,...args)=>{
  if(method==='Snapshot')return {snapshot:{hosts:[host],workspaces:[],connections:[],jobs:structuredClone(jobs),pending_approvals:[],approval_grants:[],trust:[],authentication:[],deleted_hosts:[{id:'gone',name:'原主机',address:'192.0.2.22',port:22,user:'tester'}],privacy:{mode:'off',scope:'all',revision:1},sleep_held:false},notification_notice:''};
  if(method==='Terminals')return {items:[]};
  if(method==='ConnectionSummaries')return [];
+ if(method==='ChangeHistory'){
+   const failed=await new Promise(resolve=>{f.finishHistory=resolve});
+   delete f.finishHistory;
+   if(failed)throw new Error('旧任务清理失败');
+   if(args[2])jobs.splice(jobs.findIndex(j=>j.job_id===args[0]),1);
+   return;
+ }
  if(method==='Jobs')return {items:structuredClone(jobs)};
  if(method==='Details'){
    const found=jobs.find(j=>j.job_id===args[0]);
@@ -265,6 +272,20 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await page.setViewportSize({width:860,height:760});
   await page.screenshot({path:path.join(output,'history-860.png')});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page overflows horizontally');
+  for(const failed of [true,false]){
+    await choose('部分历史');
+    await tasks().getByRole('button',{name:'永久清理…',exact:true}).click();
+    await tasks().getByRole('button',{name:'确认永久清理',exact:true}).click();
+    await page.waitForFunction(()=>!!window.outputFixture.finishHistory);
+    await choose('已清理历史');
+    await tasks().getByRole('button',{name:'永久清理…',exact:true}).click();
+    await page.evaluate(failed=>window.outputFixture.finishHistory(failed),failed);
+    if(failed)await page.getByText(/任务 partial 操作失败/).waitFor();
+    else await tasks().locator('.feed-item').filter({hasText:'部分历史'}).waitFor({state:'detached'});
+    assert.ok(await tasks().locator('.feed-item.active').filter({hasText:'已清理历史'}).isVisible());
+    assert.equal(await tasks().getByText(/旧任务清理失败/).count(),0);
+    assert.ok(await tasks().getByRole('button',{name:'确认永久清理',exact:true}).isEnabled());
+  }
   // A rendering failure stays within history; navigation and explicit recovery remain usable.
   await page.evaluate(()=>window.outputFixture.badDetail=true);
   await choose('完整历史');

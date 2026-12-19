@@ -1,7 +1,7 @@
 import { SearchInput, Toolbar } from "../../shared/patterns";
 import { Button, ButtonBase, LinkButton, Segment, SegmentedControl, Select } from "../../shared/ui/Controls";
 import { jobFeedSummary, jobStatusTone } from "./jobFeedSummary";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   desktopCall,
   errorText,
@@ -379,16 +379,19 @@ function UnifiedJobsView({
     );
   }, []);
 
+  const currentLoad = useRef(load);
+  useLayoutEffect(() => { currentLoad.current = load; }, [load]);
+
   const handleHistoryChanged = useCallback(
-    async (purged: boolean) => {
+    async (targetID: string, purged: boolean) => {
       if (purged) {
-        setPinnedJobId("");
-        setSelectedID("");
+        setPinnedJobId(id => id === targetID ? "" : id);
+        setSelectedID(id => id === targetID ? "" : id);
       }
-      await load();
+      await currentLoad.current();
       await refresh();
     },
-    [load, refresh],
+    [refresh],
   );
 
   const handleOpenHostTerminal = useCallback(
