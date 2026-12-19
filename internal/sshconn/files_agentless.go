@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -127,6 +128,32 @@ func (c *Connection) ReadEditableFile(ctx context.Context, name string) (FileSna
 }
 
 func sameMetadata(a, b *protocol.FileMetadata) bool { return a != nil && b != nil && *a == *b }
+
+// Connections to the same host share a commit gate. Wait without occupying
+// an SFTP channel, and retain no path names after the last commit.
+var fileCommits sync.Map // [host ID, resolved path] -> chan struct{}
+
+func lockFileCommit(ctx context.Context, host, resolved string) (func(), error) {
+	key := [2]string{host, resolved}
+	done := make(chan struct{})
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		active, busy := fileCommits.LoadOrStore(key, done)
+		if !busy {
+			return func() {
+				fileCommits.Delete(key)
+				close(done)
+			}, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-active.(chan struct{}):
+		}
+	}
+}
 
 // ApplyFileSFTP owns the config contract independently of desktop file transfer.
 // Once Link/Rename/Remove is sent, any ambiguous error is terminal unknown.
@@ -253,9 +280,15 @@ func (c *Connection) applyFileStream(ctx context.Context, spec protocol.FileAppl
 			err = protocol.Fail("FILE_CONFLICT", "临时文件的内容或元数据无法保真")
 		}
 	}
-	// Re-read the full original immediately before the irreversible request.
+	// Keep the final read and dispatch together, including unlinking the
+	// staging name after a hard-link creation (metadata requires nlink == 1).
 	if err == nil {
-		err = verify()
+		var unlock func()
+		unlock, err = lockFileCommit(ctx, c.Host.ID, resolved)
+		if err == nil {
+			defer unlock()
+			err = verify()
+		}
 	}
 	if err == nil && progress != nil {
 		err = progress("committing", spec.Size, spec.Size)

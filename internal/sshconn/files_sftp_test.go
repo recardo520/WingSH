@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -307,4 +308,40 @@ func TestAgentlessSFTPReadCancelPreservesExec(t *testing.T) {
 	if err != nil || string(out) != "healthy" || !c.Alive() {
 		t.Fatal(string(out), err)
 	}
+}
+
+func TestFileCommitGateScopeAndCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		unlock, err := lockFileCommit(t.Context(), "host", "/config")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range [][2]string{{"host", "/other"}, {"other", "/config"}} {
+			release, err := lockFileCommit(t.Context(), key[0], key[1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			release()
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		waiting := make(chan error, 1)
+		go func() {
+			release, err := lockFileCommit(ctx, "host", "/config")
+			if err == nil {
+				release()
+			}
+			waiting <- err
+		}()
+		synctest.Wait()
+		cancel()
+		if err := <-waiting; !errors.Is(err, context.Canceled) {
+			t.Fatal("same target did not wait for cancellation", err)
+		}
+		unlock()
+		release, err := lockFileCommit(t.Context(), "host", "/config")
+		if err != nil {
+			t.Fatal(err)
+		}
+		release()
+	})
 }
