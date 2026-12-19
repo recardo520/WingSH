@@ -56,8 +56,12 @@ export function PrivacyMappingsTab({
   const [aliasFilter, setAliasFilter] = useState("");
   const [hostFilter, setHostFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [offset, setOffset] = useState(0);
-  const [page, setPage] = useState<PrivacyMappingPage | null>(null);
+  const scope = JSON.stringify([aliasFilter, hostFilter, categoryFilter, processId, statsGeneration, mappingEpoch]);
+  const [revision, setRevision] = useState(0);
+  const cursor = useRef<{ scope: string; committed: number; target?: number }>({ scope, committed: 0 });
+  const [result, setPage] = useState<{ scope: string; offset: number; data: PrivacyMappingPage } | null>(null);
+  const page = result?.scope === scope ? result.data : null;
+  const offset = result?.scope === scope ? result.offset : 0;
   const [pendingLoad, setPendingLoad] = useState<"background" | "refresh" | "previous" | "next" | null>(null);
   const loading = pendingLoad !== null;
   const [error, setError] = useState("");
@@ -89,7 +93,7 @@ export function PrivacyMappingsTab({
     setPendingLoad(null);
     clearAllReveals();
     setPage(null);
-    setOffset(0);
+    cursor.current = { scope: "", committed: 0 };
   }, [visible, processId, statsGeneration, mappingEpoch, clearAllReveals]);
 
   useEffect(() => {
@@ -101,15 +105,17 @@ export function PrivacyMappingsTab({
     };
   }, [clearAllReveals]);
 
-  // Reset offset & revealed values when filters change
+  useEffect(() => {
+    setAllowConfirmAlias("");
+    setPendingLoad(null);
+  }, [scope]);
+
   const onChangeHost = (next: string) => {
     setHostFilter(next);
-    setOffset(0);
     clearAllReveals();
   };
   const onChangeCategory = (next: string) => {
     setCategoryFilter(next);
-    setOffset(0);
     clearAllReveals();
   };
 
@@ -118,12 +124,16 @@ export function PrivacyMappingsTab({
     setHostFilter(mappingTarget.hostId);
     setAliasFilter(mappingTarget.alias);
     setCategoryFilter("");
-    setOffset(0);
     clearAllReveals();
   }, [mappingTarget, clearAllReveals]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (requestedOffset?: number) => {
     if (!visible) return;
+    if (cursor.current.scope !== scope) cursor.current = { scope, committed: 0 };
+    // Live updates follow an in-flight page change until the latest request settles.
+    const position = cursor.current;
+    const start = requestedOffset ?? position.target ?? position.committed;
+    position.target = start;
     const seq = ++reqSeqRef.current;
     setPendingLoad(action => action ?? "background");
     setError("");
@@ -132,7 +142,7 @@ export function PrivacyMappingsTab({
         alias: aliasFilter || undefined,
         host_id: hostFilter || undefined,
         category: categoryFilter || undefined,
-        offset,
+        offset: start,
         limit: PAGE_SIZE,
       });
       if (seq !== reqSeqRef.current) return;
@@ -152,18 +162,25 @@ export function PrivacyMappingsTab({
         generation: res.stats_generation,
         mappingEpoch: res.mapping_epoch,
       };
-      setPage({ ...res, items: (res.items ?? []).map((item) => ({ ...item, hosts: item.hosts ?? [], host_ids: item.host_ids ?? undefined })) });
+      const items = (res.items ?? []).map((item) => ({
+        ...item, hosts: item.hosts ?? [], host_ids: item.host_ids ?? undefined,
+      }));
+      position.committed = start;
+      setPage({ scope, offset: start, data: { ...res, items } });
     } catch (e) {
       if (seq === reqSeqRef.current) setError(errorText(e));
     } finally {
-      if (seq === reqSeqRef.current) setPendingLoad(null);
+      if (seq === reqSeqRef.current) {
+        delete position.target;
+        setPendingLoad(null);
+      }
     }
-  }, [visible, aliasFilter, hostFilter, categoryFilter, offset, processId, statsGeneration, mappingEpoch, clearAllReveals]);
+  }, [visible, aliasFilter, hostFilter, categoryFilter, scope, processId, statsGeneration, mappingEpoch, clearAllReveals]);
 
   useEffect(() => {
     void load();
     return () => { reqSeqRef.current++; };
-  }, [load, activeEntities, eventSeq]);
+  }, [load, activeEntities, eventSeq, revision]);
 
   const hideAlias = (alias: string) => {
     const existing = revealTimersRef.current.get(alias);
@@ -248,7 +265,7 @@ export function PrivacyMappingsTab({
           "Added this false positive to the host's allowlist",
         ),
       );
-      await load();
+      setRevision(value => value + 1);
     } catch (e) {
       setRevealErrors((prev) => ({ ...prev, [alias]: errorText(e) }));
     } finally {
@@ -264,7 +281,7 @@ export function PrivacyMappingsTab({
       <Toolbar layout="split" className="pv-mappings-toolbar">
         <Toolbar className="pv-mappings-filters">
           <Input aria-label={t("按完整代号查找", "Find exact alias")} placeholder={t("粘贴完整代号", "Paste full alias")} value={aliasFilter} onChange={(e) => {
-            setAliasFilter(e.target.value.trim()); setOffset(0); clearAllReveals();
+            setAliasFilter(e.target.value.trim()); clearAllReveals();
           }} />
 
           <Select
@@ -651,7 +668,7 @@ export function PrivacyMappingsTab({
               onClick={() => {
                 setPendingLoad("previous");
                 clearAllReveals();
-                setOffset((o) => Math.max(0, o - PAGE_SIZE));
+                void load(Math.max(0, offset - PAGE_SIZE));
               }}
             >
               {t("上一页", "Previous")}
@@ -663,7 +680,7 @@ export function PrivacyMappingsTab({
               onClick={() => {
                 setPendingLoad("next");
                 clearAllReveals();
-                setOffset((o) => o + PAGE_SIZE);
+                void load(offset + PAGE_SIZE);
               }}
             >
               {t("下一页", "Next")}

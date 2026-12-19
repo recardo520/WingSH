@@ -43,6 +43,7 @@ const makeMappings = () => Array.from({ length: 27 }, (_, i) => ({
   restore_count: i % 2 === 0 ? 3 : 0,
   restricted: i % 3 !== 1,
   hosts: i % 2 === 0 ? ['生产网关-01'] : ['生产网关-01', '交易库-主'],
+  host_ids: i % 2 === 0 ? ['h1'] : ['h1', 'h2'],
   hosts_truncated: i === 0,
   last_seen_at: '2026-11-27T08:15:00Z',
 }));
@@ -236,9 +237,17 @@ export const Call = {
       state.cleared = true;
       return;
     }
+    if (method === 'AddPrivacyAllowFromAlias') {
+      await new Promise(resolve => { state.finishAllow = resolve; });
+      return;
+    }
     if (method === 'PrivacyMappings') {
       const q = args[0] || { offset: 0, limit: 25 };
+      if (state.mappingGates) {
+        await new Promise(release => state.mappingGates.push({ offset: q.offset, release }));
+      }
       if (q.offset && state.pageGate) await state.pageGate;
+      if (q.offset && state.failPage) throw new Error('分页失败');
       let rows = state.mappingRows ?? makeMappings();
       if (q.category) rows = rows.filter((r) => r.category === q.category);
       if (q.host_id === 'h2') rows = rows.filter((r) => r.hosts.includes('交易库-主'));
@@ -748,6 +757,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.screenshot({ path: path.join(output, '03-mappings-dark-1280.png') });
     await page.evaluate(() => {
       const state = window.privacyDashFixture;
+      state.failPage = true;
       state.pageGate = new Promise(resolve => { state.releasePage = resolve; });
     });
     const nextPage = cockpit.getByRole('button', { name: '下一页', exact: true });
@@ -758,11 +768,53 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.equal(await cockpit.locator('.pv-mappings-wrap button[aria-busy="true"]').count(), 1);
     assert.ok(await cockpit.locator('.pv-mappings-wrap').getByRole('button', {name:'刷新', exact:true}).isDisabled());
     await page.evaluate(() => window.privacyDashFixture.releasePage());
-    await cockpit.getByText('sx-email-aaaaaaaaaaa3').waitFor();
-    assert.equal(await cockpit.getByText('sk-live-secret-fixture-value-0001').count(), 0);
-
-    // Published hits can change while the number of committed aliases stays fixed.
-    await cockpit.getByRole('button', { name: '上一页', exact: true }).click();
+    await cockpit.locator('.pv-mappings-wrap').getByText(/分页失败/).waitFor();
+    assert.match(await cockpit.locator('.pv-pagination').innerText(), /1–25/);
+    await cockpit.getByText('sx-sec-aaaaaaaaaaab').waitFor();
+    await page.evaluate(() => { window.privacyDashFixture.failPage = false; });
+    // A live update during navigation must refresh the requested page in either response order.
+    for (const first of [0, 1]) {
+      await page.evaluate(() => { window.privacyDashFixture.mappingGates = []; });
+      await nextPage.click();
+      await page.waitForFunction(() => window.privacyDashFixture.mappingGates.length === 1);
+      await page.evaluate(() => {
+        const state = window.privacyDashFixture;
+        state.eventSeq++;
+        state.emit();
+      });
+      await page.waitForFunction(() => window.privacyDashFixture.mappingGates.length >= 2);
+      assert.deepEqual(await page.evaluate(() => window.privacyDashFixture.mappingGates.map(g => g.offset)), [25, 25]);
+      await page.evaluate(index => window.privacyDashFixture.mappingGates[index].release(), first);
+      if (first === 1) await cockpit.getByText('sx-email-aaaaaaaaaaa3').waitFor();
+      else assert.equal(await nextPage.getAttribute('aria-busy'), 'true');
+      await page.evaluate(index => {
+        const state = window.privacyDashFixture;
+        state.mappingGates[index].release();
+        delete state.mappingGates;
+      }, 1 - first);
+      await cockpit.getByText('sx-email-aaaaaaaaaaa3').waitFor();
+      assert.match(await cockpit.locator('.pv-pagination').innerText(), /26–27/);
+      assert.equal(await cockpit.getByText('sk-live-secret-fixture-value-0001').count(), 0);
+      await cockpit.getByRole('button', { name: '上一页', exact: true }).click();
+      await cockpit.getByText('sx-sec-aaaaaaaaaaab').waitFor();
+    }
+    const hostScope = cockpit.getByLabel('按主机筛选替换明细');
+    await hostScope.selectOption('h1');
+    await cockpit.getByRole('button', { name: '加入例外…', exact: true }).first().click();
+    await cockpit.getByRole('button', { name: '确认加入例外', exact: true }).click();
+    await page.waitForFunction(() => !!window.privacyDashFixture.finishAllow);
+    await hostScope.selectOption('h2');
+    await cockpit.getByText('sx-ip4p-aaaaaaaaaaac').waitFor();
+    const beforeAllow = await page.evaluate(() => {
+      const state = window.privacyDashFixture;
+      state.finishAllow();
+      return state.calls.length;
+    });
+    await page.waitForFunction(n => window.privacyDashFixture.calls.slice(n).some(c => c.method === 'PrivacyMappings'), beforeAllow);
+    await cockpit.locator('.pv-mappings-wrap[aria-busy="false"]').waitFor();
+    assert.equal(await page.evaluate(() => window.privacyDashFixture.calls.filter(c => c.method === 'PrivacyMappings').at(-1).args[0].host_id), 'h2');
+    assert.equal(await cockpit.getByText('sx-sec-aaaaaaaaaaab').count(), 0);
+    await hostScope.selectOption('');
     await cockpit.getByText('sx-sec-aaaaaaaaaaab').waitFor();
     const beforeMappingRefresh = await page.evaluate(() => window.privacyDashFixture.calls.filter((c) => c.method === 'PrivacyMappings').length);
     await page.evaluate(() => {
