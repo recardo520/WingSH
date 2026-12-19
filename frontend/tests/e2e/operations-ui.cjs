@@ -865,6 +865,17 @@ const settleLayout=async page=>{
  await safeEdit.getByRole('button',{name:'还原修改',exact:true}).click();
  await safeEdit.getByRole('button',{name:'关闭',exact:true}).click();
  await safeEdit.waitFor({state:'detached'});
+ const checkBackupBusy=async (modal, method, trigger, name)=>{
+   await page.evaluate(method=>{window.operationsFixture.pauseMethod=method},method);
+   await trigger();
+   await page.waitForFunction(()=>!!window.operationsFixture.finishMethod);
+   const active=modal.locator('button[aria-busy="true"]');
+   assert.equal(await active.count(),name ? 1 : 0);
+   if(name) assert.equal((await active.innerText()).trim(),name);
+   assert.ok(await modal.getByRole('button',{name:'刷新备份列表',exact:true}).isDisabled());
+   await page.evaluate(()=>window.operationsFixture.finishMethod());
+   await modal.locator('button[aria-busy="true"]').waitFor({state:'detached'});
+ };
  // File backups & rollback live inside SFTP toolbar modal.
  await filesView.getByRole('button',{name:'修改备份',exact:true}).click();
  const backupsDlg=page.getByRole('dialog',{name:'文件修改备份 · 巡检主机 A'});
@@ -877,14 +888,14 @@ const settleLayout=async page=>{
  await backupsDlg.getByRole('button',{name:'取消回滚',exact:true}).click();
  assert.equal(await page.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='FileRollback').length),0);
  await backupsDlg.getByRole('button',{name:'回滚此变更',exact:true}).click();
- await backupsDlg.getByRole('button',{name:'确认回滚此文件',exact:true}).click();
+ await checkBackupBusy(backupsDlg,'FileRollback',()=>backupsDlg.getByRole('button',{name:'确认回滚此文件',exact:true}).click(),'确认回滚此文件');
  assert.equal(await page.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='FileRollback').length),1);
  await page.evaluate(()=>{const f=window.operationsFixture;f.fileText='before=true\n';f.fileHash='a'.repeat(64);f.jobs.filter(j=>j.caller==='desktop').at(-1).state='succeeded';});
  await backupsDlg.getByRole('button',{name:'重新检查结果',exact:true}).click();
  await backupsDlg.getByText('文件回滚已完成，原备份与任务记录已保留。',{exact:true}).waitFor();
  await backupsDlg.getByRole('button',{name:'清理备份…',exact:true}).click();
  assert.equal(await page.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='DeleteFileBackup').length),0);
- await backupsDlg.getByRole('button',{name:'确认永久清理此备份',exact:true}).click();
+ await checkBackupBusy(backupsDlg,'DeleteFileBackup',()=>backupsDlg.getByRole('button',{name:'确认永久清理此备份',exact:true}).click(),'确认永久清理此备份');
  await backupsDlg.getByText('暂无文件备份',{exact:true}).waitFor();
  await page.screenshot({path:path.join(output,'host-operations.png')});
  await backupsDlg.getByRole('button',{name:'关闭',exact:true}).click();
@@ -930,11 +941,11 @@ const settleLayout=async page=>{
  await dialog.getByText('/tmp/recent-10',{exact:true}).waitFor();
  await page.evaluate(()=>{window.operationsFixture.releaseSearch();window.operationsFixture.holdSearch=false});
  assert.equal(await dialog.getByRole('checkbox',{name:/^选择备份 /}).count(),1);
- await backupSearch.fill('');
+ await checkBackupBusy(dialog,'FileBackups',()=>backupSearch.fill(''));
  await dialog.getByText('全选（57 条）',{exact:true}).waitFor();
  await dialog.getByLabel('全选筛选结果',{exact:true}).check();
  await dialog.getByText('已选 57 条',{exact:true}).waitFor();
- await dialog.getByRole('button',{name:'下一页',exact:true}).click();
+ await checkBackupBusy(dialog,'FileBackups',()=>dialog.getByRole('button',{name:'下一页',exact:true}).click(),'下一页');
  assert.equal(await dialog.getByRole('checkbox',{name:/^选择备份 /}).count(),7);
  assert.equal(await dialog.getByRole('checkbox',{name:/^选择备份 /}).first().isChecked(),true);
  await dialog.getByLabel('备份时间范围').selectOption('7');
@@ -962,7 +973,7 @@ const settleLayout=async page=>{
  await dialog.getByRole('button',{name:'确认清理 2 条备份',exact:true}).click();
  await page.waitForFunction(()=>Boolean(window.operationsFixture.backupDeleteRelease));
  assert.equal(await dialog.getByLabel('备份时间范围').isDisabled(),true);
- assert.equal(await dialog.getByRole('button',{name:'批量清理所选备份',exact:true}).isDisabled(),true);
+ assert.equal(await dialog.getByRole('button',{name:'确认清理 2 条备份',exact:true}).getAttribute('aria-busy'),'true');
  await page.evaluate(()=>{const f=window.operationsFixture;f.backupDeleteHold=false;f.backupDeleteRelease();});
  await dialog.getByText('已清理 1 条备份，1 条未清理。',{exact:true}).waitFor();
  await dialog.getByRole('alert').filter({hasText:'/tmp/old-a：测试：未决任务需要此备份'}).waitFor();

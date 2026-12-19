@@ -66,7 +66,10 @@ export function FileBackupsModal({
 
   const [items, setItems] = useState<Backup[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  type LoadSource = "background" | "previous" | "next" | "refresh";
+  const [pendingLoad, setPendingLoad] = useState<LoadSource | null>("background");
+  const loading = pendingLoad !== null;
+  const pageAction = useRef<LoadSource>("background");
   const [usage, setUsage] = useState<BackupUsage | null>(null);
   const [period, setPeriod] = useState("all");
   const activeWorkspaceID = usePreferencesStore((s) => s.activeWorkspaceId);
@@ -84,7 +87,9 @@ export function FileBackupsModal({
   const [confirmBatch, setConfirmBatch] = useState(false);
   const [page, setPage] = useState(0);
   const loadVersion = useRef(0);
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<"select" | "batch" | "delete" | "rollback" | null>(null);
+  const busy = operation !== null;
+  const [rechecking, setRechecking] = useState(false);
   const [error, setError] = useMessageState();
   const [notice, setNotice] = useMessageState();
   const [confirmDeleteID, setConfirmDeleteID] = useState("");
@@ -143,8 +148,8 @@ export function FileBackupsModal({
     return { host_id: hostID, workspace_id: isGlobal ? workspaceID : "", search: query, from, before, offset: page * pageSize, limit: pageSize };
   }, [hostID, isGlobal, workspaceID, query, period, fromDate, toDate, page]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (source: LoadSource = "background") => {
+    setPendingLoad(source);
     setError("");
     const version = ++loadVersion.current;
     try {
@@ -164,16 +169,18 @@ export function FileBackupsModal({
       if (version === loadVersion.current) setError(failure);
       return failure;
     } finally {
-      if (version === loadVersion.current) setLoading(false);
+      if (version === loadVersion.current) setPendingLoad(null);
     }
   }, [backupQuery, invalidRange, backupMetadataKey, page]);
 
   // Clear stale rows before painting the new filters or page number.
   useLayoutEffect(() => {
     setItems([]);
-    setTotal(0);
+    const source = pageAction.current;
+    pageAction.current = "background";
+    if (source === "background") setTotal(0);
     setUsage(null);
-    void load();
+    void load(source);
     return () => {
       loadVersion.current++;
     };
@@ -187,13 +194,13 @@ export function FileBackupsModal({
   const selectAll = async (checked: boolean) => {
     setConfirmBatch(false); setConfirmDeleteID(""); setConfirmRollbackID("");
     if (!checked) { setSelected(new Set()); return; }
-    setBusy(true);
+    setOperation("select");
     const version = loadVersion.current;
     try {
       const ids = await desktopCall("FileBackupIDs", backupQuery);
       if (version === loadVersion.current) setSelected(new Set(ids));
     } catch (err) { setError(errorText(err)); }
-    finally { setBusy(false); }
+    finally { setOperation(null); }
   };
 
   const groupedPageItems = useMemo(() => {
@@ -276,7 +283,7 @@ export function FileBackupsModal({
         }
       }
     };
-    void check();
+    void check().finally(() => { if (alive) setRechecking(false); });
     return () => {
       alive = false;
       clearTimeout(timer);
@@ -291,11 +298,9 @@ export function FileBackupsModal({
 
   const remove = async (ids: string[]) => {
     if (busy || pending || loading || ids.length === 0) return;
-    setBusy(true);
+    setOperation(confirmBatch ? "batch" : "delete");
     setError("");
     setNotice("");
-    setConfirmBatch(false);
-    setConfirmDeleteID("");
     const deleted = new Set<string>();
     const failures: DisplayMessage[] = [];
     try {
@@ -315,6 +320,8 @@ export function FileBackupsModal({
           }),
         );
       }
+      setConfirmBatch(false);
+      setConfirmDeleteID("");
       setSelected((previous) => new Set([...previous].filter((id) => !deleted.has(id))));
       setNotice(
         failures.length
@@ -341,7 +348,7 @@ export function FileBackupsModal({
       const failureText = failures.map((_, i) => `{failure${i}}`).join("\n");
       setError(message(failureText, failureText, Object.fromEntries(failures.map((failure, i) => [`failure${i}`, failure]))));
     } finally {
-      setBusy(false);
+      setOperation(null);
     }
   };
 
@@ -353,7 +360,7 @@ export function FileBackupsModal({
       setError(message("请先连接该主机后再执行回滚。", "Connect to this host before rolling back."));
       return;
     }
-    setBusy(true);
+    setOperation("rollback");
     setError("");
     setNotice("");
     try {
@@ -383,7 +390,7 @@ export function FileBackupsModal({
     } catch (err) {
       setError(errorText(err));
     } finally {
-      setBusy(false);
+      setOperation(null);
     }
   };
 
@@ -537,8 +544,10 @@ export function FileBackupsModal({
             {pending && (
               <Button
                 size="sm"
+                loading={rechecking} disabled={busy}
                 onClick={() => {
                   setError("");
+                  setRechecking(true);
                   setCheckVersion((v) => v + 1);
                 }}
               >
@@ -559,10 +568,10 @@ export function FileBackupsModal({
             )}
             <Button
               size="sm"
-              loading={loading} disabled={isBusy}
-              onClick={() => void load()}
+              loading={pendingLoad === "refresh"} disabled={selectionBusy}
+              onClick={() => void load("refresh")}
             >
-              {loading ? t("加载中…", "Loading...") : t("刷新备份列表", "Refresh")}
+              {pendingLoad === "refresh" ? t("加载中…", "Loading...") : t("刷新备份列表", "Refresh")}
             </Button>
           </div>
         </div>
@@ -624,6 +633,7 @@ export function FileBackupsModal({
                 <Button
                   variant="danger" size="sm"
                   disabled={selectionBusy || selected.size === 0}
+                  loading={operation === "batch"}
                   onClick={() => void remove([...selected])}
                 >
                   {t("确认清理 {count} 条备份", "Purge {count} backup(s)", {
@@ -711,7 +721,9 @@ export function FileBackupsModal({
                           checked={isChecked}
                           disabled={selectionBusy}
                           onChange={(event) => {
-                            setSelected((previous) => {
+                            setConfirmBatch(false);
+      setConfirmDeleteID("");
+      setSelected((previous) => {
                               const next = new Set(previous);
                               if (event.target.checked) next.add(changeId);
                               else next.delete(changeId);
@@ -842,6 +854,7 @@ export function FileBackupsModal({
                           <Button
                             variant="danger" size="sm"
                             disabled={disabled || selectionBusy || !targetConnId}
+                            loading={operation === "rollback"}
                             onClick={() => void rollback(item)}
                           >
                             {t("确认回滚此文件", "Confirm rollback")}
@@ -869,6 +882,7 @@ export function FileBackupsModal({
                           <Button
                             variant="danger" size="sm"
                             disabled={selectionBusy}
+                            loading={operation === "delete"}
                             onClick={() => void remove([changeId])}
                           >
                             {t("确认永久清理此备份", "Confirm permanent purge")}
@@ -895,6 +909,7 @@ export function FileBackupsModal({
         <div className="fb-foot-left">
           <label className="fb-select-all">
             <Checkbox
+              aria-busy={operation === "select"}
               aria-label={t("全选筛选结果", "Select all filtered backups")}
               disabled={selectionBusy || invalidRange || total === 0}
               checked={
@@ -937,7 +952,11 @@ export function FileBackupsModal({
               <Button
                 size="sm"
                 disabled={selectionBusy || currentPage === 0}
-                onClick={() => setPage(currentPage - 1)}
+                loading={pendingLoad === "previous"}
+                onClick={() => {
+                  pageAction.current = "previous";
+                  setPage(currentPage - 1);
+                }}
               >
                 {t("上一页", "Previous")}
               </Button>
@@ -950,7 +969,11 @@ export function FileBackupsModal({
               <Button
                 size="sm"
                 disabled={selectionBusy || (currentPage + 1) * pageSize >= total}
-                onClick={() => setPage(currentPage + 1)}
+                loading={pendingLoad === "next"}
+                onClick={() => {
+                  pageAction.current = "next";
+                  setPage(currentPage + 1);
+                }}
               >
                 {t("下一页", "Next")}
               </Button>
