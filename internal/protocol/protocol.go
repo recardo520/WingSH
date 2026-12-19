@@ -14,7 +14,7 @@ import (
 const PrivacyReadTimeout = 70 * time.Second
 
 const Version = "1.1"
-const AppVersion = "1.0.5"
+const AppVersion = "1.1.0"
 const MaxScriptBytes = 4 << 20
 const MaxRequestBytes = 6 << 20
 
