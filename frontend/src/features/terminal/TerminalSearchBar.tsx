@@ -1,3 +1,5 @@
+import { SearchInput } from "../../shared/patterns";
+import { Button, IconButton } from "../../shared/ui/Controls";
 import { useI18n } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
 import type { TerminalSearchState } from "./useTerminalXterm";
@@ -8,11 +10,12 @@ export function TerminalSearchBar({ search }: { search: TerminalSearchState }) {
 
   return (
     <div className="term-overlay" role="search" aria-label={t("终端输出搜索", "Search terminal output")}>
-      <Icon name="search" className="sm" />
-      <input
+      <SearchInput compact
         ref={search.inputRef}
         type="text"
-        placeholder={t("搜索输出… (Enter 下一个，Esc 关闭)", "Search output… (Enter next, Esc close)")}
+        aria-label={t("搜索终端输出", "Search terminal output")}
+        placeholder={t("搜索输出…", "Search output…")}
+        title={t("Enter 下一个，Shift+Enter 上一个，Esc 关闭", "Enter for next, Shift+Enter for previous, Esc to close")}
         value={search.query}
         onChange={(e) => {
           const q = e.target.value;
@@ -46,9 +49,8 @@ export function TerminalSearchBar({ search }: { search: TerminalSearchState }) {
             : t("无匹配", "No matches")}
         </span>
       )}
-      <button
-        type="button"
-        className={`btn sm ${search.caseSensitive ? "primary" : "plain"}`}
+      <Button
+        size="sm" variant={search.caseSensitive ? "primary" : "plain"}
         aria-pressed={search.caseSensitive}
         title={t("区分大小写", "Match case")}
         onClick={() => {
@@ -58,10 +60,8 @@ export function TerminalSearchBar({ search }: { search: TerminalSearchState }) {
         }}
       >
         Aa
-      </button>
-      <button
-        type="button"
-        className="tb-icon"
+      </Button>
+      <IconButton
         aria-label={t("上一个匹配", "Previous match")}
         disabled={!search.query}
         onClick={() =>
@@ -69,10 +69,8 @@ export function TerminalSearchBar({ search }: { search: TerminalSearchState }) {
         }
       >
         <Icon name="chevron" className="sm icon-left" />
-      </button>
-      <button
-        type="button"
-        className="tb-icon"
+      </IconButton>
+      <IconButton
         aria-label={t("下一个匹配", "Next match")}
         disabled={!search.query}
         onClick={() =>
@@ -80,15 +78,13 @@ export function TerminalSearchBar({ search }: { search: TerminalSearchState }) {
         }
       >
         <Icon name="chevron" className="sm" />
-      </button>
-      <button
-        type="button"
-        className="tb-icon"
+      </IconButton>
+      <IconButton
         aria-label={t("关闭搜索", "Close search")}
         onClick={search.closeSearch}
       >
         <Icon name="close" className="sm" />
-      </button>
+      </IconButton>
     </div>
   );
 }

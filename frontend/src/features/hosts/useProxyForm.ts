@@ -5,7 +5,7 @@ import type { core_ProxyReview } from "../../api/desktopContract";
 export function useProxyForm(initial: Host | undefined, address: string, port: string, user: string) {
   const [draft, setDraft] = useState<NonNullable<HostInput["proxy"]>>({ command: "" });
   const [review, setReview] = useState<core_ProxyReview>();
-  const [loading, setLoading] = useState(Boolean(initial?.proxy_version));
+  const [pending, setPending] = useState<"load" | "inspect" | null>(initial?.proxy_version ? "load" : null);
   const [error, setError] = useState("");
   const endpoint = JSON.stringify([address.trim(), Number(port) || 22, user.trim()]);
   const [reviewedEndpoint, setReviewedEndpoint] = useState(endpoint);
@@ -16,7 +16,7 @@ export function useProxyForm(initial: Host | undefined, address: string, port: s
     desktopCall("EditProxy", initial.id, initial.proxy_version)
       .then(value => { if (!disposed) setDraft(value); })
       .catch(err => { if (!disposed) setError(errorText(err)); })
-      .finally(() => { if (!disposed) setLoading(false); });
+      .finally(() => { if (!disposed) setPending(null); });
     return () => { disposed = true; };
   }, [initial?.id, initial?.proxy_version]);
 
@@ -29,7 +29,7 @@ export function useProxyForm(initial: Host | undefined, address: string, port: s
   }
 
   async function inspect() {
-    setLoading(true);
+    setPending("inspect");
     setError("");
     setReview(undefined);
     try {
@@ -41,12 +41,12 @@ export function useProxyForm(initial: Host | undefined, address: string, port: s
       change({});
       setError(errorText(err));
     } finally {
-      setLoading(false);
+      setPending(null);
     }
   }
 
   return {
-    input, loading, error, change, inspect, targetChanged: Boolean(review && !current), review: current ? review : undefined,
+    input, loading: pending !== null, inspecting: pending === "inspect", error, change, inspect, targetChanged: Boolean(review && !current), review: current ? review : undefined,
     setTrusted: (trust: boolean) => setDraft({ ...input, trust }),
   };
 }

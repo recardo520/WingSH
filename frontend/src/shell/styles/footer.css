@@ -1,14 +1,14 @@
 /* ==================== STATUS FOOTER ==================== */
 .status-footer {
   height: 26px;
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border-top: 1px solid var(--line);
   background: var(--bg-tabwell);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  font-size: 11px;
+  gap: var(--space-10);
+  font-size: var(--text-small);
   color: var(--ink-3);
   flex: none;
   overflow: hidden;
@@ -16,7 +16,7 @@
 .sf-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   min-width: 0;
 }
 .sf-group.left {
@@ -30,42 +30,14 @@
   min-width: 0;
   flex: 0 1 auto;
 }
-.sf-grant-host {
-  max-width: 96px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sf-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 21px;
-  padding: 0 5px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ink-3);
-  font-size: 11px;
-  cursor: pointer;
-  white-space: nowrap;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sf-btn:hover:not(:disabled),
-.sf-btn.active {
-  background: var(--bg-hover);
-  color: var(--ink-2);
-}
 .sf-static {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
   height: 21px;
-  padding: 0 5px;
+  padding: 0 var(--space-6);
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: var(--text-small);
   cursor: default;
   white-space: nowrap;
   max-width: 100%;
@@ -77,119 +49,17 @@
 }
 .sf-font-pop {
   min-width: 210px;
-  padding: 6px 8px 8px;
+  padding: var(--space-6) var(--space-8) var(--space-8);
 }
 .sf-font-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 4px 2px;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-4) var(--space-2);
 }
 .sf-font-val {
   min-width: 46px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--ink);
-}
-.sf-btn.warn {
-  color: var(--warn);
-}
-.sf-btn.danger {
-  color: var(--danger);
-}
-.sf-sep {
-  width: 1px;
-  height: 10px;
-  background: var(--line-strong);
-  flex: none;
-}
-.sf-grant-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--warn);
-  white-space: nowrap;
-}
-
-.file-diff {
-  font-size: 12px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg-canvas);
-}
-.file-diff.compact .file-diff-body {
-  max-height: 220px;
-}
-.file-diff-summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-inset);
-  font-size: 11px;
-}
-.file-diff-stat {
-  font-weight: 600;
-}
-.file-diff-stat.add {
-  color: var(--live);
-}
-.file-diff-stat.remove {
-  color: var(--danger);
-}
-.file-diff-body {
-  overflow: auto;
-  max-height: 360px;
-}
-.file-diff pre {
-  white-space: pre;
-  tab-size: 4;
-  margin: 0;
-  padding: 5px 10px;
-}
-.file-diff-hunk {
-  padding: 3px 10px;
-  font-size: 11px;
-  color: var(--ink-3);
-  background: var(--bg-inset);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  user-select: none;
-}
-.file-diff-hunk:first-child {
-  border-top: 0;
-}
-.file-diff-row {
-  display: grid;
-  grid-template-columns: 36px 36px 16px minmax(0, 1fr);
-  align-items: start;
-  line-height: 1.55;
-  padding: 0 8px 0 4px;
-}
-.file-diff-ln {
-  padding: 0 5px;
-  text-align: right;
-  font-size: 11px;
-  color: var(--ink-4);
-  user-select: none;
-}
-.file-diff-sigil {
-  text-align: center;
-  user-select: none;
-  opacity: 0.85;
-}
-.file-diff-code {
-  white-space: pre;
-  tab-size: 4;
-  user-select: text;
-}
-.file-diff-remove {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.file-diff-add {
-  background: var(--live-soft);
-  color: var(--live);
 }

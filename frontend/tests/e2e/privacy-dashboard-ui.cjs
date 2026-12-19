@@ -238,6 +238,7 @@ export const Call = {
     }
     if (method === 'PrivacyMappings') {
       const q = args[0] || { offset: 0, limit: 25 };
+      if (q.offset && state.pageGate) await state.pageGate;
       let rows = state.mappingRows ?? makeMappings();
       if (q.category) rows = rows.filter((r) => r.category === q.category);
       if (q.host_id === 'h2') rows = rows.filter((r) => r.hosts.includes('交易库-主'));
@@ -745,7 +746,18 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await cockpit.getByRole('button', { name: '查看原值', exact: true }).first().click();
     await cockpit.getByText('sk-live-secret-fixture-value-0001').waitFor();
     await page.screenshot({ path: path.join(output, '03-mappings-dark-1280.png') });
-    await cockpit.getByRole('button', { name: '下一页', exact: true }).click();
+    await page.evaluate(() => {
+      const state = window.privacyDashFixture;
+      state.pageGate = new Promise(resolve => { state.releasePage = resolve; });
+    });
+    const nextPage = cockpit.getByRole('button', { name: '下一页', exact: true });
+    await nextPage.click();
+    await cockpit.locator('.pv-pagination button[aria-busy="true"]').waitFor();
+    assert.equal(await nextPage.getAttribute('aria-busy'), 'true');
+    assert.ok(await nextPage.isDisabled());
+    assert.equal(await cockpit.locator('.pv-mappings-wrap button[aria-busy="true"]').count(), 1);
+    assert.ok(await cockpit.locator('.pv-mappings-wrap').getByRole('button', {name:'刷新', exact:true}).isDisabled());
+    await page.evaluate(() => window.privacyDashFixture.releasePage());
     await cockpit.getByText('sx-email-aaaaaaaaaaa3').waitFor();
     assert.equal(await cockpit.getByText('sk-live-secret-fixture-value-0001').count(), 0);
 

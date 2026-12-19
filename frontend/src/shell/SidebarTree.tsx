@@ -1,4 +1,6 @@
-import { AddConnectionMenu } from "../features/hosts/AddConnectionMenu";
+import { SearchInput } from "../shared/patterns";
+import { ButtonBase, IconButton, LinkButton, Select } from "../shared/ui/Controls";
+import { AddConnectionMenu } from "../features/hosts";
 import { Icon } from "../shared/ui/Icon";
 import appIconUrl from "../shared/assets/wingsh-icon.svg";
 import { isMac } from "../api";
@@ -37,56 +39,50 @@ export function SidebarTree(props: SidebarTreeProps) {
   } = model;
   return (
     <aside
+      inert={!open}
       className={`sidebar ${open ? "" : "collapsed"}`}
       aria-label={t("项目与主机导航", "Workspaces and hosts")}
     >
       <div className="sb-top">
-        <button
-          type="button"
+        <ButtonBase
           className="sb-brand"
           title={t("返回连接库", "Go to Connection Library")}
           onClick={openLibrary}
         >
           <img className="sb-brand-icon" src={appIconUrl} width={20} height={20} alt="" aria-hidden="true" />
           <span>WingSH</span>
-        </button>
+        </ButtonBase>
         <div className="sb-top-actions">
           <AddConnectionMenu onAdd={(kind) => props.onAddConnection(activeWorkspaceId??"", kind)}>
-            <button
-              type="button"
-              className="tb-icon"
+            <IconButton
               aria-label={t("添加连接", "Add connection")}
               title={t("添加连接", "Add connection")}
            >
               <Icon name="serverPlus" />
-            </button>
+            </IconButton>
           </AddConnectionMenu>
-          <button
-            type="button"
-            className="tb-icon"
+          <IconButton
             aria-label={t("收起侧栏", "Collapse sidebar")}
             title={t("收起侧栏 ({key})", "Collapse sidebar ({key})", { key: isMac ? "⌘B" : "Ctrl+Shift+B" })}
             onClick={onToggleOpen}
           >
             <Icon name="panel" />
-          </button>
+          </IconButton>
         </div>
       </div>
 
       {/* Sidebar Mode Switcher: Projects / Attention / Activity */}
       <div className="sb-proj-head">
         <div className="sb-view-tabs" role="tablist" aria-label={t("侧栏视图切换", "Sidebar views")}>
-          <button
-            type="button"
+          <ButtonBase
             role="tab"
             aria-selected={viewMode === "projects"}
             className={`sb-view-tab ${viewMode === "projects" ? "active" : ""}`}
             onClick={() => setViewMode("projects")}
           >
             {t("项目", "Projects")}
-          </button>
-          <button
-            type="button"
+          </ButtonBase>
+          <ButtonBase
             role="tab"
             aria-selected={viewMode === "attention"}
             className={`sb-view-tab ${viewMode === "attention" ? "active" : ""}`}
@@ -98,16 +94,15 @@ export function SidebarTree(props: SidebarTreeProps) {
                 {priorityItems.length}
               </span>
             )}
-          </button>
-          <button
-            type="button"
+          </ButtonBase>
+          <ButtonBase
             role="tab"
             aria-selected={viewMode === "activity"}
             className={`sb-view-tab ${viewMode === "activity" ? "active" : ""}`}
             onClick={() => setViewMode("activity")}
           >
             {t("动态", "Activity")}
-          </button>
+          </ButtonBase>
         </div>
       </div>
 
@@ -115,7 +110,7 @@ export function SidebarTree(props: SidebarTreeProps) {
         <label className="sr-only" htmlFor="sb-scope-select">
           {t("视图", "View")}
         </label>
-        <select
+        <Select compact
           id="sb-scope-select"
           className="sb-scope-select"
           aria-label={t("浏览项目筛选", "Browsing project filter")}
@@ -132,20 +127,17 @@ export function SidebarTree(props: SidebarTreeProps) {
           {activeWorkspaceId && !activeWorkspace && (
             <option value={activeWorkspaceId}>{t("项目已删除", "Deleted project")}</option>
           )}
-        </select>
+        </Select>
         {activeWorkspaceId && (
-          <button
-            type="button"
-            className="link-btn"
+          <LinkButton
             onClick={() => setActiveWorkspaceId("")}
           >
             {t("全部", "All")}
-          </button>
+          </LinkButton>
         )}
         <div className="sb-proj-tools">
-          <button
-            type="button"
-            className={`tb-icon ${filterOpen || query ? "active" : ""}`}
+          <IconButton
+            className={filterOpen || query ? "active" : ""}
             aria-label={t("筛选项目与主机", "Filter workspaces and hosts")}
             title={t("筛选项目、主机、待办或动态 (/)", "Filter hosts, inbox, or activity (/)")}
             onClick={() => {
@@ -158,56 +150,47 @@ export function SidebarTree(props: SidebarTreeProps) {
             }}
           >
             <Icon name="filter" />
-          </button>
-          <button
-            type="button"
-            className="tb-icon"
+          </IconButton>
+          <IconButton
             aria-label={t("新建项目", "New workspace")}
             title={t("新建项目分组", "New workspace")}
             onClick={() => onOpenWorkspaces("new")}
           >
             <Icon name="folderPlus" />
-          </button>
+          </IconButton>
         </div>
       </div>
 
       {(filterOpen || query) && (
-        <div className="sb-filter" style={{ paddingTop: "4px" }}>
-          <div className="sb-filter-box">
-            <Icon name="search" className="sm" />
-            <input
-              ref={searchRef}
-              aria-label={t("筛选项目与主机", "Filter workspaces and hosts")}
-              placeholder={
-                viewMode === "attention"
-                  ? t("筛选待办事项…", "Filter inbox…")
-                  : viewMode === "activity"
-                    ? t("筛选动态或任务…", "Filter activity or jobs…")
-                    : t("筛选项目或连接…", "Filter projects or connections…")
+        <div className="sb-filter" style={{ paddingTop: "var(--space-4)" }}>
+          <SearchInput
+            ref={searchRef}
+            aria-label={t("筛选项目与主机", "Filter workspaces and hosts")}
+            placeholder={
+              viewMode === "attention"
+                ? t("筛选待办事项…", "Filter inbox…")
+                : viewMode === "activity"
+                  ? t("筛选动态或任务…", "Filter activity or jobs…")
+                  : t("筛选项目或连接…", "Filter projects or connections…")
+            }
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) { if (e.key === "Escape") e.preventDefault(); e.stopPropagation(); return; }
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                if (query) setQuery("");
+                else setFilterOpen(false);
               }
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) { if (e.key === "Escape") e.preventDefault(); e.stopPropagation(); return; }
-                if (e.key === "Escape") {
-                  e.stopPropagation();
-                  if (query) setQuery("");
-                  else setFilterOpen(false);
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="sb-filter-clear"
-              aria-label={t("关闭筛选", "Close filter")}
-              onClick={() => {
+            }}
+            clearAction={{
+              label: t("关闭筛选", "Close filter"),
+              onClick: () => {
                 setQuery("");
                 setFilterOpen(false);
-              }}
-            >
-              <Icon name="close" className="sm" />
-            </button>
-          </div>
+              },
+            }}
+          />
         </div>
       )}
 

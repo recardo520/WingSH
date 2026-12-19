@@ -1,3 +1,5 @@
+import { SearchInput } from "../../shared/patterns";
+import { Button } from "../../shared/ui/Controls";
 import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -8,8 +10,7 @@ import { desktopCall, errorText } from "../../api";
 import type { protocol_KubeStream as Stream } from "../../api/desktopContract";
 import { usePreferencesStore } from "../../app/state/coreStore";
 import { useI18n } from "../../shared/i18n";
-import { useTerminalTheme } from "../terminal/useTerminalTheme";
-import { clamp, MAX_QUEUED_WRITE_BYTES, utf8Encoder } from "../terminal/terminalUtils";
+import { useTerminalTheme, clamp, MAX_QUEUED_WRITE_BYTES, utf8Encoder } from "../terminal";
 
 export function PodTerminal({ initial, close }: { initial: Stream; close: () => void }) {
   const { t } = useI18n();
@@ -249,13 +250,13 @@ export function PodTerminal({ initial, close }: { initial: Stream; close: () => 
                 : t("仅观察", "Observe only")}
         </span>
         {running && !owned && (
-          <button className="btn primary" disabled={busy} onClick={() => action.current("takeover")}>
+          <Button variant="primary" disabled={busy} onClick={() => action.current("takeover")}>
             {t("人工接管并停止 AI 读写", "Take over and stop AI access")}
-          </button>
+          </Button>
         )}
         {running && (
-          <button
-            className="btn sm"
+          <Button
+            size="sm"
             disabled={busy}
             onClick={() => {
               pausedRef.current = !paused;
@@ -265,17 +266,16 @@ export function PodTerminal({ initial, close }: { initial: Stream; close: () => 
             }}
           >
             {paused ? t("继续显示", "Resume display") : t("暂停显示", "Pause display")}
-          </button>
+          </Button>
         )}
-        <button className="btn danger sm" disabled={busy} onClick={() => action.current("close")}>
+        <Button variant="danger" size="sm" disabled={busy} onClick={() => action.current("close")}>
           {view.state === "unavailable" ? t("关闭视图", "Dismiss") : t("结束会话", "End session")}
-        </button>
+        </Button>
       </div>
       <div ref={host} className="pod-xterm" aria-label={t("Pod 终端", "Pod terminal")} />
       <div className="kube-row">
-        <input
+        <SearchInput
           type="search"
-          className="native-input"
           aria-label={t("查找终端内容", "Search terminal")}
           value={query}
           placeholder={t("查找终端内容", "Search terminal")}

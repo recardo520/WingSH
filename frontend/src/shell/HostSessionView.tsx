@@ -1,6 +1,11 @@
+import { Toolbar } from "../shared/patterns";
+import { useCloseConnection } from "../features/hosts";
+import { TerminalInputHandoff, TerminalTab } from "../features/terminal";
+import { HostPulse } from "../features/inspect";
+import { SFTPBrowser, countHostTransferBadges, useSFTPTransferStore } from "../features/sftp";
+import { Button, ButtonBase, IconButton, Input, LinkButton } from "../shared/ui/Controls";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
-  desktopCall,
   connectionForHost,
   connectionLabel,
   isMac,
@@ -9,11 +14,9 @@ import {
   type TerminalView,
 } from "../api";
 import { useActiveTabScroll } from "./useActiveTabScroll";
-import { EmptyState } from "../shared/ui/EmptyState";
+import { EmptyState } from "../shared/patterns/EmptyState";
 import { Icon } from "../shared/ui/Icon";
 import { useI18n } from "../shared/i18n";
-import { TerminalInputHandoff } from "../features/terminal/TerminalInputHandoff";
-import { HostPulse } from "../features/inspect/HostPulse";
 import {
   formatTerminalLabel,
   getTerminalHandle,
@@ -28,12 +31,6 @@ import {
   useSessionsStore,
   type HostSessionTab,
 } from "../app/state/tabsStore";
-import { TerminalTab } from "../features/terminal/TerminalTab";
-import { SFTPBrowser } from "../features/sftp/SFTPBrowser";
-import {
-  countHostTransferBadges,
-  useSFTPTransferStore,
-} from "../features/sftp/sftpStore";
 
 export const HostSessionView = memo(function HostSessionView({
   session,
@@ -78,7 +75,8 @@ export const HostSessionView = memo(function HostSessionView({
   });
   const terminals = useCoreDataStore((s) => s.terminals);
   const terminalsComplete = useCoreDataStore((s) => s.terminalsComplete);
-  const { action, connectHost, openTrustForHost, openMfaForHost } =
+  const closeConnection = useCloseConnection();
+  const { connectHost, openTrustForHost, openMfaForHost } =
     useCoreActions();
   const connBusy = useFeedbackStore(
     (s) =>
@@ -282,7 +280,7 @@ export const HostSessionView = memo(function HostSessionView({
               >
                 <span className={`sdot ${dotState}`} />
                 {isEditing ? (
-                  <input
+                  <Input appearance="compact"
                     ref={renameInputRef}
                     type="text"
                     className="stab-rename-input"
@@ -332,8 +330,7 @@ export const HostSessionView = memo(function HostSessionView({
                   <span className="stab-pill muted">{t("已结束", "Ended")}</span>
                 )}
                 {term.state !== "closing" && (
-                  <button
-                    type="button"
+                  <ButtonBase
                     className="stab-close"
                     aria-label={
                       isClosed
@@ -347,15 +344,14 @@ export const HostSessionView = memo(function HostSessionView({
                     }}
                   >
                     <Icon name="close" className="sm" />
-                  </button>
+                  </ButtonBase>
                 )}
               </div>
             );
           })}
           </div>
 
-          <button
-            type="button"
+          <ButtonBase
             className="stab-add"
             aria-label={t("在 {name} 新建终端", "New terminal on {name}", { name: host.name })}
             title={
@@ -367,13 +363,12 @@ export const HostSessionView = memo(function HostSessionView({
           >
             <Icon name="terminalPlus" className="sm" />
             {hostTerminals.length === 0 && <span>{t("新建终端", "New terminal")}</span>}
-          </button>
+          </ButtonBase>
 
           <div className="session-fixed-tabs">
             <span className="stab-sep" aria-hidden="true" />
 
-            <button
-              type="button"
+            <ButtonBase
               role="tab"
               aria-selected={isFilesMode}
               className={`stab ${isFilesMode ? "active" : ""}`}
@@ -388,7 +383,7 @@ export const HostSessionView = memo(function HostSessionView({
               ) : sftpActiveCount > 0 ? (
                 <span className="stab-pill accent num">{sftpActiveCount}</span>
               ) : null}
-            </button>
+            </ButtonBase>
           </div>
         </div>
 
@@ -397,8 +392,7 @@ export const HostSessionView = memo(function HostSessionView({
         )}
 
         <div className="session-strip-right">
-          <button
-            type="button"
+          <ButtonBase
             className={`session-task-pill ${runningJobCount > 0 ? "accent" : ""}`}
             title={t("在「任务与回放」查看 {name} 的 AI 任务与历史", "View AI jobs and history for {name} in Jobs & Replay", { name: host.name })}
             onClick={() =>
@@ -418,26 +412,23 @@ export const HostSessionView = memo(function HostSessionView({
                 <span>{t("AI 任务", "AI jobs")}</span>
               </>
             )}
-          </button>
+          </ButtonBase>
           {isTerminalMode && activeTerm && activeTerm.state === "ready" && (
             <>
               <TerminalInputHandoff key={activeTerm.id} host={host} terminal={activeTerm} compact />
-              <button
-                type="button"
-                className="tb-icon"
+              <IconButton
                 aria-label={t("终端内搜索", "Find in terminal")}
                 title={t("终端内搜索 ({key})", "Find in terminal ({key})", { key: isMac ? "⌘F" : "Ctrl+Shift+F" })}
                 onClick={() => getTerminalHandle(activeTerm.id)?.openSearch()}
               >
                 <Icon name="search" className="sm" />
-              </button>
+              </IconButton>
             </>
           )}
 
           {!isReady && connState !== "connecting" && (
-            <button
-              type="button"
-              className="btn sm primary"
+            <Button
+              variant="primary" size="sm"
               onClick={() => {
                 if (connState === "awaiting_user_action") {
                   if (hasTrust) openTrustForHost(host.id);
@@ -455,7 +446,7 @@ export const HostSessionView = memo(function HostSessionView({
                     ? t("完成 MFA", "Complete MFA")
                     : t("输入凭据", "Enter credentials")
                 : t("连接主机", "Connect")}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -473,18 +464,16 @@ export const HostSessionView = memo(function HostSessionView({
                     { host: host.name, n: activeTermCount },
                   )}
                 </span>
-                <div className="inline-actions">
-                  <button
-                    type="button"
-                    className="btn sm"
+                <Toolbar layout="inline">
+                  <Button
+                    size="sm"
                     disabled={closingSession}
                     onClick={() => setConfirmCloseSessionHostId("")}
                   >
                     {t("取消", "Cancel")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn sm"
+                  </Button>
+                  <Button
+                    size="sm"
                     disabled={closingSession}
                     title={t(
                       "仅隐藏顶部标签，终端会继续在后台运行，可从左侧主机列表重新打开",
@@ -493,16 +482,15 @@ export const HostSessionView = memo(function HostSessionView({
                     onClick={() => void closeSessionTab(host.id, false)}
                   >
                     {t("后台保留运行", "Keep in background")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn sm danger"
-                    disabled={closingSession}
+                  </Button>
+                  <Button
+                    variant="danger" size="sm"
+                    loading={closingSession}
                     onClick={() => void closeSessionTab(host.id, true)}
                   >
                     {closingSession ? t("正在结束…", "Closing…") : t("关闭并结束终端", "Close & terminate")}
-                  </button>
-                </div>
+                  </Button>
+                </Toolbar>
               </div>
             )}
 
@@ -516,14 +504,12 @@ export const HostSessionView = memo(function HostSessionView({
                       { n: closeFailure.items.length },
                     )}
                   </strong>
-                  <button
-                    type="button"
-                    className="tb-icon"
+                  <IconButton
                     aria-label={t("关闭错误提示", "Dismiss error")}
                     onClick={clearSessionCloseFailure}
                   >
                     <Icon name="close" className="sm" />
-                  </button>
+                  </IconButton>
                 </div>
                 <ul className="session-failure-list">
                   {closeFailure.items.map((item) => {
@@ -533,14 +519,13 @@ export const HostSessionView = memo(function HostSessionView({
                     return (
                       <li key={item.terminalId}>
                         {stillPresent ? (
-                          <button
-                            type="button"
-                            className="link-btn danger"
-                            style={{ fontSize: "12px" }}
+                          <LinkButton
+                            tone="danger"
+                            style={{ fontSize: "var(--text-small)" }}
                             onClick={() => focusTerminal(item.terminalId)}
                           >
                             {item.label}
-                          </button>
+                          </LinkButton>
                         ) : (
                           <strong>{item.label}</strong>
                         )}
@@ -549,24 +534,22 @@ export const HostSessionView = memo(function HostSessionView({
                     );
                   })}
                 </ul>
-                <div className="inline-actions">
-                  <button
-                    type="button"
-                    className="btn sm danger"
-                    disabled={closingSession}
+                <Toolbar layout="inline">
+                  <Button
+                    variant="danger" size="sm"
+                    loading={closingSession}
                     onClick={() => void closeSessionTab(host.id, true)}
                   >
                     {closingSession ? t("重试中…", "Retrying…") : t("重试关闭剩余终端", "Retry closing remaining")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn sm"
+                  </Button>
+                  <Button
+                    size="sm"
                     disabled={closingSession}
                     onClick={() => void closeSessionTab(host.id, false)}
                   >
                     {t("后台保留运行", "Keep in background")}
-                  </button>
-                </div>
+                  </Button>
+                </Toolbar>
               </div>
             )}
           </div>
@@ -597,13 +580,12 @@ export const HostSessionView = memo(function HostSessionView({
             }
             action={
               <>
-                <button
-                  type="button"
-                  className={connState === "connecting" ? "btn" : "btn primary"}
+                <Button
+                  variant={connState === "connecting" ? "secondary" : "primary"}
                   disabled={connBusy}
                   onClick={() => {
                     if (connState === "connecting" && conn) {
-                      void action(`conn:${conn.id}`, () => desktopCall("CloseConnection", conn.id));
+                      void closeConnection(conn.id);
                     } else if (isReady) {
                       void openNewTerminal(host);
                     } else if (connState === "awaiting_user_action") {
@@ -629,17 +611,15 @@ export const HostSessionView = memo(function HostSessionView({
                               : t("提供凭据", "Enter credentials")
                           : t("连接并打开终端", "Connect & open terminal")}
                   </span>
-                </button>
-                <button
-                  type="button"
-                  className="btn"
+                </Button>
+                <Button
                   onClick={() =>
                     openHostTasks(host.id, undefined, { returnHostId: host.id })
                   }
                 >
                   <Icon name="clock" className="sm" />
                   <span>{t("查看本机 AI 任务", "View AI jobs")}</span>
-                </button>
+                </Button>
               </>
             }
           >

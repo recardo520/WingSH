@@ -1,15 +1,27 @@
+.agent-discovery { margin-top: var(--space-8); }
+.field-row-port {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: var(--space-10);
+}
+.field-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-10);
+}
+
 /* ==================== HOST FORM SHEET ==================== */
 dialog.host-form-sheet,
 .dialog-surface.host-form-sheet {
-  width: 560px;
+  width: 620px;
 }
 .host-prod-badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
+  padding: var(--space-1) var(--space-8);
+  border-radius: var(--r-pill);
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
   line-height: 16px;
   background: var(--warn-soft);
   color: var(--warn);
@@ -19,18 +31,18 @@ dialog.host-form-sheet,
 .host-head-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-6);
   height: var(--control-sm);
-  padding: 0 9px;
+  padding: 0 var(--space-10);
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--bg-inset);
   color: var(--ink-2);
   font-size: var(--text-small);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   cursor: pointer;
   white-space: nowrap;
-  transition: background 120ms var(--ease), border-color 120ms var(--ease), color 120ms var(--ease);
+  transition: background var(--motion-quick) var(--ease), border-color var(--motion-quick) var(--ease), color var(--motion-quick) var(--ease);
 }
 .host-head-pill:hover:not(:disabled) {
   background: var(--bg-hover);
@@ -48,25 +60,23 @@ dialog.host-form-sheet,
 }
 .host-quick-paste-bar {
   flex: none;
-  padding: 10px 20px;
+  padding: var(--space-10) var(--space-20);
   border-bottom: 1px solid var(--line);
   background: var(--bg-inset);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-6);
 }
 .host-quick-paste-bar .input-with-btn > input {
   font-family: var(--font-mono);
-  font-size: 12px;
-}
-.host-quick-paste-bar .btn {
-  height: 32px;
+  font-size: var(--text-small);
 }
 .host-form-sheet .dialog-body {
-  padding: 16px 20px;
+  padding: var(--space-20) var(--space-24);
+  scroll-padding-block: 32px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-20);
 }
 .host-form-sheet .dialog-body > * {
   flex-shrink: 0;
@@ -74,45 +84,58 @@ dialog.host-form-sheet,
 .host-form-sheet .field {
   margin-bottom: 0;
 }
+.host-form-sheet .field:has(> :required) > label:not([for="host-agent-fingerprint"])::after {
+  content: " *" / "";
+  color: var(--danger);
+}
+.host-policy-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: var(--space-10);
+  padding: var(--space-10) var(--space-20);
+  background: var(--bg-inset);
+  color: var(--ink-2);
+  font-size: var(--text-small);
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.host-policy-summary span:first-child { text-wrap: balance; }
+.host-policy-summary span:last-child { flex: none; color: var(--accent); }
+.host-policy-summary:hover { background: var(--bg-hover); }
+.host-policy-summary:focus-visible { outline-offset: -3px; }
 .host-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-10);
 }
 .host-section + .host-section {
   border-top: 1px solid var(--line);
-  padding-top: 12px;
+  padding-top: var(--space-16);
 }
 .host-section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .host-section-title {
-  font-size: var(--text-body);
-  font-weight: 600;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
   letter-spacing: normal;
   color: var(--ink);
 }
 .host-section-count {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .host-row-name-mode {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: end;
-}
-.host-mode-seg {
-  height: 32px;
-  align-items: center;
-}
-.host-mode-seg button {
-  height: 28px;
-  min-height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
+  gap: var(--space-10);
+  align-items: start;
 }
 .host-port-input {
   text-align: center;
@@ -120,11 +143,11 @@ dialog.host-form-sheet,
 .host-jump-picker {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-10);
 }
 .host-jump-picker > label {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
   color: var(--ink-2);
   flex: none;
 }
@@ -139,11 +162,11 @@ dialog.host-form-sheet,
   background: transparent;
 }
 .host-info-box {
-  padding: 8px 11px;
+  padding: var(--space-8) var(--space-12);
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--bg-inset);
-  font-size: 12px;
+  font-size: var(--text-small);
   line-height: 1.5;
   color: var(--ink-2);
 }
@@ -151,26 +174,26 @@ dialog.host-form-sheet,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
   flex-wrap: wrap;
 }
 .host-secret-title {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   flex-wrap: wrap;
   min-width: 0;
 }
 .host-secret-title > label {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
   color: var(--ink-2);
 }
 .host-inline-check {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
+  gap: var(--space-6);
+  font-size: var(--text-small);
   color: var(--ink-2);
   cursor: pointer;
   user-select: none;
@@ -188,7 +211,7 @@ dialog.host-form-sheet,
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-10);
   flex-wrap: wrap;
 }
 .host-secret-foot > .footnote {
@@ -197,22 +220,22 @@ dialog.host-form-sheet,
 .host-switch-row {
   cursor: pointer;
   flex-wrap: nowrap;
-  padding: 9px 13px;
+  padding: var(--space-10) var(--space-14);
 }
 .host-row-copy {
   min-width: 0;
   flex: 1;
 }
 .host-row-title {
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
   color: var(--ink);
   line-height: 1.35;
 }
 .host-row-sub {
-  font-size: 11.5px;
-  color: var(--ink-3);
-  margin-top: 1px;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+  margin-top: var(--space-1);
   line-height: 1.4;
 }
 .host-compact-disclosure[open] > summary .host-disclosure-meta > span { display: none; }
@@ -221,8 +244,8 @@ dialog.host-form-sheet,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 9px 13px;
+  gap: var(--space-10);
+  padding: var(--space-10) var(--space-14);
   cursor: pointer;
   user-select: none;
 }
@@ -232,24 +255,24 @@ dialog.host-form-sheet,
 .host-card-summary-left {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-6);
   min-width: 0;
   flex-wrap: wrap;
 }
 .host-row-sub-inline {
-  font-size: 11.5px;
-  color: var(--ink-3);
+  font-size: var(--text-body);
+  color: var(--ink-2);
 }
 .host-card-summary-right {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   flex: none;
   color: var(--ink-3);
-  font-size: 11.5px;
+  font-size: var(--text-small);
 }
 .host-card-summary .icon {
-  transition: transform 140ms var(--ease);
+  transition: transform var(--motion-toggle) var(--ease);
   color: var(--ink-3);
 }
 .host-card-disclosure[open] > .host-card-summary .icon {
@@ -258,10 +281,10 @@ dialog.host-form-sheet,
 .host-count-pill {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 500;
+  padding: var(--space-1) var(--space-8);
+  border-radius: var(--r-pill);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
   background: var(--bg-seg);
   color: var(--ink-3);
 }
@@ -270,20 +293,20 @@ dialog.host-form-sheet,
   color: var(--accent);
 }
 .host-card-disclosure-body {
-  padding: 9px 13px 12px;
+  padding: var(--space-10) var(--space-14) var(--space-12);
   border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .host-inspect-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 12px;
+  gap: var(--space-6) var(--space-12);
 }
 .host-inspect-grid .checkbox-row {
   margin-bottom: 0;
-  font-size: 12px;
+  font-size: var(--text-small);
   align-items: center;
 }
 .host-inspect-grid .checkbox-row input[type="checkbox"] {
@@ -295,7 +318,7 @@ dialog.host-form-sheet,
 .host-ws-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-6);
   max-height: 96px;
   overflow-y: auto;
 }
@@ -303,18 +326,18 @@ dialog.host-form-sheet,
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   min-height: 28px;
   max-width: 100%;
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   border-radius: var(--r-sm);
   border: 1px solid var(--line-strong);
   background: var(--bg-field);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--text-small);
   cursor: pointer;
   user-select: none;
-  transition: background 120ms var(--ease), border-color 120ms var(--ease), color 120ms var(--ease);
+  transition: background var(--motion-quick) var(--ease), border-color var(--motion-quick) var(--ease), color var(--motion-quick) var(--ease);
 }
 .host-ws-chip > span {
   min-width: 0;
@@ -328,7 +351,7 @@ dialog.host-form-sheet,
   background: var(--accent-soft);
   border-color: var(--accent-bd);
   color: var(--accent);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 .host-ws-chip:has(input:focus-visible) {
   outline: 2px solid var(--accent);
@@ -343,32 +366,32 @@ dialog.host-form-sheet,
   background: var(--bg-inset);
 }
 .host-compact-disclosure > summary {
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
 }
 .host-disclosure-meta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 400;
+  gap: var(--space-6);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
   color: var(--ink-3);
   min-width: 0;
 }
 .host-disclosure-body-stack {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-10);
 }
 .host-test-tray {
   flex: none;
-  padding: 10px 16px;
+  padding: var(--space-10) var(--space-16);
   border-top: 1px solid var(--line);
   background: var(--bg-inset);
   max-height: 220px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .host-test-tray .msg-notice,
 .host-test-tray .msg-success,
@@ -380,19 +403,19 @@ dialog.host-form-sheet,
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-10);
   border-radius: var(--r-sm);
   border: 1px solid var(--live-bd);
   background: var(--live-soft);
   color: var(--live);
-  font-size: 12px;
+  font-size: var(--text-small);
 }
 .host-test-notice-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .host-test-dismiss {
   border: 0;
@@ -400,7 +423,7 @@ dialog.host-form-sheet,
   color: inherit;
   opacity: 0.72;
   cursor: pointer;
-  padding: 2px;
+  padding: var(--space-2);
   line-height: 1;
   display: inline-flex;
   align-items: center;
@@ -423,7 +446,7 @@ dialog.host-form-sheet,
 }
 .host-proxy .inset-block {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
   min-width: 0;
 }
 .host-proxy .btn { justify-self: start; }
@@ -436,17 +459,19 @@ dialog.host-form-sheet,
 }
 .host-mode-seg { max-width: 100%; }
 @media (max-width: 520px) {
-  .host-mode-seg button { padding: 0 5px; }
+  .host-mode-seg button { padding: 0 var(--space-6); }
 }
 .host-proxy textarea { resize: vertical; line-height: 1.5; }
 .host-proxy .proxy-argv {
   display: grid;
-  gap: 4px;
+  gap: var(--space-4);
   font-size: var(--text-small);
   background: var(--bg-canvas);
-  padding: 10px 12px;
+  padding: var(--space-10) var(--space-12);
   border-radius: var(--r-control);
 }
 .host-proxy .proxy-argv span { color: var(--ink-3); font-family: var(--font-ui); }
-.host-proxy .proxy-argv strong + span { margin-top: 6px; }
-.host-proxy .proxy-trust { display: flex; gap: 6px; align-items: center; }
+.host-proxy .proxy-argv strong + span { margin-top: var(--space-6); }
+.host-proxy .proxy-trust { display: flex; gap: var(--space-6); align-items: center; }
+
+.host-form-sheet :is(.dialog-foot, .dialog-foot-left) { flex-wrap: wrap; }

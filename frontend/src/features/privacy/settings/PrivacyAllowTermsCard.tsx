@@ -1,3 +1,4 @@
+import { Button, Input, Select } from "../../../shared/ui/Controls";
 import type { Host } from "../../../api";
 import { useI18n } from "../../../shared/i18n";
 import type { PrivacyAllowTerm } from "./types";
@@ -27,8 +28,7 @@ export function PrivacyAllowTermsCard({
         </p>
         {terms.map((term, index) => (
           <div className="privacy-exception-row" key={index}>
-            <input
-              className="native-input"
+            <Input
               aria-label={t("例外值 {n}", "Allowlist value {n}", {
                 n: index + 1,
               })}
@@ -42,8 +42,7 @@ export function PrivacyAllowTermsCard({
                 )
               }
             />
-            <select
-              className="native-input"
+            <Select
               aria-label={t("例外类别 {n}", "Allowlist category {n}", {
                 n: index + 1,
               })}
@@ -60,9 +59,8 @@ export function PrivacyAllowTermsCard({
             >
               <option value="network">{t("网络地址", "Network")}</option>
               <option value="pii">{t("个人隐私", "Personal PII")}</option>
-            </select>
-            <select
-              className="native-input"
+            </Select>
+            <Select
               aria-label={t("例外主机 {n}", "Allowlist host {n}", {
                 n: index + 1,
               })}
@@ -81,29 +79,27 @@ export function PrivacyAllowTermsCard({
                   {h.name}
                 </option>
               ))}
-            </select>
-            <button
-              type="button"
-              className="btn sm"
+            </Select>
+            <Button
+              size="sm"
               aria-label={t("删除例外 {n}", "Remove allowlist term {n}", {
                 n: index + 1,
               })}
               onClick={() => onChange(terms.filter((_, i) => i !== index))}
             >
               {t("删除", "Remove")}
-            </button>
+            </Button>
           </div>
         ))}
-        <button
-          type="button"
-          className="btn sm"
+        <Button
+          size="sm"
           disabled={terms.length >= 500}
           onClick={() =>
             onChange([...terms, { value: "", category: "network", host_id: "" }])
           }
         >
           {t("添加误判例外", "Add allowlist term")}
-        </button>
+        </Button>
       </div>
     </div>
   );

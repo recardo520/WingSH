@@ -1,3 +1,5 @@
+import { DataTable, Toolbar } from "../../shared/patterns";
+import { Button, ButtonBase, LinkButton, Select } from "../../shared/ui/Controls";
 import { useEffect, useRef, useState } from "react";
 import { desktopCall, errorText } from "../../api";
 import type { core_SecretDecision as Decision, core_SecretSummary as Entry, protocol_SecretTarget as Target } from "../../api/desktopContract";
@@ -9,7 +11,6 @@ import { ActionMenu } from "../../shared/ui/ActionMenu";
 import { secretKinds, secretPolicies } from "./secretKinds";
 import { SecretEditor, type SecretEdit } from "./SecretEditor";
 import { SecretTransfer } from "./SecretTransfer";
-import "./styles/secrets.css";
 
 function destination(target: Target) {
   return target.path + (target.field ? " → " + target.field : "");
@@ -24,7 +25,7 @@ export function SecretLockBanner() {
   return <div className="global-alerts"><div className="global-alert warn" role="status">
     <Icon name="shield" className="sm" />
     <div className="global-alert-text">{t("项目保险库已锁定，AI 操作已暂停。", "Project Vault is locked. AI operations paused.")}</div>
-    <button type="button" className="btn sm" onClick={() => open("secrets")}>{t("查看", "Review")}</button>
+    <Button size="sm" onClick={() => open("secrets")}>{t("查看", "Review")}</Button>
   </div></div>;
 }
 
@@ -45,13 +46,13 @@ function SavedEntry({ entry, busy, edit }: { entry: Entry; busy: boolean; edit: 
       </th>
       <td className="secret-type">{type}</td>
       <td className="secret-version num">v{entry.version}</td>
-      <td><button type="button" className="link-btn" disabled={busy} onClick={() => open("policy")}>
+      <td><LinkButton disabled={busy} onClick={() => open("policy")}>
         {secretPolicies(t)[entry.policy || "follow"]}
-      </button><br />{grants.length ? <button type="button" className="secret-grants" aria-expanded={expanded}
+      </LinkButton><br />{grants.length ? <ButtonBase className="secret-grants" aria-expanded={expanded}
         onClick={() => setExpanded(v => !v)}>
         {t("已授权 · {n}", "Granted · {n}", { n: grants.length })}
         <Icon name="chevronDown" className="sm" />
-      </button> : <span>{t("未授权", "Not granted")}</span>}</td>
+      </ButtonBase> : <span>{t("未授权", "Not granted")}</span>}</td>
       <td ref={menu} className="secret-more">
         <ActionMenu label={t("{key} 的操作", "Actions for {key}", { key: entry.key })} items={[
           { label: t("审批策略", "Approval policy"), icon: "shield", disabled: busy, onSelect: () => open("policy") },
@@ -147,51 +148,51 @@ export function ProjectSecrets() {
       setError(errorText(e));
     } finally { setBusy(false); }
   }
-  const addButton = workspace && <button ref={add} className="btn primary" type="button" disabled={busy}
+  const addButton = workspace && <Button ref={add} variant="primary" disabled={busy}
     onClick={e => edit({ action: "create", workspace, environment }, e.currentTarget)}>
     <Icon name="plus" />{t("新增机密", "New secret")}
-  </button>;
+  </Button>;
 
   return <section className="pv-stats-stack project-secrets" aria-busy={busy}>
     {!editor && error && <div role="alert">{error}</div>}
-    {data?.locked ? <button type="button" className="btn" disabled={busy} onClick={() => void decide()}>{t("解锁系统凭据", "Unlock system credentials")}</button> : <>
-      {workspace && <div className="secret-toolbar">
-        <div className="secret-filters">
+    {data?.locked ? <Button disabled={busy} onClick={() => void decide()}>{t("解锁系统凭据", "Unlock system credentials")}</Button> : <>
+      {workspace && <Toolbar layout="split" className="secret-toolbar">
+        <Toolbar className="secret-filters">
           <label>{t("项目", "Project")}
-            <select className="native-input" value={workspace} disabled={busy}
+            <Select value={workspace} disabled={busy}
               onChange={e => { setSelected(e.target.value); setEnv(""); setNotice(""); setError(""); }}>
               {snapshot?.workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
+            </Select>
           </label>
           {environments.length > 0 && <label>{t("环境", "Environment")}
-            <select className="native-input" value={environment} disabled={busy}
+            <Select value={environment} disabled={busy}
               onChange={e => { setEnv(e.target.value); setNotice(""); setError(""); }}>
               {environments.map(name => <option key={name}>{name}</option>)}
-            </select>
+            </Select>
           </label>}
-        </div>
-        <div className="secret-actions">
-          <button type="button" className="btn" disabled={busy} onClick={() => openTransfer("import")}>{t("导入", "Import")}</button>
-          <button type="button" className="btn" disabled={busy || !environment} onClick={() => openTransfer("export")}>{t("导出", "Export")}</button>
+        </Toolbar>
+        <Toolbar className="secret-actions">
+          <Button disabled={busy} onClick={() => openTransfer("import")}>{t("导入", "Import")}</Button>
+          <Button disabled={busy || !environment} onClick={() => openTransfer("export")}>{t("导出", "Export")}</Button>
           {rows.length > 0 && addButton}
-        </div>
-      </div>}
+        </Toolbar>
+      </Toolbar>}
       {notice && <div role="status">{notice}</div>}
       {transfer && workspace && <SecretTransfer mode={transfer} workspace={workspace} environment={environment ?? ""}
         entries={entries} close={() => setTransfer(undefined)} done={transferred} />}
       {editor && <SecretEditor edit={editor} busy={busy} decide={decide} error={error} clearError={() => setError("")}
         projectName={snapshot?.workspaces.find(w => w.id === editorWorkspace)?.name ?? editorWorkspace ?? ""}
         close={() => { setEditor(undefined); setError(""); }} />}
-      {rows.length ? <table className="secret-list" aria-label={t("已保存的机密", "Saved secrets")}>
-        <thead><tr>
-          <th>{t("键名", "Key name")}</th>
-          <th className="secret-type">{t("类型", "Type")}</th>
-          <th className="secret-version">{t("版本", "Version")}</th>
-          <th className="secret-access">{t("使用授权", "Access")}</th>
-          <th className="secret-more"><span className="sr-only">{t("操作", "Actions")}</span></th>
-        </tr></thead>
-        <tbody>{rows.map(entry => <SavedEntry key={entry.id} entry={entry} busy={busy} edit={edit} />)}</tbody>
-      </table> : <div className="secret-empty">
+      {rows.length ? <DataTable className="secret-list" aria-label={t("已保存的机密", "Saved secrets")}
+        headers={<>
+          <th scope="col">{t("键名", "Key name")}</th>
+          <th scope="col" className="secret-type">{t("类型", "Type")}</th>
+          <th scope="col" className="secret-version">{t("版本", "Version")}</th>
+          <th scope="col" className="secret-access">{t("使用授权", "Access")}</th>
+          <th scope="col" className="secret-more"><span className="sr-only">{t("操作", "Actions")}</span></th>
+        </>}
+      >{rows.map(entry => <SavedEntry key={entry.id} entry={entry} busy={busy} edit={edit} />)}
+      </DataTable> : <div className="secret-empty">
         <Icon name="lock" />
         <strong>{workspace ? t("暂无机密", "No secrets yet") : t("暂无项目", "No projects yet")}</strong>
         <p>{workspace ? t("在本机加密保存此项目的密码、密钥和文件。", "Store passwords, keys and files for this project encrypted on this device.")

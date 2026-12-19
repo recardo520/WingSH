@@ -1,3 +1,5 @@
+import { SearchInput, Toolbar } from "../../shared/patterns";
+import { Button, IconButton, LinkButton } from "../../shared/ui/Controls";
 import { useEffect, useRef, useState } from "react";
 import {
   desktopCall,
@@ -27,7 +29,8 @@ export function OutputSearchBar({
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [matches, setMatches] = useState<OutputSearchMatch[]>([]);
   const [page, setPage] = useState<OutputSearchPage | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"search" | "more" | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useMessageState();
   const reqSeqRef = useRef(0);
 
@@ -37,7 +40,7 @@ export function OutputSearchBar({
     setPage(null);
     setSubmittedQuery("");
     setError("");
-    setBusy(false);
+    setPending(null);
   }, [jobID]);
 
   useEffect(() => {
@@ -61,7 +64,7 @@ export function OutputSearchBar({
       return;
     }
     const seq = ++reqSeqRef.current;
-    setBusy(true);
+    setPending(append ? "more" : "search");
     setError("");
     try {
       const res = await desktopCall(
@@ -78,7 +81,7 @@ export function OutputSearchBar({
     } catch (err) {
       if (seq === reqSeqRef.current) setError(errorText(err));
     } finally {
-      if (seq === reqSeqRef.current) setBusy(false);
+      if (seq === reqSeqRef.current) setPending(null);
     }
   };
 
@@ -112,15 +115,13 @@ export function OutputSearchBar({
       className="inset-group"
       role="search"
       aria-label={t("历史输出全文搜索", "Full-text output search")}
-      style={{ margin: "8px 14px", flex: "none" }}
+      style={{ margin: "var(--space-8) var(--space-14)", flex: "none" }}
     >
-      <div className="inset-block" style={{ padding: "8px 10px" }}>
-        <div className="inline-actions" style={{ gap: "6px", flexWrap: "nowrap" }}>
-          <Icon name="search" className="sm" />
-          <input
+      <div className="inset-block" style={{ padding: "var(--space-8) var(--space-10)" }}>
+        <Toolbar layout="inline" style={{ flexWrap: "nowrap" }}>
+          <SearchInput compact className="output-history-search"
             ref={inputRef}
-            className="native-input"
-            style={{ flex: 1, minHeight: "26px", padding: "3px 8px", fontSize: "12px" }}
+            aria-label={t("搜索历史输出", "Search output history")}
             placeholder={t(
               "搜索历史输出…（Enter 搜索，Esc 关闭）",
               "Search output history... (Enter to search, Esc to close)",
@@ -143,32 +144,29 @@ export function OutputSearchBar({
               }
             }}
           />
-          <button
-            type="button"
-            className="btn sm primary"
-            disabled={busy || !query.trim()}
+          <Button
+            variant="primary" size="sm"
+            loading={pending === "search"} disabled={busy || !query.trim()}
             onClick={() => void runSearch(query, 0, false)}
           >
-            {busy ? t("搜索中…", "Searching...") : t("搜索", "Search")}
-          </button>
-          <button
-            type="button"
-            className="tb-icon"
+            {pending === "search" ? t("搜索中…", "Searching...") : t("搜索", "Search")}
+          </Button>
+          <IconButton
             aria-label={t("关闭输出搜索", "Close output search")}
             onClick={onClose}
           >
             <Icon name="close" className="sm" />
-          </button>
-        </div>
+          </IconButton>
+        </Toolbar>
 
         <div
           className="footnote"
           style={{
-            marginTop: "6px",
+            marginTop: "var(--space-6)",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: "8px",
+            gap: "var(--space-8)",
             flexWrap: "wrap",
           }}
         >
@@ -186,13 +184,13 @@ export function OutputSearchBar({
         </div>
 
         {error && (
-          <p className="msg-error" role="alert" style={{ margin: "6px 0 0" }}>
+          <p className="msg-error" role="alert" style={{ margin: "var(--space-6) 0 0" }}>
             {error}
           </p>
         )}
 
         {submittedQuery && !busy && !error && matches.length === 0 && (
-          <p className="footnote" style={{ margin: "6px 0 0" }}>
+          <p className="footnote" style={{ margin: "var(--space-6) 0 0" }}>
             {t(
               "在当前已检索区间内未找到「{query}」。",
               "No matches for \"{query}\" in the searched range.",
@@ -207,12 +205,12 @@ export function OutputSearchBar({
         {matches.length > 0 && (
           <div
             style={{
-              marginTop: "8px",
+              marginTop: "var(--space-8)",
               maxHeight: "180px",
               overflowY: "auto",
               display: "flex",
               flexDirection: "column",
-              gap: "4px",
+              gap: "var(--space-4)",
             }}
             role="list"
             aria-label={t("输出搜索结果", "Output search results")}
@@ -222,11 +220,11 @@ export function OutputSearchBar({
                 key={`${m.seq}-${idx}`}
                 role="listitem"
                 style={{
-                  padding: "5px 8px",
-                  borderRadius: "6px",
+                  padding: "var(--space-6) var(--space-8)",
+                  borderRadius: "var(--r-sm)",
                   border: "1px solid var(--line)",
                   background: "var(--bg-canvas)",
-                  fontSize: "11.5px",
+                  fontSize: "var(--text-small)",
                 }}
               >
                 <div
@@ -234,8 +232,8 @@ export function OutputSearchBar({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    gap: "8px",
-                    marginBottom: "3px",
+                    gap: "var(--space-8)",
+                    marginBottom: "var(--space-3)",
                   }}
                 >
                   <span className="muted num">
@@ -249,21 +247,18 @@ export function OutputSearchBar({
                             : t("输出", "output"),
                     })}
                   </span>
-                  <div className="inline-actions">
+                  <Toolbar layout="inline">
                     {onJumpToSeq && (
-                      <button
-                        type="button"
-                        className="link-btn"
-                        style={{ fontSize: "11px" }}
+                      <LinkButton
+                        style={{ fontSize: "var(--text-small)" }}
                         onClick={() => onJumpToSeq(Math.max(0, m.seq - 1))}
                       >
                         {t("从此位置查看", "View from here")}
-                      </button>
+                      </LinkButton>
                     )}
-                    <button
-                      type="button"
-                      className="link-btn subtle"
-                      style={{ fontSize: "11px" }}
+                    <LinkButton
+                      tone="subtle"
+                      style={{ fontSize: "var(--text-small)" }}
                       onClick={() =>
                         void copyText(
                           m.text,
@@ -272,8 +267,8 @@ export function OutputSearchBar({
                       }
                     >
                       {t("复制片段", "Copy snippet")}
-                    </button>
-                  </div>
+                    </LinkButton>
+                  </Toolbar>
                 </div>
                 <pre
                   className="mono"
@@ -281,7 +276,7 @@ export function OutputSearchBar({
                     margin: 0,
                     whiteSpace: "pre-wrap",
                     wordBreak: "break-word",
-                    fontSize: "11px",
+                    fontSize: "var(--text-small)",
                     color: "var(--ink)",
                   }}
                 >
@@ -293,16 +288,15 @@ export function OutputSearchBar({
         )}
 
         {page?.has_more && submittedQuery && (
-          <div className="inline-actions" style={{ marginTop: "6px" }}>
-            <button
-              type="button"
-              className="btn sm"
-              disabled={busy}
+          <Toolbar layout="inline" style={{ marginTop: "var(--space-6)" }}>
+            <Button
+              size="sm"
+              loading={pending === "more"} disabled={busy}
               onClick={() => void runSearch(submittedQuery, page.next_after, true)}
             >
-              {busy ? t("检索中…", "Searching...") : t("继续向后检索", "Search more")}
-            </button>
-          </div>
+              {pending === "more" ? t("检索中…", "Searching...") : t("继续向后检索", "Search more")}
+            </Button>
+          </Toolbar>
         )}
       </div>
     </div>

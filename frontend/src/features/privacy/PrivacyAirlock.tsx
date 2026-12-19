@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { PrivacyAirlockEvent } from "../../api";
-import { useAirlockStore } from "../../app/state/coreStore";
+import { useAirlockStore } from "./airlockStore";
 import { Icon } from "../../shared/ui/Icon";
 import { tr, useI18n } from "../../shared/i18n";
 import { AirlockLark } from "./AirlockLark";

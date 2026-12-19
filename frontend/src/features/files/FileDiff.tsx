@@ -169,7 +169,7 @@ export function UnifiedDiffView({
   if (diff.rows.length === 0) {
     return (
       <div className="file-diff mono">
-        <p className="footnote" style={{ padding: "8px 10px", margin: 0 }}>
+        <p className="footnote" style={{ padding: "var(--space-8) var(--space-10)", margin: 0 }}>
           {t("内容一致", "No differences")}
         </p>
       </div>
@@ -300,7 +300,7 @@ export function FileDiff({ detail }: { detail: Detail }) {
         />
       )}
       {!file.binary && (
-        <details className="disclosure" style={{ margin: "6px 0 0" }}>
+        <details className="disclosure" style={{ margin: "var(--space-6) 0 0" }}>
           <summary>
             <span>{t("文件校验哈希（SHA-256）", "File checksums (SHA-256)")}</span>
             <Icon name="chevron" className="sm" />

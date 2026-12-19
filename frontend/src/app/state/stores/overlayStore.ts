@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Host } from "../../../api";
-import type { SettingsTab } from "../../../features/settings/SettingsSheet";
+
+export type SettingsTab = "general" | "appearance" | "shortcuts" | "logs" | "transfer" | "about";
 
 export type HostFormState =
   | { mode: "new"; defaultJumpHostID?: string; workspaceId?: string }

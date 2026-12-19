@@ -42,7 +42,7 @@ export const introSteps: readonly TourStep[] = [
   {
     id: "permissions", view: "library", target: "host-policy", fallback: "add-host",
     title: ["设置操作权限", "Set operation permissions"],
-    body: ["在主机设置中选择 AI 操作权限：自动执行、逐条审批或禁止操作。需要确认后再执行的主机，选择“逐条审批”。", "Choose an AI permission mode in host settings: automatic execution, approval for each operation, or no access. Use approval mode if you want to review operations before they run."],
+    body: ["在主机设置中选择自动执行、逐条审批或禁止 AI 操作。选择“逐条审批”后，已放行的只读检查仍会自动执行。若要逐项确认，请取消这些勾选。", "Choose Auto-run, Ask by default, or AI disabled in host settings. Under Ask by default, approved read-only checks still run automatically. Uncheck them to review each one."],
     note: ["添加主机时可以设置权限，之后也可修改。", "Set permissions when adding a host, or change them later."],
   },
   {

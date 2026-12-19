@@ -2,22 +2,22 @@
 .path-strip {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   flex-wrap: wrap;
-  padding: 9px 11px;
-  margin-bottom: 12px;
+  padding: var(--space-10) var(--space-12);
+  margin-bottom: var(--space-12);
   border-radius: var(--r-md);
   border: 1px solid var(--line-strong);
   background: var(--bg-inset);
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--ink-2);
 }
 .path-node {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 7px;
-  border-radius: 5px;
+  gap: var(--space-6);
+  padding: var(--space-2) var(--space-8);
+  border-radius: var(--r-xs);
   border: 1px solid var(--line);
   background: var(--bg-field);
   color: var(--ink-2);
@@ -25,7 +25,7 @@
 }
 .path-node strong {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   max-width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -33,7 +33,7 @@
 }
 .path-node small {
   color: var(--ink-3);
-  font-size: 10.5px;
+  font-size: var(--text-small);
 }
 .path-node.active-hop {
   border-color: var(--warn-bd);
@@ -57,57 +57,57 @@
 }
 .path-note {
   width: 100%;
-  font-size: 11px;
+  font-size: var(--text-small);
   color: var(--ink-3);
-  margin-top: 2px;
+  margin-top: var(--space-2);
 }
 
 .disclosure {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--bg-footer-bar);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-12);
 }
 .disclosure > summary {
   list-style: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
   color: var(--ink-2);
 }
 .disclosure > summary::-webkit-details-marker {
   display: none;
 }
 .disclosure > summary .icon {
-  transition: transform 140ms var(--ease);
+  transition: transform var(--motion-toggle) var(--ease);
   color: var(--ink-3);
 }
 .disclosure[open] > summary .icon {
   transform: rotate(90deg);
 }
 .disclosure-body {
-  padding: 10px 12px 12px;
+  padding: var(--space-10) var(--space-12) var(--space-12);
   border-top: 1px solid var(--line);
 }
 
 .agent-key-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
   max-height: 150px;
   overflow-y: auto;
-  margin-top: 6px;
+  margin-top: var(--space-6);
 }
 .agent-key-option {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 7px 9px;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-10);
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--bg-field);
@@ -122,12 +122,12 @@
   background: var(--accent-soft);
 }
 .agent-key-option strong {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
 }
 .agent-key-option code,
 .agent-key-option small {
-  font-size: 11px;
+  font-size: var(--text-small);
   color: var(--ink-3);
   overflow-wrap: anywhere;
 }

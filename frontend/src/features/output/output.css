@@ -1,0 +1,115 @@
+/* ==================== OUTPUT VIEWER (VIRTUAL LIST GEOMETRY) ==================== */
+.output {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-12) var(--space-16);
+  color: var(--code-text);
+  line-height: 21px;
+  user-select: text;
+}
+.output-viewport {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  font-variant-ligatures: none;
+  overflow-anchor: none;
+}
+.output-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+  user-select: none;
+}
+.output-spacer {
+  position: relative;
+  min-width: 100%;
+}
+/* Keep the virtual window in layout to avoid resampling text at fractional offsets. */
+.output-rows {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.output-row {
+  min-height: var(--output-line-height, 21px);
+  white-space: pre;
+}
+.output.wrapped,
+.output.wrapped .output-row {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.output-empty {
+  color: var(--ink-3);
+  white-space: pre-wrap;
+}
+
+.output-log-notice,
+.output-history-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6) var(--space-8);
+  padding: var(--space-6) var(--space-14);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-inset);
+  color: var(--ink-2);
+  font-size: var(--text-small);
+  flex: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.output-log-notice.inline,
+.output-history-controls.inline {
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+.output-log-notice.inline {
+  flex: 1 1 200px;
+}
+.output-history-controls.inline {
+  margin-left: auto;
+}
+.output-log-notice.warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-bottom-color: var(--warn-bd);
+}
+.output-log-notice.warn.inline {
+  padding: var(--space-2) var(--space-8);
+  border-radius: var(--r-xs);
+  border: 1px solid var(--warn-bd);
+  background: var(--warn-soft);
+}
+.output-log-notice.recording {
+  color: var(--accent);
+}
+.output-log-notice.muted-state {
+  color: var(--ink-3);
+}
+.output-log-notice-sub {
+  color: var(--ink-3);
+}
+
+.settings-dialog .output-log-settings-panel { padding: var(--space-20); gap: var(--space-12); }
+.output-log-settings-title { font-size: var(--text-title); font-weight: var(--weight-strong); }
+.output-log-settings-saved, .output-log-settings-desc { margin: 0; }
+.output-log-settings-panel .footnote { font-size: var(--text-small); line-height: 1.6; }
+.output-log-settings-panel fieldset { display: grid; border: 0; margin: 0; padding: 0; min-width: 0; }
+.output-log-settings-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+  flex-wrap: wrap;
+  padding-block: var(--space-16);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-body);
+}
+.output-log-settings-panel input { width: 132px; }
+.output-log-settings-panel button { justify-self: end; margin-top: var(--space-20); }

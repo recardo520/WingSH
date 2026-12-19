@@ -2,7 +2,7 @@
 @import "./styles/activity-rail.css";
 @import "./styles/sidebar.css";
 @import "./styles/workspace-tabs.css";
-@import "./styles/alerts.css";
+@import "./styles/session.css";
 @import "./styles/dock.css";
-@import "./styles/approvals.css";
 @import "./styles/footer.css";
+@import "./command-palette.css";

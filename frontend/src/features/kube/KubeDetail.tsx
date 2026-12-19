@@ -1,3 +1,5 @@
+import { DataTable, SearchInput, Toolbar } from "../../shared/patterns";
+import { Button, Select } from "../../shared/ui/Controls";
 import { useState } from "react";
 import { desktopCall, errorText } from "../../api";
 import type {
@@ -61,8 +63,7 @@ function ResourceRow({
       {kind === "pods" && (
         <td>
           {containers.length > 1 ? (
-            <select
-              className="native-input"
+            <Select compact
               aria-label={t("{name} 的容器", "Container for {name}", { name: item.name })}
               value={container}
               title={container}
@@ -71,7 +72,7 @@ function ResourceRow({
               {containers.map((c) => (
                 <option key={c}>{c}</option>
               ))}
-            </select>
+            </Select>
           ) : (
             container || "—"
           )}
@@ -81,24 +82,24 @@ function ResourceRow({
         <td>
           <div className="kube-actions">
             {kind === "deployments" && item.revision && scale && (
-              <button className="btn sm" onClick={scale}>
+              <Button size="sm" onClick={scale}>
                 {t("扩缩容", "Scale")}
-              </button>
+              </Button>
             )}
             {kind === "pods" && container && (
               <>
-                <button className="btn plain sm" onClick={() => open("logs")}>
+                <Button variant="plain" size="sm" onClick={() => open("logs")}>
                   {t("日志", "Logs")}
-                </button>
+                </Button>
                 {item.state === "Running" && (
                   <>
-                    <button className="btn plain sm" onClick={() => open("follow")}>
+                    <Button variant="plain" size="sm" onClick={() => open("follow")}>
                       {t("实时日志", "Live logs")}
-                    </button>
+                    </Button>
                     {binding.terminal_enabled && (
-                      <button className="btn sm" onClick={() => open("terminal")}>
+                      <Button size="sm" onClick={() => open("terminal")}>
                         {t("终端", "Terminal")}
-                      </button>
+                      </Button>
                     )}
                   </>
                 )}
@@ -172,10 +173,10 @@ export function KubeDetail({ binding: b, active }: { binding: Binding; active: b
           <h2 title={b.context + " · " + b.id}>{b.context}</h2>
         </div>
         {expanded && (
-          <button className="btn sm" onClick={() => setExpanded(false)}>
+          <Button size="sm" onClick={() => setExpanded(false)}>
             <Icon name="arrowLeft" className="sm" />
             {t("返回资源列表", "Back to resources")}
-          </button>
+          </Button>
         )}
         <KubeConnection binding={b} />
       </header>
@@ -194,11 +195,10 @@ export function KubeDetail({ binding: b, active }: { binding: Binding; active: b
             {t("终端", "Terminal")} · {b.terminal_enabled ? t("逐次审批", "Review") : t("关闭", "Off")}
           </span>
         </div>
-        <div className="kube-toolbar">
+        <Toolbar className="kube-toolbar">
           <label>
             {t("命名空间", "Namespace")}
-            <select
-              className="native-input"
+            <Select
               disabled={busy}
               value={ns}
               onChange={(e) => {
@@ -209,12 +209,11 @@ export function KubeDetail({ binding: b, active }: { binding: Binding; active: b
               {b.namespaces?.map((n) => (
                 <option key={n}>{n}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             {t("资源", "Resource")}
-            <select
-              className="native-input"
+            <Select
               disabled={busy}
               value={kind}
               onChange={(e) => {
@@ -227,11 +226,11 @@ export function KubeDetail({ binding: b, active }: { binding: Binding; active: b
                   {v}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
-          <button
-            className="btn primary"
-            disabled={busy || !ns}
+          <Button
+            variant="primary"
+            loading={busy} disabled={!ns}
             onClick={() => {
               setReceipt(undefined);
               void read();
@@ -239,10 +238,9 @@ export function KubeDetail({ binding: b, active }: { binding: Binding; active: b
           >
             <Icon name="refresh" className="sm" />
             {busy ? t("查询中…", "Reading…") : data ? t("刷新", "Refresh") : t("查询", "Read")}
-          </button>
+          </Button>
           {data && (
-            <input
-              className="native-input"
+            <SearchInput
               type="search"
               aria-label={t("筛选本页资源", "Filter this page")}
               placeholder={t("筛选本页资源…", "Filter this page…")}
@@ -250,7 +248,7 @@ export function KubeDetail({ binding: b, active }: { binding: Binding; active: b
               onChange={(e) => setSearch(e.target.value)}
             />
           )}
-        </div>
+        </Toolbar>
         {receipt && (
           <div className="kube-receipt" role="status">
             <strong>
@@ -279,36 +277,33 @@ export function KubeDetail({ binding: b, active }: { binding: Binding; active: b
           <>
             {rows.length > 0 ? (
               <div className="kube-results">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{kinds[kind]}</th>
-                      <th>{kind === "services" ? t("类型", "Type") : t("状态", "Status")}</th>
-                      {kind !== "services" && <th>{t("就绪", "Ready")}</th>}
-                      {kind === "pods" && <th>{t("容器", "Container")}</th>}
-                      {(kind === "pods" || (kind === "deployments" && b.scale_enabled)) && (
-                        <th className="kube-end">{t("操作", "Actions")}</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((item) => (
-                      <ResourceRow
-                        key={item.name}
-                        item={item}
-                        binding={b}
-                        namespace={ns}
-                        kind={kind}
-                        inspect={setTarget}
-                        scale={
-                          receipt?.deployment === item.name && ["unknown", "pending"].includes(receipt.state)
-                            ? undefined
-                            : () => setScaling(item)
-                        }
-                      />
-                    ))}
-                  </tbody>
-                </table>
+                <DataTable aria-label={kinds[kind]}
+                  headers={<>
+                    <th scope="col">{kinds[kind]}</th>
+                    <th scope="col">{kind === "services" ? t("类型", "Type") : t("状态", "Status")}</th>
+                    {kind !== "services" && <th scope="col">{t("就绪", "Ready")}</th>}
+                    {kind === "pods" && <th scope="col">{t("容器", "Container")}</th>}
+                    {(kind === "pods" || (kind === "deployments" && b.scale_enabled)) && (
+                      <th scope="col" className="kube-end">{t("操作", "Actions")}</th>
+                    )}
+                  </>}
+                >
+                  {rows.map((item) => (
+                    <ResourceRow
+                      key={item.name}
+                      item={item}
+                      binding={b}
+                      namespace={ns}
+                      kind={kind}
+                      inspect={setTarget}
+                      scale={
+                        receipt?.deployment === item.name && ["unknown", "pending"].includes(receipt.state)
+                          ? undefined
+                          : () => setScaling(item)
+                      }
+                    />
+                  ))}
+                </DataTable>
               </div>
             ) : (
               <p className="kube-empty">
@@ -321,24 +316,24 @@ export function KubeDetail({ binding: b, active }: { binding: Binding; active: b
             )}
             {(pages.length > 0 || data.truncated) && (
               <div className="kube-row">
-                <button
-                  className="btn sm"
+                <Button
+                  size="sm"
                   disabled={!pages.length || busy}
                   onClick={() => void read(pages.slice(0, -1))}
                 >
                   {t("上一页", "Previous page")}
-                </button>
+                </Button>
                 <span className="footnote">
                   {t("第 {n} 页", "Page {n}", { n: pages.length + 1 })} · {rows.length} /{" "}
                   {data.items?.length ?? 0}
                 </span>
-                <button
-                  className="btn sm"
+                <Button
+                  size="sm"
                   disabled={!data.next_page_token || busy}
                   onClick={() => data.next_page_token && void read([...pages, data.next_page_token])}
                 >
                   {t("下一页", "Next page")}
-                </button>
+                </Button>
                 {data.truncated && !data.next_page_token && (
                   <span className="footnote">
                     {t("结果不完整，未收到下一页游标。", "Partial results. No next page token received.")}

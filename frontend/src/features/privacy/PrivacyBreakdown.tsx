@@ -1,3 +1,5 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, LinkButton, Segment, SegmentedControl } from "../../shared/ui/Controls";
 import { useState } from "react";
 import { Icon } from "../../shared/ui/Icon";
 import type { PrivacyDashboard } from "../../api";
@@ -82,37 +84,31 @@ export function PrivacyBreakdown({
         aria-label={t("维度拆解与边界拦截", "Breakdown and guard events")}
       >
         <div className="pv-lower-head">
-          <div className="pv-seg" role="tablist" aria-label={t("拆解维度", "Breakdown tabs")}>
-            <button
-              type="button"
+          <SegmentedControl compact role="tablist" aria-label={t("拆解维度", "Breakdown tabs")}>
+            <Segment
               role="tab"
               aria-selected={tab === "hosts"}
-              className={tab === "hosts" ? "active" : ""}
               onClick={() => setTab("hosts")}
             >
               {t("按主机", "By host")}
-            </button>
-            <button
-              type="button"
+            </Segment>
+            <Segment
               role="tab"
               aria-selected={tab === "channels"}
-              className={tab === "channels" ? "active" : ""}
               onClick={() => setTab("channels")}
             >
               {t("按通道", "By channel")}
-            </button>
-            <button
-              type="button"
+            </Segment>
+            <Segment
               role="tab"
               aria-selected={tab === "events"}
-              className={tab === "events" ? "active" : ""}
               onClick={() => setTab("events")}
             >
               {t("边界拦截（{n}）", "Guard events ({n})", {
                 n: formatCount(dashboard.total_blocked),
               })}
-            </button>
-          </div>
+            </Segment>
+          </SegmentedControl>
           <span className="footnote">
             {tab === "hosts"
               ? t("拦截数 · ↳ 安全还原", "Redacted · ↳ Restored")
@@ -332,11 +328,10 @@ export function PrivacyBreakdown({
               : t("暂无同步记录", "Not synced yet")}
           </span>
           {confirmClear ? (
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="btn sm danger"
-                disabled={clearing}
+            <Toolbar layout="inline">
+              <Button
+                variant="danger" size="sm"
+                loading={clearing}
                 onClick={() => {
                   void onClearStats().then(() => setConfirmClear(false));
                 }}
@@ -344,29 +339,27 @@ export function PrivacyBreakdown({
                 {clearing
                   ? t("清空中…", "Clearing…")
                   : t("确认清空历史统计", "Confirm clear stats")}
-              </button>
-              <button
-                type="button"
-                className="btn sm"
+              </Button>
+              <Button
+                size="sm"
                 disabled={clearing}
                 onClick={() => setConfirmClear(false)}
               >
                 {t("取消", "Cancel")}
-              </button>
-            </div>
+              </Button>
+            </Toolbar>
           ) : (
-            <button
-              type="button"
-              className="link-btn subtle"
+            <LinkButton
+              tone="subtle"
               disabled={clearing}
               onClick={() => setConfirmClear(true)}
             >
               {t("清空历史统计", "Clear stats history")}
-            </button>
+            </LinkButton>
           )}
         </div>
         {clearError && (
-          <p className="msg-error" role="alert" style={{ margin: "6px 0 0" }}>
+          <p className="msg-error" role="alert" style={{ margin: "var(--space-6) 0 0" }}>
             {translateBackendText(clearError, locale)}
           </p>
         )}

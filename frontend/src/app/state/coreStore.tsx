@@ -21,7 +21,6 @@ import {
 import { useCoreRefresh } from "./useCoreRefresh";
 import { ThemeSyncEffect, LanguageSyncEffect } from "./DesktopPreferenceSync";
 import { useConnectionFlow } from "./useConnectionFlow";
-import { useAirlockStore } from "../../features/privacy/airlockStore";
 import { message } from "../../shared/i18n";
 import { useCoreDataStore } from "./stores/coreDataStore";
 import { useFeedbackStore } from "./stores/feedbackStore";
@@ -37,13 +36,13 @@ import {
   MAX_TERMINAL_NAME_LEN,
   formatTerminalLabel,
   useTerminalNamesStore,
-} from "../../features/terminal/terminalNamesStore";
+} from "./stores/terminalNamesStore";
 import {
   getTerminalHandle,
   registerTerminalHandle,
   useTerminalRuntimeStore,
   type TerminalRuntimeHandle,
-} from "../../features/terminal/terminalRuntimeStore";
+} from "./stores/terminalRuntimeStore";
 
 export {
   DEFAULT_TERM_FONT_SIZE,
@@ -53,7 +52,6 @@ export {
   formatTerminalLabel,
   getTerminalHandle,
   registerTerminalHandle,
-  useAirlockStore,
   useCoreDataStore,
   useFeedbackStore,
   usePreferencesStore,

@@ -1,3 +1,5 @@
+import { FormField, Toolbar } from "../../shared/patterns";
+import { Button, ButtonBase, Input } from "../../shared/ui/Controls";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import {
   desktopCall,
@@ -11,7 +13,10 @@ import { Icon } from "../../shared/ui/Icon";
 import { message, backendMessage, useMessageState, translateBackendText, useI18n } from "../../shared/i18n";
 import { useCoreDataStore, useFeedbackStore } from "../../app/state/coreStore";
 
+type TestAction = "run" | "cancel" | "cancel-tray";
+
 export interface HostConnectionTestController {
+  pending: TestAction | null;
   busy: boolean;
   isActive: boolean;
   current: TestConnectionResult | null;
@@ -23,7 +28,7 @@ export interface HostConnectionTestController {
   setMfaAnswers: (value: string[]) => void;
   hasTrayContent: boolean;
   startTest: () => Promise<void>;
-  cancelTest: () => Promise<void>;
+  cancelTest: (source?: "cancel" | "cancel-tray") => Promise<void>;
   acceptTrust: () => Promise<void>;
   submitSecret: () => Promise<void>;
   submitMfa: () => Promise<void>;
@@ -63,7 +68,8 @@ export function useHostConnectionTest({
   const [testId, setTestId] = useState("");
   const [testedConfiguration, setTestedConfiguration] = useState("");
   const [localTest, setLocalTest] = useState<TestConnectionResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<TestAction | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useMessageState();
   const [notice, setNotice] = useMessageState();
   const [secretInput, setSecretInput] = useState("");
@@ -107,7 +113,7 @@ export function useHostConnectionTest({
     setTestId("");
     setTestedConfiguration("");
     setLocalTest(null);
-    setBusy(false);
+    setPending(null);
     setError("");
     setSecretInput("");
     setNotice(
@@ -161,7 +167,7 @@ export function useHostConnectionTest({
     if (busyRef.current) return;
     const generation = ++generationRef.current;
     busyRef.current = true;
-    setBusy(true);
+    setPending("run");
     setError("");
     try {
       const next = await operation();
@@ -181,7 +187,7 @@ export function useHostConnectionTest({
     } finally {
       if (generation === generationRef.current) {
         busyRef.current = false;
-        setBusy(false);
+        setPending(null);
       }
     }
   };
@@ -193,7 +199,7 @@ export function useHostConnectionTest({
       const id = activeTestIdRef.current;
       activeTestIdRef.current = "";
       busyRef.current = false;
-      setBusy(false);
+      setPending(null);
       setTestId("");
       setLocalTest(null);
       if (id) {
@@ -230,11 +236,11 @@ export function useHostConnectionTest({
     await runTestAction(() => desktopCall("TestHostConnection", input));
   };
 
-  const cancelTest = async () => {
+  const cancelTest = async (source: "cancel" | "cancel-tray" = "cancel") => {
     if (!current || busyRef.current) return;
     const generation = ++generationRef.current;
     busyRef.current = true;
-    setBusy(true);
+    setPending(source);
     setError("");
     try {
       await desktopCall("CancelHostConnectionTest", current.id);
@@ -253,7 +259,7 @@ export function useHostConnectionTest({
     } finally {
       if (generation === generationRef.current) {
         busyRef.current = false;
-        setBusy(false);
+        setPending(null);
       }
     }
   };
@@ -310,6 +316,7 @@ export function useHostConnectionTest({
   const hasTrayContent = Boolean(notice || current || error);
 
   return {
+    pending,
     busy,
     isActive,
     current,
@@ -339,21 +346,18 @@ export function HostConnectionTestButton({
   const { t } = useI18n();
   if (test.isActive) {
     return (
-      <button
-        type="button"
-        className="btn"
-        disabled={test.busy}
+      <Button
+        loading={test.pending === "cancel"} disabled={test.busy}
         onClick={() => void test.cancelTest()}
       >
         {t("取消测试", "Cancel test")}
-      </button>
+      </Button>
     );
   }
   return (
-    <button
-      type="button"
-      className="btn"
+    <Button
       disabled={disabled || test.busy}
+      loading={test.pending === "run"}
       title={t(
         "检查目标可达性与登录认证，不影响已有连接和配置",
         "Verify host reachability and authentication without affecting existing connections or saved settings",
@@ -362,13 +366,13 @@ export function HostConnectionTestButton({
     >
       <Icon name="activity" className="sm" />
       <span>
-        {test.busy
+        {test.pending === "run"
           ? t("启动中…", "Starting…")
           : test.current
             ? t("重新测试", "Retest")
             : t("测试连接", "Test connection")}
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -380,6 +384,7 @@ export function HostConnectionTestTray({
   hosts: Host[];
 }) {
   const { t, locale } = useI18n();
+  const continuing = test.pending === "run";
   const { current, busy, notice, error, secretInput, setSecretInput, mfaAnswers, setMfaAnswers } =
     test;
 
@@ -403,14 +408,13 @@ export function HostConnectionTestTray({
           <p className="footnote" role="status">
             {notice}
           </p>
-          <button
-            type="button"
+          <ButtonBase
             className="host-test-dismiss"
             aria-label={t("关闭提示", "Dismiss notice")}
             onClick={test.dismissResult}
           >
             <Icon name="close" className="sm" />
-          </button>
+          </ButtonBase>
         </div>
       )}
 
@@ -427,7 +431,7 @@ export function HostConnectionTestTray({
             {current.fingerprint ? (
               <div
                 className="mono"
-                style={{ fontSize: "11px", marginTop: "3px", overflowWrap: "anywhere" }}
+                style={{ fontSize: "var(--text-small)", marginTop: "var(--space-3)", overflowWrap: "anywhere" }}
               >
                 {current.key_type
                   ? t("指纹 ({keyType})：{fingerprint}", "Fingerprint ({keyType}): {fingerprint}", {
@@ -440,20 +444,19 @@ export function HostConnectionTestTray({
               </div>
             ) : null}
           </div>
-          <button
-            type="button"
+          <ButtonBase
             className="host-test-dismiss"
             aria-label={t("关闭测试结果", "Dismiss test result")}
             onClick={test.dismissResult}
           >
             <Icon name="close" className="sm" />
-          </button>
+          </ButtonBase>
         </div>
       )}
 
       {current && current.state === "awaiting_user_action" && current.stage === "trust" && (
         <div className="msg-warn" role="alert">
-          <div style={{ fontWeight: 600, marginBottom: "4px" }}>
+          <div style={{ fontWeight: "var(--weight-strong)", marginBottom: "var(--space-4)" }}>
             {current.changed
               ? t("测试收到变化后的主机密钥", "Test received a changed host key")
               : t("测试收到首次主机指纹", "Test received a new host fingerprint")}
@@ -461,37 +464,35 @@ export function HostConnectionTestTray({
           </div>
           <div
             className="mono"
-            style={{ fontSize: "11px", marginBottom: "6px", overflowWrap: "anywhere" }}
+            style={{ fontSize: "var(--text-small)", marginBottom: "var(--space-6)", overflowWrap: "anywhere" }}
           >
             {current.key_type ? `${current.key_type} · ` : ""}
             {current.fingerprint}
           </div>
-          <p className="footnote" style={{ marginBottom: "8px" }}>
+          <p className="footnote" style={{ marginBottom: "var(--space-8)" }}>
             {t(
               "此次指纹确认仅用于本次测试；保存主机后首次正式连接时仍会核对一次并记住。",
               "This fingerprint confirmation applies only to this test. You will still verify and pin it on the first real connection after saving.",
             )}
           </p>
-          <div className="inline-actions">
-            <button
-              type="button"
-              className="btn sm primary"
-              disabled={busy}
+          <Toolbar layout="inline">
+            <Button
+              variant="primary" size="sm"
+              loading={continuing} disabled={busy}
               onClick={() => void test.acceptTrust()}
             >
-              {busy
+              {continuing
                 ? t("继续中…", "Continuing…")
                 : t("确认指纹并继续测试", "Trust & continue test")}
-            </button>
-            <button
-              type="button"
-              className="btn sm"
-              disabled={busy}
-              onClick={() => void test.cancelTest()}
+            </Button>
+            <Button
+              size="sm"
+              loading={test.pending === "cancel-tray"} disabled={busy}
+              onClick={() => void test.cancelTest("cancel-tray")}
             >
               {t("取消", "Cancel")}
-            </button>
-          </div>
+            </Button>
+          </Toolbar>
         </div>
       )}
 
@@ -500,21 +501,21 @@ export function HostConnectionTestTray({
         current.stage === "authentication" &&
         current.challenge && (
           <div className="msg-notice" role="status">
-            <div style={{ fontWeight: 600, marginBottom: "4px" }}>
+            <div style={{ fontWeight: "var(--weight-strong)", marginBottom: "var(--space-4)" }}>
               {t("交互式 MFA 验证（测试）", "Interactive MFA verification (test)")}
             </div>
             {current.challenge.instruction && (
               <p
                 className="footnote"
-                style={{ marginBottom: "6px", whiteSpace: "pre-wrap" }}
+                style={{ marginBottom: "var(--space-6)", whiteSpace: "pre-wrap" }}
               >
                 {current.challenge.instruction}
               </p>
             )}
             {current.challenge.questions.map((q, idx) => (
-              <div className="field" key={idx} style={{ marginBottom: "6px" }}>
+              <FormField key={idx} style={{ marginBottom: "var(--space-6)" }}>
                 <label>{q || t("验证项 {index}", "Prompt {index}", { index: idx + 1 })}</label>
-                <input
+                <Input
                   type={current.challenge?.echo[idx] ? "text" : "password"}
                   value={mfaAnswers[idx] ?? ""}
                   onChange={(e) => {
@@ -523,26 +524,24 @@ export function HostConnectionTestTray({
                     setMfaAnswers(next);
                   }}
                 />
-              </div>
+              </FormField>
             ))}
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="btn sm primary"
-                disabled={busy}
+            <Toolbar layout="inline">
+              <Button
+                variant="primary" size="sm"
+                loading={continuing} disabled={busy}
                 onClick={() => void test.submitMfa()}
               >
-                {busy ? t("提交中…", "Submitting…") : t("提交验证", "Submit")}
-              </button>
-              <button
-                type="button"
-                className="btn sm"
-                disabled={busy}
-                onClick={() => void test.cancelTest()}
+                {continuing ? t("提交中…", "Submitting…") : t("提交验证", "Submit")}
+              </Button>
+              <Button
+                size="sm"
+                loading={test.pending === "cancel-tray"} disabled={busy}
+                onClick={() => void test.cancelTest("cancel-tray")}
               >
                 {t("取消", "Cancel")}
-              </button>
-            </div>
+              </Button>
+            </Toolbar>
           </div>
         )}
 
@@ -554,7 +553,7 @@ export function HostConnectionTestTray({
             className={authReason === "missing" ? "msg-notice" : "msg-warn"}
             role="alert"
           >
-            <div style={{ fontWeight: 600, marginBottom: "4px" }}>
+            <div style={{ fontWeight: "var(--weight-strong)", marginBottom: "var(--space-4)" }}>
               {authReason === "missing_key"
                 ? t("缺少已保存的私钥", "Saved private key missing")
                 : authReason === "credential_store_error"
@@ -564,7 +563,7 @@ export function HostConnectionTestTray({
                     : t("需要提供测试凭据", "Credentials required for test")}
               {authHost ? ` · ${authHost.name}` : ""}
             </div>
-            <p className="footnote" style={{ marginBottom: "6px" }}>
+            <p className="footnote" style={{ marginBottom: "var(--space-6)" }}>
               {translateBackendText(current.message || current.error?.message || "", locale) ||
                 t(
                   "请输入密码或私钥口令继续测试（仅用于本次测试，不落盘）。",
@@ -573,8 +572,9 @@ export function HostConnectionTestTray({
             </p>
             {authReason !== "missing_key" && (
               <div className="input-with-btn">
-                <input
+                <Input
                   type="password"
+                  aria-label={t("测试密码或私钥解密口令", "Test password or key passphrase")}
                   value={secretInput}
                   placeholder={t("输入测试密码或私钥解密口令", "Enter test password or key passphrase")}
                   onChange={(e) => setSecretInput(e.target.value)}
@@ -585,14 +585,13 @@ export function HostConnectionTestTray({
                     }
                   }}
                 />
-                <button
-                  type="button"
-                  className="btn sm primary"
-                  disabled={busy}
+                <Button
+                  variant="primary" size="sm"
+                  loading={continuing} disabled={busy}
                   onClick={() => void test.submitSecret()}
                 >
-                  {busy ? t("验证中…", "Verifying…") : t("继续测试", "Continue test")}
-                </button>
+                  {continuing ? t("验证中…", "Verifying…") : t("继续测试", "Continue test")}
+                </Button>
               </div>
             )}
           </div>
@@ -605,14 +604,13 @@ export function HostConnectionTestTray({
               {translateBackendText(current.message || "", locale) ||
                 t("已取消连接测试", "Connection test cancelled")}
             </span>
-            <button
-              type="button"
+            <ButtonBase
               className="host-test-dismiss"
               aria-label={t("关闭提示", "Dismiss notice")}
               onClick={test.dismissResult}
             >
               <Icon name="close" className="sm" />
-            </button>
+            </ButtonBase>
           </div>
         </div>
       )}
@@ -624,14 +622,13 @@ export function HostConnectionTestTray({
               {translateBackendText(current.message || current.error?.message || "", locale) ||
                 t("连接测试未通过", "Connection test failed")}
             </span>
-            <button
-              type="button"
+            <ButtonBase
               className="host-test-dismiss"
               aria-label={t("关闭错误", "Dismiss error")}
               onClick={test.dismissResult}
             >
               <Icon name="close" className="sm" />
-            </button>
+            </ButtonBase>
           </div>
         </div>
       )}
@@ -640,14 +637,13 @@ export function HostConnectionTestTray({
         <div className="msg-error" role="alert">
           <div className="host-test-notice-row">
             <span>{translateBackendText(error, locale)}</span>
-            <button
-              type="button"
+            <ButtonBase
               className="host-test-dismiss"
               aria-label={t("关闭错误", "Dismiss error")}
               onClick={test.dismissResult}
             >
               <Icon name="close" className="sm" />
-            </button>
+            </ButtonBase>
           </div>
         </div>
       )}

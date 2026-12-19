@@ -1,3 +1,5 @@
+import { FormField } from "../../shared/patterns";
+import { Checkbox, Select } from "../../shared/ui/Controls";
 import { type Host } from "../../api";
 import { useI18n } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
@@ -43,9 +45,8 @@ export function HostPermissionFields({ model }: HostPermissionFieldsProps) {
         <span className="host-section-title">{t("AI 权限与安全", "AI Permissions & Safety")}</span>
       </div>
 
-      <div className="field">
-        <label htmlFor="host-policy">{t("AI 权限策略", "AI permission policy")}</label>
-        <select
+      <FormField htmlFor="host-policy" label={t("AI 权限策略", "AI permission policy")}>
+        <Select
           id="host-policy"
           name="policy"
           value={policy}
@@ -63,11 +64,11 @@ export function HostPermissionFields({ model }: HostPermissionFieldsProps) {
             }
           }}
         >
-          <option value="auto">{t("自动执行（推荐：交给 AI 处理）", "Auto-run (recommended: let AI handle it)")}</option>
-          <option value="confirm">{t("逐条审批（每次操作由你确认）", "Ask every time (approve each action)")}</option>
+          <option value="auto">{t("自动执行（无需逐条审批）", "Auto-run (no per-command approval)")}</option>
+          <option value="confirm">{t("逐条审批（已放行的只读检查除外）", "Ask by default (except auto-approved read-only checks)")}</option>
           <option value="deny">{t("禁止 AI 操作", "AI disabled")}</option>
-        </select>
-      </div>
+        </Select>
+      </FormField>
 
       <div className="inset-group">
         <label className="inset-row host-switch-row">
@@ -77,10 +78,9 @@ export function HostPermissionFields({ model }: HostPermissionFieldsProps) {
               {t("启用更严格的安全确认与全局生产隐私保护", "Enables stricter confirmation prompts and global production privacy redaction")}
             </div>
           </div>
-          <input
+          <Checkbox
             name="production"
-            type="checkbox"
-            className="mac-switch-input"
+            asSwitch
             checked={production}
             disabled={busy}
             onChange={(e) => {
@@ -114,10 +114,9 @@ export function HostPermissionFields({ model }: HostPermissionFieldsProps) {
                 {t("连接服务器前需要你确认。", "Connecting to the server requires your approval.")}
               </div>}
             </div>
-            <input
+            <Checkbox
               name="allow_ai_auto_connect"
-              type="checkbox"
-              className="mac-switch-input"
+              asSwitch
               checked={allowAIAutoConnect}
               disabled={busy}
               onChange={(e) => setAllowAIAutoConnect(e.target.checked)}
@@ -154,8 +153,7 @@ export function HostPermissionFields({ model }: HostPermissionFieldsProps) {
             <div className="host-inspect-grid">
               {inspectOptions.map(([kind, label]) => (
                 <label className="checkbox-row" key={kind}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={inspectAllow.includes(kind)}
                     disabled={busy}
                     onChange={(e) => {
@@ -180,7 +178,7 @@ export function HostPermissionFields({ model }: HostPermissionFieldsProps) {
           {nonProductionChoices.current.policy === "auto"
             ? t(
                 "已自动切换为「逐条审批」并关闭只读放行；取消生产标记会恢复未手动修改的选项。",
-                "Switched to Ask every time and disabled read-only auto-approval. Unchecking production restores options you have not manually changed.",
+                "Switched to Ask by default and disabled read-only auto-approval. Unchecking production restores options you have not manually changed.",
               )
             : t(
                 "勾选时已关闭只读检查自动放行；取消生产标记会恢复未手动修改的选项。",

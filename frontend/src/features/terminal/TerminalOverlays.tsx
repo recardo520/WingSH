@@ -1,3 +1,4 @@
+import { Button, Checkbox, IconButton } from "../../shared/ui/Controls";
 import { selectedPrivacyAlias } from "../../shared/ui/AliasContextMenu";
 import { useState, type ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
@@ -53,15 +54,14 @@ export function TerminalCollabStrip({
               "Pause AI screen reading and history catch-up while entering passwords or sensitive input",
             )}
           >
-            <input type="checkbox" checked={shieldRead} onChange={(e) => setShieldRead(e.target.checked)} />
+            <Checkbox checked={shieldRead} onChange={(e) => setShieldRead(e.target.checked)} />
             {t("接管时暂停 AI 读屏", "Pause AI viewing during takeover")}
           </label>
         )}
         <div className="term-ai-buttons">
           {aiActive ? (
-            <button
-              type="button"
-              className="btn sm primary"
+            <Button
+              variant="primary" size="sm"
               title={t("临时接管键盘，完成后可让 AI 继续", "Take over the keyboard temporarily, then resume AI")}
               disabled={busy}
               onClick={() => {
@@ -70,22 +70,21 @@ export function TerminalCollabStrip({
               }}
             >
               {t("我来处理", "Take over")}
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="btn sm primary" disabled={busy} onClick={onResumeAI}>
+            <Button variant="primary" size="sm" disabled={busy} onClick={onResumeAI}>
               {t("让 AI 继续", "Let AI continue")}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="btn sm term-ai-revoke"
+          <Button
+            size="sm" variant="danger"
             disabled={busy}
             title={t("撤销 AI 控制并禁止它读屏或再次接管", "Revoke AI control and block AI viewing and takeover")}
             onClick={onRevokeAI}
           >
             <Icon name="lock" className="sm" />
             {t("收回并锁定", "Revoke & lock")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -145,17 +144,16 @@ export function TerminalStatusOverlays({
               { name: host.name, num: tabNumber },
             )}
           </span>
-          <button type="button" className="btn sm" onClick={onCancelClose}>
+          <Button size="sm" onClick={onCancelClose}>
             {t("取消", "Cancel")}
-          </button>
-          <button
-            type="button"
-            className="btn sm danger"
+          </Button>
+          <Button
+            variant="danger" size="sm"
             disabled={busy}
             onClick={onConfirmClose}
           >
             {t("确认关闭", "Close terminal")}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -167,72 +165,66 @@ export function TerminalStatusOverlays({
               "This terminal session has ended. The final screen is preserved for review.",
             )}
           </span>
-          <button
-            type="button"
-            className="btn sm primary"
+          <Button
+            variant="primary" size="sm"
             disabled={busy}
             onClick={onReconnectNew}
           >
             {hasReadyConn
               ? t("新建终端", "New terminal")
               : t("重连并新开终端", "Reconnect & open terminal")}
-          </button>
-          <button
-            type="button"
-            className="btn sm"
+          </Button>
+          <Button
+            size="sm"
             disabled={busy}
             onClick={onForget}
           >
             {t("移除标签", "Remove tab")}
-          </button>
+          </Button>
         </div>
       )}
 
       {syncNotice && (
         <div className="term-overlay info" role="status">
           <span>{syncNotice}</span>
-          <button
-            type="button"
-            className="tb-icon"
+          <IconButton
             aria-label={t("关闭同步提示", "Dismiss sync notice")}
             onClick={onDismissSyncNotice}
           >
             <Icon name="close" className="sm" />
-          </button>
+          </IconButton>
         </div>
       )}
 
       {logNotice && (
         <div className="term-overlay warn" role="status">
           <span>{logNotice}</span>
-          <button
-            type="button"
-            className="tb-icon"
+          <IconButton
             aria-label={t("关闭录制降级提示", "Dismiss recording notice")}
             onClick={onDismissLogNotice}
           >
             <Icon name="close" className="sm" />
-          </button>
+          </IconButton>
         </div>
       )}
 
       {resizeError && terminal.state === "ready" && (
         <div className="term-overlay warn" role="status">
           <span>{resizeError}</span>
-          <button type="button" className="btn sm" onClick={onRetryResize}>
+          <Button size="sm" onClick={onRetryResize}>
             {t("重试同步", "Retry sync")}
-          </button>
+          </Button>
         </div>
       )}
 
       {readError && (
         <div className="term-overlay danger" role="alert">
           <span>{readError}</span>
-          <button type="button" className="btn sm" onClick={onResync}>
+          <Button size="sm" onClick={onResync}>
             {readStopped
               ? t("重新同步屏幕", "Resync screen")
               : t("立即重连同步", "Reconnect sync now")}
-          </button>
+          </Button>
         </div>
       )}
 

@@ -1,3 +1,5 @@
+import { FormField, Toolbar } from "../../shared/patterns";
+import { Button, Checkbox, Input } from "../../shared/ui/Controls";
 import { translateBackendText, useI18n } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
 
@@ -68,8 +70,7 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
                   key={w.id}
                   className={`host-ws-chip ${selected ? "selected" : ""} ${busy ? "disabled" : ""}`}
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     disabled={busy}
                     checked={selected}
                     onChange={(e) =>
@@ -97,9 +98,8 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
           </span>
         </summary>
         <div className="disclosure-body host-disclosure-body-stack">
-          <div className="field">
-            <label htmlFor="host-channel-budget">{t("最大并发通道数（2–64）", "Max concurrent channels (2–64)")}</label>
-            <input id="host-channel-budget"
+          <FormField htmlFor="host-channel-budget" label={t("最大并发通道数（2–64）", "Max concurrent channels (2–64)")}>
+            <Input id="host-channel-budget"
               className="no-spin"
               name="channel_budget"
               type="number"
@@ -115,7 +115,7 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
                 "Controls the maximum concurrent terminals, commands, and file transfers on a single SSH connection.",
               )}
             </p>
-          </div>
+          </FormField>
         </div>
       </details>
 
@@ -135,46 +135,43 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
                 <code>{initial.fingerprint}</code>
               </p>
             )}
-            <div className="field">
-              <label htmlFor="host-known-path">{t("known_hosts 文件路径（只读导入）", "known_hosts file path (read-only import)")}</label>
+            <FormField htmlFor="host-known-path" label={t("known_hosts 文件路径（只读导入）", "known_hosts file path (read-only import)")}>
               <div className="input-with-btn">
-                <input id="host-known-path"
+                <Input id="host-known-path"
                   value={khPath}
                   disabled={busy || khBusy || picking !== ""}
                   onChange={(e) => setKhPath(e.target.value)}
                   placeholder="/Users/you/.ssh/known_hosts"
                 />
-                <button
-                  type="button"
-                  className="btn"
+                <Button
+                  loading={picking === "known_hosts"}
                   disabled={busy || khBusy || picking !== ""}
                   onClick={() => void pickFile("known_hosts")}
                 >
                   {picking === "known_hosts"
                     ? t("选择中…", "Choosing…")
                     : t("选择文件…", "Choose file…")}
-                </button>
+                </Button>
               </div>
-            </div>
-            <div className="field">
-              <label htmlFor="host-kh-fingerprint">{t("目标公钥 SHA256 指纹", "Target public key SHA256 fingerprint")}</label>
-              <input id="host-kh-fingerprint"
+            </FormField>
+            <FormField htmlFor="host-kh-fingerprint" label={t("目标公钥 SHA256 指纹", "Target public key SHA256 fingerprint")}>
+              <Input id="host-kh-fingerprint"
                 value={khFingerprint}
                 disabled={busy || khBusy || picking !== ""}
                 onChange={(e) => setKhFingerprint(e.target.value)}
                 placeholder="SHA256:..."
               />
-            </div>
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="btn sm"
-                disabled={busy || khBusy || picking !== ""}
+            </FormField>
+            <Toolbar layout="inline">
+              <Button
+                size="sm"
+                loading={khBusy}
+                disabled={busy || picking !== ""}
                 onClick={() => void importKnownHost()}
               >
                 {khBusy ? t("导入中…", "Importing…") : t("导入并锁定指纹", "Import & Pin Fingerprint")}
-              </button>
-            </div>
+              </Button>
+            </Toolbar>
             {khStatus && (
               <p
                 className="msg-success"

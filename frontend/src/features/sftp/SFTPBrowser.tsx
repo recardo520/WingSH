@@ -1,5 +1,6 @@
+import { Button, IconButton } from "../../shared/ui/Controls";
 import { formatDateLocale, useI18n } from "../../shared/i18n";
-import { EmptyState } from "../../shared/ui/EmptyState";
+import { EmptyState } from "../../shared/patterns/EmptyState";
 import { Icon } from "../../shared/ui/Icon";
 import { SFTPTransferDrawer } from "./SFTPTransferDrawer";
 
@@ -39,10 +40,9 @@ export function SFTPBrowser(props: SFTPBrowserProps) {
             icon="folder"
             title={t("连接主机以浏览远端文件", "Connect to browse remote files")}
             action={
-              <button
-                type="button"
-                className="btn primary"
-                disabled={connState === "connecting"}
+              <Button
+                variant="primary"
+                loading={connState === "connecting"}
                 onClick={() => void connectHost(host, { autoOpenTerminal: false })}
               >
                 <Icon name="connect" className="sm" />
@@ -51,7 +51,7 @@ export function SFTPBrowser(props: SFTPBrowserProps) {
                     ? t("正在连接…", "Connecting…")
                     : t("连接主机", "Connect")}
                 </span>
-              </button>
+              </Button>
             }
           >
             {t(
@@ -67,14 +67,12 @@ export function SFTPBrowser(props: SFTPBrowserProps) {
             <div className="sftp-banner-wrap">
               <div className="msg-error sftp-error-banner" role="alert">
                 <span>{error}</span>
-                <button
-                  type="button"
-                  className="tb-icon"
+                <IconButton
                   aria-label={t("关闭错误提示", "Dismiss error")}
                   onClick={() => setError("")}
                 >
                   <Icon name="close" className="sm" />
-                </button>
+                </IconButton>
               </div>
             </div>
           )}

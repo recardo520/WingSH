@@ -1,3 +1,5 @@
+import { SearchInput } from "../../../shared/patterns";
+import { Button, ButtonBase, Input, LinkButton, Textarea } from "../../../shared/ui/Controls";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../shared/i18n";
 import { Icon } from "../../../shared/ui/Icon";
@@ -116,31 +118,27 @@ export function PrivacyCustomTerms({
         <span className="footnote" aria-live="polite">
           {t("已添加 {n} 个", "{n} added", { n: terms.length })}
         </span>
-        <button
-          type="button"
-          className="link-btn subtle"
+        <LinkButton
+          tone="subtle"
           aria-expanded={help}
           aria-label={t("敏感词匹配说明", "How matching works")}
           onClick={() => setHelp(!help)}
         >
           <Icon name="info" />
-        </button>
+        </LinkButton>
         <span className="privacy-terms-actions">
           {editing === null && !batch && (
-            <button
-              type="button"
-              className="link-btn"
+            <LinkButton
               onClick={() => {
                 setBatch(true);
                 setDuplicates(0);
               }}
             >
               {t("批量添加", "Add in bulk")}
-            </button>
+            </LinkButton>
           )}
-          <button
-            type="button"
-            className="link-btn subtle"
+          <LinkButton
+            tone="subtle"
             onClick={() => {
               setRevealed(!revealed);
               setQuery("");
@@ -148,7 +146,7 @@ export function PrivacyCustomTerms({
           >
             <Icon name="eye" />
             {revealed ? t("隐藏原文", "Hide terms") : t("显示原文", "Show terms")}
-          </button>
+          </LinkButton>
         </span>
       </div>
       {help && (
@@ -170,8 +168,8 @@ export function PrivacyCustomTerms({
         }}
       >
         {batch ? (
-          <textarea
-            className={`native-input${revealed ? "" : " is-masked"}`}
+          <Textarea
+            className={revealed ? "" : "is-masked"}
             rows={4}
             autoFocus
             autoComplete="off"
@@ -185,8 +183,7 @@ export function PrivacyCustomTerms({
             onChange={(e) => changeText(e.target.value)}
           />
         ) : (
-          <input
-            className="native-input"
+          <Input
             ref={input}
             type={revealed ? "text" : "password"}
             aria-label={editingLabel}
@@ -220,13 +217,13 @@ export function PrivacyCustomTerms({
             }}
           />
         )}
-        <button type="button" className="btn" disabled={!text} onClick={() => submit(text)}>
+        <Button disabled={!text} onClick={() => submit(text)}>
           {editing !== null ? t("确认修改", "Update") : t("添加", "Add")}
-        </button>
+        </Button>
         {(batch || editing !== null || text) && (
-          <button type="button" className="btn plain sm" onClick={reset}>
+          <Button variant="plain" size="sm" onClick={reset}>
             {t("取消", "Cancel")}
-          </button>
+          </Button>
         )}
       </div>
       {error && (
@@ -240,8 +237,7 @@ export function PrivacyCustomTerms({
         </p>
       )}
       {revealed && (terms.length > collapsedCount || query) && (
-        <input
-          className="native-input"
+        <SearchInput
           type="search"
           autoComplete="off"
           spellCheck={false}
@@ -255,8 +251,7 @@ export function PrivacyCustomTerms({
         <div className="privacy-terms-list">
           {shown.map(({ term, index }) => (
             <span className={`privacy-term${editing === index ? " is-editing" : ""}`} key={index}>
-              <button
-                type="button"
+              <ButtonBase
                 disabled={batch || editing !== null || !!text}
                 title={revealed ? term : undefined}
                 aria-label={t("编辑敏感词 {n}", "Edit term {n}", { n: index + 1 })}
@@ -268,9 +263,8 @@ export function PrivacyCustomTerms({
                 }}
               >
                 {revealed ? term : `${index + 1} · ••••`}
-              </button>
-              <button
-                type="button"
+              </ButtonBase>
+              <ButtonBase
                 disabled={editing !== null}
                 aria-label={t("删除敏感词 {n}", "Remove term {n}", { n: index + 1 })}
                 onClick={() => {
@@ -279,7 +273,7 @@ export function PrivacyCustomTerms({
                 }}
               >
                 <Icon name="close" className="sm" />
-              </button>
+              </ButtonBase>
             </span>
           ))}
           {!matches.length && (
@@ -288,14 +282,12 @@ export function PrivacyCustomTerms({
         </div>
       )}
       {!query && terms.length > collapsedCount && (
-        <button
-          type="button"
-          className="link-btn"
+        <LinkButton
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? t("收起", "Show less") : t("展开全部 {n} 个", "Show all {n}", { n: terms.length })}
-        </button>
+        </LinkButton>
       )}
       <p className="footnote">
         {t(

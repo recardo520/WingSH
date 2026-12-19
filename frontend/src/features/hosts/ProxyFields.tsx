@@ -1,3 +1,5 @@
+import { FormField } from "../../shared/patterns";
+import { Button, Checkbox, Input, Textarea } from "../../shared/ui/Controls";
 import { isWindows } from "../../api";
 import { useI18n, translateBackendText } from "../../shared/i18n";
 import type { HostFormModel } from "./useHostForm";
@@ -9,9 +11,8 @@ export function ProxyFields({ proxy, busy }: { proxy: HostFormModel["proxy"]; bu
   return (
     <div className="inset-group host-proxy">
       <div className="inset-block">
-        <div className="field">
-          <label htmlFor="proxy-command">{t("本机代理命令", "Local proxy command")}</label>
-          <textarea
+        <FormField htmlFor="proxy-command" label={t("本机代理命令", "Local proxy command")}>
+          <Textarea
             rows={2}
             id="proxy-command"
             className="mono"
@@ -27,17 +28,16 @@ export function ProxyFields({ proxy, busy }: { proxy: HostFormModel["proxy"]; bu
             }
             onChange={(e) => change({ command: e.target.value.replace(/[\r\n]+/g, " ") })}
           />
-        </div>
+        </FormField>
         {input.command.includes("%n") && (
-          <div className="field">
-            <label htmlFor="proxy-alias">{t("原始别名 (%n)", "Original alias (%n)")}</label>
-            <input
+          <FormField htmlFor="proxy-alias" label={t("原始别名 (%n)", "Original alias (%n)")}>
+            <Input
               id="proxy-alias"
               value={input.alias ?? ""}
               disabled={disabled}
               onChange={(e) => change({ alias: e.target.value })}
             />
-          </div>
+          </FormField>
         )}
         <p className="footnote">
           {t(
@@ -53,14 +53,13 @@ export function ProxyFields({ proxy, busy }: { proxy: HostFormModel["proxy"]; bu
             )}
           </p>
         )}
-        <button
-          type="button"
-          className="btn sm"
-          disabled={disabled || !input.command.trim()}
+        <Button
+          size="sm"
+          loading={proxy.inspecting} disabled={disabled || !input.command.trim()}
           onClick={() => void inspect()}
         >
           {t("核对程序与参数", "Review program and arguments")}
-        </button>
+        </Button>
         {proxy.targetChanged && (
           <span role="status" className="footnote">
             {t(
@@ -83,8 +82,7 @@ export function ProxyFields({ proxy, busy }: { proxy: HostFormModel["proxy"]; bu
         )}
         {(review || input.trust) && (
           <label className="proxy-trust">
-            <input
-              type="checkbox"
+            <Checkbox
               disabled={disabled}
               checked={Boolean(input.trust)}
               onChange={(e) => setTrusted(e.target.checked)}

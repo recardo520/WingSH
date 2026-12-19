@@ -1,3 +1,5 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button } from "../../shared/ui/Controls";
 import { useEffect, useState } from "react";
 import {
   adaptSFTPDropCommitResult,
@@ -6,7 +8,7 @@ import {
 } from "../../api";
 import { translateBackendText, useI18n, useMessageState, message, backendMessage } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 import { useCoreDataStore, useFeedbackStore } from "../../app/state/coreStore";
 import { formatBytes } from "../../shared/lib/format";
 import { ensureSFTPTransferBridge, useSFTPTransferStore } from "./sftpStore";
@@ -157,24 +159,21 @@ export function SFTPDropConfirmModal() {
               })
             : ""}
         </div>
-        <div className="inline-actions">
-          <button
-            type="button"
-            className="btn"
+        <Toolbar layout="inline">
+          <Button
             disabled={busy}
             onClick={() => void dismiss()}
           >
             {t("取消", "Cancel")}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
+          </Button>
+          <Button
+            variant="primary"
             disabled={busy || supportedCount === 0 || Boolean(error)}
             onClick={() => void commit()}
           >
             {t("上传到「{host}」", 'Upload to "{host}"', { host: hostName })}
-          </button>
-        </div>
+          </Button>
+        </Toolbar>
       </div>
     </Modal>
   );

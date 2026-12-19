@@ -1,5 +1,6 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, Checkbox, Input, LinkButton } from "../../shared/ui/Controls";
 import {
-  desktopCall,
   isMac,
   labels,
   terminal as isTerminalState,
@@ -10,7 +11,8 @@ import type { LoadedJobDetail } from "./useJobDetail";
 export function JobActions({ model }: {
   model: Pick<LoadedJobDetail,
     "jobID"
-    | "action"
+    | "cancelJob"
+    | "executionAction"
     | "tab"
     | "setTab"
     | "outputTruncated"
@@ -21,7 +23,7 @@ export function JobActions({ model }: {
     | "setResolveNote"
     | "confirmPurge"
     | "setConfirmPurge"
-    | "historyBusy"
+    | "historyAction"
     | "historyError"
     | "detail"
     | "currentJob"
@@ -39,7 +41,8 @@ export function JobActions({ model }: {
   const { t } = useI18n();
   const {
     jobID,
-    action,
+    cancelJob,
+    executionAction,
     tab,
     setTab,
     outputTruncated,
@@ -50,7 +53,7 @@ export function JobActions({ model }: {
     setResolveNote,
     confirmPurge,
     setConfirmPurge,
-    historyBusy,
+    historyAction,
     historyError,
     detail,
     currentJob,
@@ -74,7 +77,7 @@ export function JobActions({ model }: {
 
       {resolveOpen && currentJob && manuallyResolvable && (
         <div className="task-inline-confirm" role="alert">
-          <div style={{ marginBottom: "6px" }}>
+          <div style={{ marginBottom: "var(--space-6)" }}>
             <strong>{t("填写核实说明（可选）", "Verification note (optional)")}</strong>
             {t(
               "：确认后按当前状态「{state}」记录说明，并解锁归档或删除主机。",
@@ -82,9 +85,8 @@ export function JobActions({ model }: {
               { state: labels[currentJob.state] ?? currentJob.state },
             )}
           </div>
-          <input
-            className="native-input"
-            style={{ marginBottom: "8px" }}
+          <Input
+            style={{ marginBottom: "var(--space-8)" }}
             placeholder={t(
               "填写核实说明（例如：已确认远端无残留进程）",
               "Add verification note (e.g. confirmed no leftover remote process)",
@@ -99,24 +101,22 @@ export function JobActions({ model }: {
               }
             }}
           />
-          <div className="inline-actions">
-            <button
-              type="button"
-              className="btn sm warn"
-              disabled={jobBusy}
+          <Toolbar layout="inline">
+            <Button
+              variant="warn" size="sm"
+              loading={historyAction === "note"} disabled={jobBusy}
               onClick={() => void resolveManually()}
             >
-              {historyBusy ? t("提交中…", "Saving...") : t("保存并核实", "Save & verify")}
-            </button>
-            <button
-              type="button"
-              className="btn sm"
+              {historyAction === "note" ? t("提交中…", "Saving...") : t("保存并核实", "Save & verify")}
+            </Button>
+            <Button
+              size="sm"
               disabled={jobBusy}
               onClick={() => setResolveOpen(false)}
             >
               {t("取消", "Cancel")}
-            </button>
-          </div>
+            </Button>
+          </Toolbar>
         </div>
       )}
 
@@ -128,26 +128,24 @@ export function JobActions({ model }: {
               "Permanently deletes this job's details and script (irreversible), keeping only basic idempotency metadata.",
             )}
           </div>
-          <div className="inline-actions" style={{ marginTop: "8px" }}>
-            <button
-              type="button"
-              className="btn sm danger"
-              disabled={jobBusy}
+          <Toolbar layout="inline" style={{ marginTop: "var(--space-8)" }}>
+            <Button
+              variant="danger" size="sm"
+              loading={historyAction === "purge"} disabled={jobBusy}
               onClick={() => void mutateHistory(true)}
             >
-              {historyBusy
+              {historyAction === "purge"
                 ? t("清理中…", "Purging...")
                 : t("确认永久清理", "Confirm permanent purge")}
-            </button>
-            <button
-              type="button"
-              className="btn sm"
+            </Button>
+            <Button
+              size="sm"
               disabled={jobBusy}
               onClick={() => setConfirmPurge(false)}
             >
               {t("取消", "Cancel")}
-            </button>
-          </div>
+            </Button>
+          </Toolbar>
         </div>
       )}
 
@@ -156,7 +154,7 @@ export function JobActions({ model }: {
         {pendingApproval ? (
           <>
             <div className="job-exec-summary">
-              <span style={{ color: "var(--warn)", fontWeight: 500 }}>
+              <span style={{ color: "var(--warn)", fontWeight: "var(--weight-medium)" }}>
                 {t("等待批准", "Pending approval")}
               </span>
               <span
@@ -178,11 +176,10 @@ export function JobActions({ model }: {
                       )}
               </span>
             </div>
-            <div className="inline-actions">
+            <Toolbar layout="inline">
               {requiresExplicitReview && !detail?.secret_review?.missing?.length && (
                 <label className="footnote">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     disabled={tab !== "script" || jobBusy}
                     checked={canApproveDirectly}
                     onChange={(e) =>
@@ -198,44 +195,42 @@ export function JobActions({ model }: {
                   {t("我已审阅目标和完整内容", "I have reviewed the target and full content")}
                 </label>
               )}
-              <button
-                type="button"
-                className="btn sm danger"
+              <Button
+                variant="danger" size="sm"
+                loading={executionAction === "reject"}
                 disabled={jobBusy}
                 onClick={() => approve(false)}
               >
                 {t("拒绝", "Reject")}
-              </button>
-              {canApproveDirectly ? (
-                <button
-                  type="button"
-                  className="btn sm primary"
+              </Button>
+              {canApproveDirectly || executionAction === "approve" ? (
+                <Button
+                  variant="primary" size="sm"
+                  loading={executionAction === "approve"}
                   disabled={jobBusy}
                   onClick={() => approve(true)}
                 >
                   {t("批准执行", "Approve & run")} {isMac ? "⌘↵" : ""}
-                </button>
+                </Button>
               ) : tab !== "script" ? (
-                <button
-                  type="button"
-                  className="btn sm primary"
+                <Button
+                  variant="primary" size="sm"
                   onClick={() => setTab("script")}
                 >
                   {currentJob?.file_apply
                     ? t("审阅文件 Diff", "Review file diff")
                     : t("审阅脚本", "Review script")}
-                </button>
+                </Button>
               ) : (
-                <button
-                  type="button"
-                  className="btn sm primary"
+                <Button
+                  variant="primary" size="sm"
                   disabled
                   title={t("请先勾选左侧「我已审阅目标和完整内容」", "Check the review confirmation box first")}
                 >
                   {t("批准执行", "Approve & run")} {isMac ? "⌘↵" : ""}
-                </button>
+                </Button>
               )}
-            </div>
+            </Toolbar>
           </>
         ) : currentJob?.state === "unknown" ? (
           <>
@@ -258,12 +253,11 @@ export function JobActions({ model }: {
                     )}
               </span>
             </div>
-            <div className="inline-actions">
+            <Toolbar layout="inline">
               {manuallyResolvable && !resolveOpen && (
                 <>
-                  <button
-                    type="button"
-                    className="link-btn subtle"
+                  <LinkButton
+                    tone="subtle"
                     disabled={jobBusy}
                     onClick={() => {
                       setConfirmPurge(false);
@@ -271,37 +265,34 @@ export function JobActions({ model }: {
                     }}
                   >
                     {t("写备注…", "Add note...")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn sm warn"
-                    disabled={jobBusy}
+                  </LinkButton>
+                  <Button
+                    variant="warn" size="sm"
+                    loading={historyAction === "resolve"} disabled={jobBusy}
                     onClick={() => {
                       setConfirmPurge(false);
                       void resolveManually("");
                     }}
                   >
-                    {historyBusy
+                    {historyAction === "resolve"
                       ? t("确认中…", "Verifying...")
                       : t("确认已核实", "Mark verified")}
-                  </button>
+                  </Button>
                 </>
               )}
               {historyMutable && (
                 <>
-                  <button
-                    type="button"
-                    className="btn sm"
+                  <Button
+                    size="sm"
                     disabled={jobBusy}
-                    onClick={() => void mutateHistory(false)}
+                    loading={historyAction === "archive"} onClick={() => void mutateHistory(false)}
                   >
                     {currentJob.archived
                       ? t("取消归档", "Unarchive")
                       : t("归档记录", "Archive")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn sm danger"
+                  </Button>
+                  <Button
+                    variant="danger" size="sm"
                     disabled={jobBusy}
                     onClick={() => {
                       setResolveOpen(false);
@@ -309,10 +300,10 @@ export function JobActions({ model }: {
                     }}
                   >
                     {t("永久清理…", "Purge...")}
-                  </button>
+                  </Button>
                 </>
               )}
-            </div>
+            </Toolbar>
           </>
         ) : currentJob && !isTerminalState(currentJob.state) ? (
           <>
@@ -328,16 +319,14 @@ export function JobActions({ model }: {
                   : t("等待 AI 读取输出", "Waiting for AI to read output")}
               </span>
             </div>
-            <button
-              type="button"
-              className="btn sm danger"
-              disabled={jobBusy || currentJob.state === "cancelling"}
-              onClick={() =>
-                void action(`job:${jobID}`, () => desktopCall("Cancel", jobID))
-              }
+            <Button
+              variant="danger" size="sm"
+              loading={executionAction === "cancel" || currentJob.state === "cancelling"}
+              disabled={jobBusy}
+              onClick={() => void cancelJob()}
             >
               {t("取消任务", "Cancel job")}
-            </button>
+            </Button>
           </>
         ) : (
           <>
@@ -354,12 +343,11 @@ export function JobActions({ model }: {
                 </span>
               )}
             </div>
-            <div className="inline-actions">
+            <Toolbar layout="inline">
               {manuallyResolvable && !resolveOpen && (
                 <>
-                  <button
-                    type="button"
-                    className="link-btn subtle"
+                  <LinkButton
+                    tone="subtle"
                     disabled={jobBusy}
                     onClick={() => {
                       setConfirmPurge(false);
@@ -367,35 +355,32 @@ export function JobActions({ model }: {
                     }}
                   >
                     {t("写备注…", "Add note...")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn sm warn"
-                    disabled={jobBusy}
+                  </LinkButton>
+                  <Button
+                    variant="warn" size="sm"
+                    loading={historyAction === "resolve"} disabled={jobBusy}
                     onClick={() => {
                       setConfirmPurge(false);
                       void resolveManually("");
                     }}
                   >
-                    {historyBusy
+                    {historyAction === "resolve"
                       ? t("确认中…", "Verifying...")
                       : t("确认已核实", "Mark verified")}
-                  </button>
+                  </Button>
                 </>
               )}
-              <button
-                type="button"
-                className="btn sm"
+              <Button
+                size="sm"
                 disabled={jobBusy || !historyMutable}
-                onClick={() => void mutateHistory(false)}
+                loading={historyAction === "archive"} onClick={() => void mutateHistory(false)}
               >
                 {currentJob?.archived
                   ? t("取消归档", "Unarchive")
                   : t("归档记录", "Archive")}
-              </button>
-              <button
-                type="button"
-                className="btn sm danger"
+              </Button>
+              <Button
+                variant="danger" size="sm"
                 disabled={jobBusy || !historyMutable}
                 onClick={() => {
                   setResolveOpen(false);
@@ -403,8 +388,8 @@ export function JobActions({ model }: {
                 }}
               >
                 {t("永久清理…", "Purge...")}
-              </button>
-            </div>
+              </Button>
+            </Toolbar>
           </>
         )}
       </div>

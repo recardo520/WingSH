@@ -1,4 +1,5 @@
-import { AddConnectionMenu } from "../features/hosts/AddConnectionMenu";
+import { Button, ButtonBase, IconButton, LinkButton } from "../shared/ui/Controls";
+import { AddConnectionMenu } from "../features/hosts";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useNavigationStore } from "../app/state/tabsStore";
 import { SidebarBranch } from "./SidebarBranch";
@@ -41,13 +42,12 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
             <ContextMenu.Root>
               <ContextMenu.Trigger asChild>
                 <div className="sb-proj-wrap">
-                  <button type="button" className="tb-icon sb-proj-expand" aria-expanded={isExpanded}
+                  <IconButton className="sb-proj-expand" aria-expanded={isExpanded}
                     aria-label={isExpanded ? t("收起项目 {name}", "Collapse project {name}", { name: ws.name }) : t("展开项目 {name}", "Expand project {name}", { name: ws.name })}
                     onClick={() => toggleProjectExpanded(ws)}>
                     <Icon name="chevronDown" className="sm chev" />
-                  </button>
-                  <button
-                    type="button"
+                  </IconButton>
+                  <ButtonBase
                     className={`sb-proj-row ${isSelected ? "active" : ""}`}
                     aria-expanded={isExpanded}
                     title={
@@ -81,21 +81,17 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                         {pendingCount}
                       </span>
                     )}
-                  </button>
+                  </ButtonBase>
                   <span className="sb-proj-actions">
                     <AddConnectionMenu onAdd={(kind) => onAddConnection(ws.id, kind)}>
-                      <button
-                        type="button"
-                        className="tb-icon"
+                      <IconButton
                         aria-label={t("添加连接到 {name}", "Add connection to {name}", { name: ws.name })}
                         title={t("添加连接到「{name}」", "Add connection to \"{name}\"", { name: ws.name })}
                      >
                         <Icon name="plus" />
-                      </button>
+                      </IconButton>
                     </AddConnectionMenu>
-                    <button
-                      type="button"
-                      className="tb-icon"
+                    <IconButton
                       aria-label={t("编辑项目 {name}", "Edit workspace {name}", { name: ws.name })}
                       title={t("编辑项目「{name}」", "Edit workspace \"{name}\"", { name: ws.name })}
                       onClick={(e) => {
@@ -104,7 +100,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                       }}
                     >
                       <Icon name="edit" className="sm" />
-                    </button>
+                    </IconButton>
                   </span>
                 </div>
               </ContextMenu.Trigger>
@@ -148,24 +144,22 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
             <SidebarBranch open={isExpanded}>
               <div className="sb-proj-children">
                 {wsHosts.map((h) => <SidebarHostRow key={`ws:${ws.id}:${h.id}`} scopeKey={`ws:${ws.id}`} h={h} model={model} />)}
-                {clusters.map(b=><button key={b.id} type="button" className="sb-cluster"
+                {clusters.map(b=><ButtonBase key={b.id} className="sb-cluster"
                   aria-current={selectedCluster===b.id?"page":undefined}
                   title={["Kubernetes",b.context,b.id,b.namespaces?.join(", ")].join(" · ")}
                   onClick={()=>openCluster(b.id)}>
                   <Icon name="cluster"/><span>{b.context}</span>
                   <small>{clusters.some(other=>other.id!==b.id && other.context===b.context)?b.id.slice(-6):"K8s"}</small>
-                </button>)}
+                </ButtonBase>)}
                 {!clusters.length && wsHosts.length === 0 && (
                   <div className="sb-proj-empty">
                     <span>{t("暂无连接", "No connections")}</span>
-                    <button
-                      type="button"
-                      className="link-btn"
-                      style={{ fontSize: "11.5px" }}
+                    <LinkButton
+                      style={{ fontSize: "var(--text-small)" }}
                       onClick={() => onOpenWorkspaces("edit", ws.id)}
                     >
                       {t("关联", "Assign")}
-                    </button>
+                    </LinkButton>
                   </div>
                 )}
               </div>
@@ -181,8 +175,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
             className={`sb-section ${!showUngrouped ? "folded" : ""}`}
           >
             {projectEntries.length > 0 && (
-              <button
-                type="button"
+              <ButtonBase
                 className="sb-sec-head"
                 aria-expanded={showUngrouped}
                 onClick={() => setUngroupedOpen((v) => !v)}
@@ -191,7 +184,7 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
                 <Icon name={showUngrouped ? "folderOpen" : "folder"} className="sb-folder" />
                 <span className="sb-sec-title">{t("未归属主机", "Ungrouped hosts")}</span>
                 <span className="sb-sec-count num">{ungroupedHosts.length}</span>
-              </button>
+              </ButtonBase>
             )}
             <SidebarBranch open={showUngrouped}>
               <div className="sb-sec-body">
@@ -211,22 +204,20 @@ export function SidebarProjects({ model }: { model: SidebarTreeModel }) {
               <span>{t("还没有连接或项目", "No connections or projects yet")}</span>
               <div className="sb-empty-btns">
                 <AddConnectionMenu onAdd={(kind) => onAddConnection("", kind)}>
-                  <button
-                    type="button"
-                    className="btn sm"
+                  <Button
+                    size="sm"
                  >
                     <Icon name="serverPlus" className="sm" />
                     <span>{t("添加连接", "Add connection")}</span>
-                  </button>
+                  </Button>
                 </AddConnectionMenu>
-                <button
-                  type="button"
-                  className="btn sm"
+                <Button
+                  size="sm"
                   onClick={() => onOpenWorkspaces("new")}
                 >
                   <Icon name="folderPlus" className="sm" />
                   <span>{t("新建项目", "New project")}</span>
-                </button>
+                </Button>
               </div>
             </div>
           )}

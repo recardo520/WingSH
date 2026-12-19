@@ -1,3 +1,5 @@
+import { SearchInput } from "../shared/patterns";
+import { ButtonBase, IconButton } from "../shared/ui/Controls";
 import { useApprovalQueue } from "../app/state/approvalQueue";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
@@ -87,6 +89,7 @@ export function GlobalTabBar({
   const openCluster = useNavigationStore(s=>s.openCluster);
   const closeCluster = useNavigationStore(s=>s.closeCluster);
   const clusters = useCoreDataStore(s=>s.snapshot?.kube_bindings);
+  const SessionTrigger = sessions.length + clusterTabs.length === 0 ? ButtonBase : IconButton;
   const hostTabs = useActiveTabScroll(mainView === "session" ? activeSessionId : mainView==="cluster"?clusterId:undefined);
   const { tabs, closing, exiting } = useTabExit(sessions);
   const tabRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -170,8 +173,7 @@ export function GlobalTabBar({
 
     return (
       <div key={h.id} className="popover-host-row">
-        <button
-          type="button"
+        <ButtonBase
           role="menuitem"
           className="popover-item"
           style={{ flex: 1, minWidth: 0 }}
@@ -185,7 +187,7 @@ export function GlobalTabBar({
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: "7px",
+              gap: "var(--space-8)",
               minWidth: 0,
               flex: 1,
             }}
@@ -210,17 +212,15 @@ export function GlobalTabBar({
           </span>
           <span
             style={{
-              fontSize: "11px",
+              fontSize: "var(--text-small)",
               color: isOpen ? "var(--accent)" : isReady ? "var(--live)" : "var(--ink-3)",
               flex: "none",
             }}
           >
             {isOpen ? t("切换会话", "Switch") : isReady ? t("打开会话", "Open") : t("连接", "Connect")}
           </span>
-        </button>
-        <button
-          type="button"
-          className="tb-icon"
+        </ButtonBase>
+        <IconButton
           aria-label={t("查看 {name} 的 AI 任务", "View AI jobs for {name}", { name: h.name })}
           title={t("查看 AI 任务", "View AI jobs")}
           onClick={() => {
@@ -229,11 +229,9 @@ export function GlobalTabBar({
           }}
         >
           <Icon name="clock" className="sm" />
-        </button>
+        </IconButton>
         {isReady && (
-          <button
-            type="button"
-            className="tb-icon"
+          <IconButton
             aria-label={t("在 {name} 新建终端", "New terminal on {name}", { name: h.name })}
             title={t("新建交互终端", "New terminal")}
             onClick={() => {
@@ -242,7 +240,7 @@ export function GlobalTabBar({
             }}
           >
             <Icon name="terminal" className="sm" />
-          </button>
+          </IconButton>
         )}
       </div>
     );
@@ -255,15 +253,13 @@ export function GlobalTabBar({
     >
       {!sidebarOpen && (
         <div className="tabbar-collapsed-lead">
-          <button
-            type="button"
-            className="tb-icon"
+          <IconButton
             aria-label={t("展开侧栏", "Show sidebar")}
             title={t("展开侧栏 ({key})", "Show sidebar ({key})", { key: isMac ? "⌘B" : "Ctrl+Shift+B" })}
             onClick={onShowSidebar}
           >
             <Icon name="panel" />
-          </button>
+          </IconButton>
         </div>
       )}
 
@@ -358,8 +354,7 @@ export function GlobalTabBar({
                   </span>
                 )}
                 {h?.production && <span className="prod-dot" title={t("生产主机", "Production host")} />}
-                <button
-                  type="button"
+                <ButtonBase
                   className="gtab-close"
                   aria-label={t("关闭会话 {name}", "Close session {name}", { name: hostName })}
                   title={t("关闭主机会话标签", "Close host session tab")}
@@ -369,7 +364,7 @@ export function GlobalTabBar({
                   }}
                 >
                   <Icon name="close" className="sm" />
-                </button>
+                </ButtonBase>
               </div>
             );
           })}
@@ -385,8 +380,8 @@ export function GlobalTabBar({
               <Icon name="cluster" className="sm"/>
               <span className="gtab-ws">{project}</span>
               <span className="gtab-name">{b.context}</span>
-              <button className="gtab-close" aria-label={t("关闭集群标签","Close cluster tab")}
-                onClick={e=>{e.stopPropagation();closeCluster(id)}}><Icon name="close" className="sm"/></button>
+              <ButtonBase className="gtab-close" aria-label={t("关闭集群标签","Close cluster tab")}
+                onClick={e=>{e.stopPropagation();closeCluster(id)}}><Icon name="close" className="sm"/></ButtonBase>
             </div>
           })}
         </div>
@@ -399,9 +394,9 @@ export function GlobalTabBar({
           }}
         >
           <Popover.Trigger asChild>
-            <button
+            <SessionTrigger
               type="button"
-              className={`${sessions.length+clusterTabs.length === 0 ? "tabbar-open-session" : "tb-icon tabbar-plus"} ${newTabOpen ? "active" : ""}`}
+              className={`${sessions.length+clusterTabs.length === 0 ? "tabbar-open-session" : "tabbar-plus"} ${newTabOpen ? "active" : ""}`}
               aria-label={t("打开会话", "Open session")}
               aria-haspopup="menu"
               title={
@@ -418,7 +413,7 @@ export function GlobalTabBar({
                     : t("打开会话", "Open session")}
                 </span>
               )}
-            </button>
+            </SessionTrigger>
           </Popover.Trigger>
 
           <Popover.Portal>
@@ -449,17 +444,14 @@ export function GlobalTabBar({
               }}
             >
               {allHosts.length > 6 && (
-                <div style={{ padding: "2px 2px 6px" }}>
-                  <div className="sb-filter-box">
-                    <Icon name="search" className="sm" />
-                    <input
-                      ref={menuSearchRef}
-                      aria-label={t("筛选要打开的主机", "Filter hosts to open")}
-                      placeholder={t("搜索主机或项目…", "Search hosts or workspaces…")}
-                      value={newTabQuery}
-                      onChange={(e) => setNewTabQuery(e.target.value)}
-                    />
-                  </div>
+                <div style={{ padding: "var(--space-2) var(--space-2) var(--space-6)" }}>
+                  <SearchInput
+                    ref={menuSearchRef}
+                    aria-label={t("筛选要打开的主机", "Filter hosts to open")}
+                    placeholder={t("搜索主机或项目…", "Search hosts or workspaces…")}
+                    value={newTabQuery}
+                    onChange={(e) => setNewTabQuery(e.target.value)}
+                  />
                 </div>
               )}
 
@@ -471,7 +463,7 @@ export function GlobalTabBar({
               <div style={{ maxHeight: "260px", overflowY: "auto" }}>
                 {scopedHosts.map(renderMenuHostItem)}
                 {scopedHosts.length === 0 && !otherHosts.length && (
-                  <div className="popover-head" style={{ fontWeight: 400 }}>
+                  <div className="popover-head" style={{ fontWeight: "var(--weight-regular)" }}>
                     {allHosts.length
                       ? t("没有匹配的主机", "No matching hosts")
                       : t("尚未添加主机", "No hosts added yet")}
@@ -487,8 +479,7 @@ export function GlobalTabBar({
               </div>
 
               <div className="popover-sep" />
-              <button
-                type="button"
+              <ButtonBase
                 role="menuitem"
                 className="popover-item"
                 onClick={() => {
@@ -496,7 +487,7 @@ export function GlobalTabBar({
                   onAddHost();
                 }}
               >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "7px" }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-8)" }}>
                   <Icon name="plus" className="sm" />
                   <span>
                     {activeWorkspace
@@ -504,7 +495,7 @@ export function GlobalTabBar({
                       : t("添加新主机…", "Add new host…")}
                   </span>
                 </span>
-              </button>
+              </ButtonBase>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
@@ -512,18 +503,15 @@ export function GlobalTabBar({
 
       {/* Far-right 3 quiet native toolbar icons */}
       <div className="tabbar-tools">
-        <button
-          type="button"
-          className="tb-icon"
+        <IconButton
           aria-label={t("打开全局快速切换", "Open command palette")}
           title={t("快速跳转与命令面板 ({key})", "Quick jump & command palette ({key})", { key: isMac ? "⌘K" : "Ctrl+Shift+K" })}
           onClick={onOpenPalette}
         >
           <Icon name="search" />
-        </button>
-        <button
-          type="button"
-          className={`tb-icon ${dockMode === "approvals" ? "active" : ""}`}
+        </IconButton>
+        <IconButton
+          className={dockMode === "approvals" ? "active" : ""}
           aria-label={
             pendingCount
               ? t("AI 待审批（{n}）", "AI approvals ({n})", { n: pendingCount })
@@ -536,16 +524,15 @@ export function GlobalTabBar({
           {pendingCount > 0 && (
             <span className="tb-badge num">{pendingCount}</span>
           )}
-        </button>
-        <button
-          type="button"
-          className={`tb-icon ${dockMode === "inspector" ? "active" : ""}`}
+        </IconButton>
+        <IconButton
+          className={dockMode === "inspector" ? "active" : ""}
           aria-label={t("主机与会话检查器", "Host & session inspector")}
           title={t("主机与会话检查器 ({key})", "Host & session inspector ({key})", { key: isMac ? "⌘I" : "Ctrl+Shift+I" })}
           onClick={() => toggleDock("inspector")}
         >
           <Icon name="inspector" />
-        </button>
+        </IconButton>
       </div>
     </header>
   );

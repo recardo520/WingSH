@@ -1,9 +1,9 @@
 import { useNavigationStore } from "../../app/state/stores/navigationStore";
 import { AliasContextMenu } from "../../shared/ui/AliasContextMenu";
-import { FileDiff } from "../files/FileDiff";
+import { FileDiff } from "../files";
 import { useI18n } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
-import { EnvironmentList, RiskList, ScriptCode } from "../../shell/RightDock";
+import { EnvironmentList, RiskList, ScriptCode } from "./ScriptCode";
 
 import type { LoadedJobDetail } from "./useJobDetail";
 export function JobScriptPanel({ model }: {
@@ -68,12 +68,12 @@ export function JobScriptPanel({ model }: {
         ) : !detail.job.file_apply && (
           <div
             style={{
-              padding: "7px 16px",
+              padding: "var(--space-8) var(--space-16)",
               borderBottom: "1px solid var(--line)",
               display: "flex",
               flexWrap: "wrap",
-              gap: "12px",
-              fontSize: "11.5px",
+              gap: "var(--space-12)",
+              fontSize: "var(--text-small)",
               color: "var(--ink-3)",
             }}
           >
@@ -98,7 +98,7 @@ export function JobScriptPanel({ model }: {
         {pendingApproval && !detail.job.file_apply && !detail.execution.sudo_secret && (
           <details
             className="disclosure"
-            style={{ margin: "10px 16px 0" }}
+            style={{ margin: "var(--space-10) var(--space-16) 0" }}
           >
             <summary>
               <span>

@@ -46,7 +46,7 @@ export const Call={ByName:async(full,...args)=>{
    const ev=(seq,text)=>({seq,stream:'stdout',text:text+'\\n'});
    if(id==='complete'||id==='deleted'){
      if(after===0)events=[ev(1,'PAGE-A-one'),ev(2,'PAGE-A-two')];
-     else if(after===2)events=[ev(3,'PAGE-B-one'),ev(4,'PAGE-B-two')];
+     else if(after===2)events=[ev(3,'PAGE-B-one'),ev(4,Array.from({length:400},(_,i)=>'PAGE-B-line-'+i).join('\\n'))];
      else if(after===4)events=[ev(5,'PAGE-C-one'),ev(6,'PAGE-C-two')];
    }else if(id==='partial'){state='partial';last=9;committed=1;missing=2;reason='queue_full';events=after===0?[ev(1,'SAVED-PREFIX')]:[];}
    else if(id==='pruned'){state='pruned';committed=0;}
@@ -91,6 +91,19 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await tasks().getByRole('button',{name:'下一页',exact:true}).click();
   await content().getByText('PAGE-B-one',{exact:true}).waitFor();
   assert.equal(await content().getByText('PAGE-A-one',{exact:true}).count(),0);
+  // The original blur occurred after the virtual window moved away from row zero.
+  await content().evaluate(el=>{el.scrollTop=3375});
+  const middle=content().getByText('PAGE-B-line-170',{exact:true});
+  await middle.waitFor();
+  assert.equal(await content().getByText('PAGE-B-one',{exact:true}).count(),0);
+  const rows=content().locator('.output-rows');
+  assert.equal(await rows.evaluate(el=>getComputedStyle(el).transform),'none','scrolling must not resample the text layer');
+  assert.ok(await middle.evaluate(el=>{
+    const row=el.getBoundingClientRect(), viewport=el.closest('.output').getBoundingClientRect();
+    return row.top>=viewport.top && row.bottom<=viewport.bottom;
+  }),'the rendered row must also be inside the viewport');
+  await content().evaluate(el=>{el.scrollTop=0});
+  await content().getByText('PAGE-B-one',{exact:true}).waitFor();
   await tasks().getByRole('button',{name:'下一页',exact:true}).click();
   await content().getByText('PAGE-C-two',{exact:true}).waitFor();
   assert.equal(await tasks().getByRole('button',{name:'下一页',exact:true}).isDisabled(),true);

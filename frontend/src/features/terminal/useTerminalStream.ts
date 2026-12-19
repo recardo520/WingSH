@@ -7,7 +7,7 @@ import {
   type TerminalEvent,
   type TerminalRead,
 } from "../../api";
-import { outputLogReasonText } from "../output/OutputLogNotice";
+import { outputLogReasonText } from "../output";
 import { message, backendMessage, useMessageState, useI18n } from "../../shared/i18n";
 import {
   clamp,

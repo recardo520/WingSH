@@ -1,19 +1,21 @@
-import { KubeConnection } from "../kube/KubeConnection";
+import { useCloseConnection } from "./useCloseConnection";
+import { SearchInput, Toolbar } from "../../shared/patterns";
+import { Button, ButtonBase, LinkButton, Segment, SegmentedControl } from "../../shared/ui/Controls";
+import { KubeConnection } from "../kube";
 import { AddConnectionMenu } from "./AddConnectionMenu";
 import { useMemo, useState } from "react";
 import {
   authMethodLabel,
-  desktopCall,
   connectionForHost,
   labels,
   type Host,
 } from "../../api";
 import { ActionMenu } from "../../shared/ui/ActionMenu";
 import { ConnectionStateLabel } from "./ConnectionStateLabel";
-import { EmptyState } from "../../shared/ui/EmptyState";
+import { EmptyState } from "../../shared/patterns/EmptyState";
 import { Icon } from "../../shared/ui/Icon";
 import { useI18n } from "../../shared/i18n";
-import type { SettingsTab } from "../settings/SettingsSheet";
+import type { SettingsTab } from "../../app/state/stores/overlayStore";
 import {
   useActiveWorkspace,
   useCoreActions,
@@ -49,7 +51,8 @@ export function HostLibraryTab({
   const activeWorkspace = useActiveWorkspace();
   const activeWorkspaceId = usePreferencesStore((s) => s.activeWorkspaceId);
   const setActiveWorkspaceId = usePreferencesStore((s) => s.setActiveWorkspaceId);
-  const { action, connectHost, openTrustForHost, openMfaForHost } =
+  const closeConnection = useCloseConnection();
+  const { connectHost, openTrustForHost, openMfaForHost } =
     useCoreActions();
   const busyKeys = useFeedbackStore((s) => s.busyKeys);
   const isHostBusy = (hostID: string, connID?: string) =>
@@ -136,76 +139,71 @@ export function HostLibraryTab({
 
   return (
     <div className="page-wrap host-library" hidden={!visible} aria-label={t("连接库", "Connection Library")}>
-      <div className="page-head">
-        <div className="page-tools">
-          <h1 className="page-title">{t("连接库", "Connection Library")}</h1>
-          <div className="sb-filter-box">
-            <Icon name="search" className="sm" />
-            <input
-              aria-label={t("筛选连接", "Filter connections")}
-              placeholder={t("名称、地址、用户或命名空间…", "Name, address, user or namespace…")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <div className="seg" role="group" aria-label={t("连接筛选", "Connection filters")}>
-            <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>
+      <Toolbar layout="header" className="page-head">
+        <Toolbar className="page-tools">
+          <h1 className="sr-only">{t("连接库", "Connection Library")}</h1>
+          <SearchInput
+            aria-label={t("筛选连接", "Filter connections")}
+            placeholder={t("名称、地址、用户或命名空间…", "Name, address, user or namespace…")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <SegmentedControl role="group" aria-label={t("连接筛选", "Connection filters")}>
+            <Segment aria-pressed={scope === "all"} onClick={() => setScope("all")}>
               {activeWorkspace
                 ? t("本项目全部 ({count})", "In project ({count})", { count: total })
                 : t("全部 ({count})", "All ({count})", { count: total })}
-            </button>
+            </Segment>
             {(clusters.length > 0 || scope === "clusters" || scope === "ssh") && (<>
-              <button type="button" aria-pressed={scope === "ssh" || scope === "connected" || scope === "production"} onClick={() => setScope("ssh")}>
+              <Segment aria-pressed={scope === "ssh" || scope === "connected" || scope === "production"} onClick={() => setScope("ssh")}>
                 SSH ({hosts.length})
-              </button>
-              <button type="button" aria-pressed={scope === "clusters"} onClick={() => setScope("clusters")}>
+              </Segment>
+              <Segment aria-pressed={scope === "clusters"} onClick={() => setScope("clusters")}>
                 Kubernetes ({clusters.length})
-              </button>
+              </Segment>
             </>)}
-          </div>
-          <div className="seg" role="group" aria-label={t("SSH 状态筛选","SSH status filters")}>
-            <button type="button" aria-pressed={scope === "connected"} onClick={() => setScope(scope === "connected" ? "all" : "connected")}>
+          </SegmentedControl>
+          <SegmentedControl role="group" aria-label={t("SSH 状态筛选","SSH status filters")}>
+            <Segment aria-pressed={scope === "connected"} onClick={() => setScope(scope === "connected" ? "all" : "connected")}>
               {t("已连接 ({count})", "Connected ({count})", {
                 count: hosts.filter((h) => readySet.has(h.id)).length,
               })}
-            </button>
-            <button type="button" aria-pressed={scope === "production"} onClick={() => setScope(scope === "production" ? "all" : "production")}>
+            </Segment>
+            <Segment aria-pressed={scope === "production"} onClick={() => setScope(scope === "production" ? "all" : "production")}>
               {t("生产 ({count})", "Production ({count})", {
                 count: hosts.filter((h) => h.production).length,
               })}
-            </button>
-          </div>
-        </div>
-        <div className="page-tools">
+            </Segment>
+          </SegmentedControl>
+        </Toolbar>
+        <Toolbar className="page-tools">
           {activeWorkspace && (
             <div className="lib-scope">
-              <button type="button" className="btn plain lib-project" title={activeWorkspace.name}
+              <Button variant="plain" size="xs" className="lib-project" title={activeWorkspace.name}
                 aria-label={t("编辑项目 {name}", "Edit workspace {name}", { name: activeWorkspace.name })}
                 onClick={() => onOpenWorkspaces("edit", activeWorkspace.id)}>
                 <Icon name="folder" className="sm" />
                 <span>{activeWorkspace.name}</span>
                 <Icon name="edit" className="sm" />
-              </button>
-              <button
-                type="button"
-                className="link-btn"
+              </Button>
+              <LinkButton
                 onClick={() => setActiveWorkspaceId("")}
               >
                 {t("切换到全部连接", "Show all connections")}
-              </button>
+              </LinkButton>
             </div>
           )}
-          <button type="button" className="btn" data-tour="host-transfer" onClick={() => onOpenSettings("transfer")}>
+          <Button data-tour="host-transfer" onClick={() => onOpenSettings("transfer")}>
             {t("导入与导出", "Import & Export")}
-          </button>
+          </Button>
           <AddConnectionMenu onAdd={onAddConnection}>
-            <button type="button" className="btn primary" data-tour="add-host">
+            <Button variant="primary" data-tour="add-host">
               <Icon name="serverPlus" />
               <span>{t("添加连接", "Add connection")}</span>
-            </button>
+            </Button>
           </AddConnectionMenu>
-        </div>
-      </div>
+        </Toolbar>
+      </Toolbar>
 
       {!filtered.length && !clusterRows.length ? (
         <EmptyState
@@ -221,55 +219,48 @@ export function HostLibraryTab({
           }
           action={
             total ? (
-              <button
-                type="button"
-                className="btn"
+              <Button
                 onClick={() => {
                   setSearch("");
                   setScope("all");
                 }}
               >
                 {t("清除筛选", "Clear filters")}
-              </button>
+              </Button>
             ) : activeWorkspace && allHosts.length > 0 ? (
               <>
-                <button
-                  type="button"
-                  className="btn primary"
+                <Button
+                  variant="primary"
                   onClick={() => onOpenWorkspaces("edit", activeWorkspace.id)}
                 >
                   {t("关联已有主机", "Link existing hosts")}
-                </button>
+                </Button>
                 <AddConnectionMenu onAdd={onAddConnection}>
-                  <button type="button" className="btn">
+                  <Button>
                     {t("添加连接", "Add connection")}
-                  </button>
+                  </Button>
                 </AddConnectionMenu>
-                <button
-                  type="button"
-                  className="btn"
+                <Button
                   onClick={() => setActiveWorkspaceId("")}
                 >
                   {t("查看全部连接", "Show all connections")}
-                </button>
+                </Button>
               </>
             ) : (
               <>
                 <AddConnectionMenu onAdd={onAddConnection}>
-                  <button type="button" className="btn primary">
+                  <Button variant="primary">
                     {t("添加连接", "Add connection")}
-                  </button>
+                  </Button>
                 </AddConnectionMenu>
-                <button
-                  type="button"
-                  className="btn"
+                <Button
                   onClick={() => onOpenSettings("transfer")}
                 >
                   {t("导入主机", "Import hosts")}
-                </button>
-                <button type="button" className="btn" onClick={openAISetup}>
+                </Button>
+                <Button onClick={openAISetup}>
                   {t("连接 AI 工具", "Connect AI tools")}
-                </button>
+                </Button>
               </>
             )
           }
@@ -315,8 +306,7 @@ export function HostLibraryTab({
                   onClick={() => selectHost(h.id)}
                   onDoubleClick={() => focusOrOpenHost(h, false)}
                 >
-                  <button
-                    type="button"
+                  <ButtonBase
                     className="lib-cell-main lib-row-select"
                     aria-pressed={isSel}
                     title={t("单击选中，双击打开会话", "Click to select, double-click to open session")}
@@ -333,16 +323,17 @@ export function HostLibraryTab({
                     </span>
                     <span className="lib-host-meta">
                       <span className="mono lib-address" title={address}>{address}</span>
-                      <span>{authMethodLabel(h.auth_method)}</span>
+                      <span className="lib-inline-route">{authMethodLabel(h.auth_method)}</span>
                     </span>
                     {proxyRoute && <span className="lib-inline-route">{proxyRoute}</span>}
                     {jump && <span className="lib-inline-route">{t("经 {jump}", "Via {jump}", { jump })}</span>}
-                  </button>
+                  </ButtonBase>
                   <div>
                     <ConnectionStateLabel state={state} />
                   </div>
                   <div className="lib-col-jump" title={proxyRoute ?? jump}>
                     {proxyRoute ?? jump ?? t("直连", "Direct")}
+                    <div className="lib-auth">{authMethodLabel(h.auth_method)}</div>
                   </div>
                   <div data-tour={isSel ? "host-policy" : undefined} className="lib-policy">
                     {labels[h.policy]}
@@ -353,48 +344,41 @@ export function HostLibraryTab({
                     onDoubleClick={(e) => e.stopPropagation()}
                   >
                     {state === "ready" ? (
-                      <button
-                        type="button"
-                        className="btn sm"
+                      <Button
+                        size="sm"
                         onClick={() => focusOrOpenHost(h, false)}
                       >
                         <Icon name="terminal" />
                         {t("终端", "Terminal")}
-                      </button>
+                      </Button>
                     ) : state === "connecting" ? (
-                      <button
-                        type="button"
-                        className="btn sm"
+                      <Button
+                        size="sm"
                         disabled={rowBusy}
                         onClick={() =>
                           conn &&
-                          void action(`conn:${conn.id}`, () =>
-                            desktopCall("CloseConnection", conn.id),
-                          )
+                          void closeConnection(conn.id)
                         }
                       >
                         {t("取消", "Cancel")}
-                      </button>
+                      </Button>
                     ) : state === "awaiting_user_action" && rowTrust ? (
-                      <button
-                        type="button"
-                        className="btn sm primary"
+                      <Button
+                        variant="primary" size="sm"
                         onClick={() => openTrustForHost(h.id)}
                       >
                         {t("核对指纹", "Verify Key")}
-                      </button>
+                      </Button>
                     ) : state === "awaiting_user_action" && rowMfa ? (
-                      <button
-                        type="button"
-                        className="btn sm primary"
+                      <Button
+                        variant="primary" size="sm"
                         onClick={() => openMfaForHost(h.id)}
                       >
                         {t("完成 MFA", "Complete MFA")}
-                      </button>
+                      </Button>
                     ) : (
-                      <button
-                        type="button"
-                        className="btn sm"
+                      <Button
+                        size="sm"
                         disabled={rowBusy}
                         onClick={() => void connectHost(h, { autoOpenTerminal: true })}
                       >
@@ -402,7 +386,7 @@ export function HostLibraryTab({
                         {state === "awaiting_user_action"
                           ? t("输凭据", "Credentials")
                           : t("连接", "Connect")}
-                      </button>
+                      </Button>
                     )}
                     <ActionMenu label={t("{name} 更多操作", "More actions for {name}", { name: h.name })} items={[
                       { label: t("AI 任务", "AI Tasks"), icon: "clock", onSelect: () => openHostTasks(h.id) },
@@ -420,7 +404,7 @@ export function HostLibraryTab({
               const info = [projects.get(b.workspace_id), b.namespaces?.join(", "), duplicate && b.id.slice(-6)].filter(Boolean).join(" · ");
               return (
                 <div key={b.id} className={clusterSelected?.id===b.id?"lib-row selected":"lib-row"} onClick={() => setSelectedClusterId(b.id)} onDoubleClick={()=>openCluster(b.id)}>
-                  <button className="lib-cell-main lib-row-select" type="button" aria-pressed={clusterSelected?.id===b.id} title={t("单击选中，双击打开集群","Click to select, double-click to open cluster")}>
+                  <ButtonBase className="lib-cell-main lib-row-select" aria-pressed={clusterSelected?.id===b.id} title={t("单击选中，双击打开集群","Click to select, double-click to open cluster")}>
                     <Icon name="cluster" className="lg lib-host-icon" />
                     <span className="lib-host-title">
                       <span className="lib-cell-name" title={b.context}>{b.context}</span>
@@ -429,7 +413,7 @@ export function HostLibraryTab({
                       <span className="lib-address" title={info}>{info}</span>
                     </span>
                     <span className="lib-inline-route">Kubernetes</span>
-                  </button>
+                  </ButtonBase>
                   <span>{t("按需连接", "On demand")}</span>
                   <span className="lib-col-jump">Kubernetes</span>
                   <div className="lib-policy">
@@ -438,7 +422,7 @@ export function HostLibraryTab({
                     <div>{t("扩缩容","Scale")} {b.scale_enabled?t("开","On"):t("关","Off")} · {t("终端","Shell")} {b.terminal_enabled?t("开","On"):t("关","Off")}</div>
                   </div>
                   <div className="lib-actions" onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
-                    <button type="button" className="btn sm" onClick={()=>openCluster(b.id)}>{t("打开集群", "Open cluster")}</button>
+                    <Button size="sm" onClick={()=>openCluster(b.id)}>{t("打开集群", "Open cluster")}</Button>
                     <KubeConnection binding={b}/>
                   </div>
                 </div>

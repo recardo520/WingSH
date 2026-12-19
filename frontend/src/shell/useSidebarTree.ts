@@ -1,5 +1,6 @@
+import { useCloseConnection } from "../features/hosts";
 import { useApprovalQueue } from "../app/state/approvalQueue";
-import { jobFeedSummary } from "../features/jobs/jobFeedSummary";
+import { jobFeedSummary } from "../features/jobs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   formatAICaller,
@@ -50,7 +51,8 @@ export function useSidebarTree({
   const activeWorkspaceId = usePreferencesStore((s) => s.activeWorkspaceId);
   const setActiveWorkspaceId = usePreferencesStore((s) => s.setActiveWorkspaceId);
   const activeWorkspace = useActiveWorkspace();
-  const { connectHost, openTrustForHost, openMfaForHost, action } =
+  const closeConnection = useCloseConnection();
+  const { connectHost, openTrustForHost, openMfaForHost } =
     useCoreActions();
   const terminalNames = useTerminalNamesStore((s) => s.names);
   const getTerminalLabel = useCallback(
@@ -369,7 +371,7 @@ export function useSidebarTree({
     setActiveWorkspaceId,
     openTrustForHost,
     openMfaForHost,
-    action,
+    closeConnection,
     getTerminalLabel,
     mainView,
     selectedTaskJobId,

@@ -1,7 +1,9 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, ButtonBase, LinkButton, Segment, SegmentedControl } from "../../shared/ui/Controls";
 import { useState } from "react";
 import { desktopCall, errorText, isMac, isWindows } from "../../api";
 import { Icon } from "../../shared/ui/Icon";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 import { renderMessage, useI18n, type LanguageMode } from "../../shared/i18n";
 import {
   DEFAULT_TERM_FONT_SIZE,
@@ -17,15 +19,14 @@ import {
   hasActiveDirtyGuards,
   useScopeBusy,
 } from "../../app/state/stores/dirtyGuardStore";
-import { SSHImport } from "../hosts/SSHImport";
+import { SSHImport } from "../hosts";
 import { showUpdate, useUpdateStore } from "../../app/state/stores/updateStore";
 import { AppearancePanel } from "./AppearancePanel";
 import { AboutPanel } from "./AboutPanel";
-import { useOnboardingStore } from "../onboarding/onboardingStore";
-import type { TourKind } from "../onboarding/content";
-import { OutputLogSettings } from "../output/OutputLogSettings";
+import { useOnboardingStore, type TourKind } from "../onboarding";
+import { OutputLogSettings } from "../output";
 
-export type SettingsTab = "general" | "appearance" | "shortcuts" | "logs" | "transfer" | "about";
+import type { SettingsTab } from "../../app/state/stores/overlayStore";
 
 export function SettingsSheet({
   initialTab = "general",
@@ -117,18 +118,18 @@ export function SettingsSheet({
         <Icon name="info" />
         {t("有未保存的更改", "Unsaved changes")}
       </span>
-      <div className="inline-actions">
-        <button type="button" className="btn danger" disabled={scopeBusy} onClick={confirmDiscard}>
+      <Toolbar layout="inline">
+        <Button variant="danger" disabled={scopeBusy} onClick={confirmDiscard}>
           {pendingAction.type === "close"
             ? t("放弃并关闭", "Discard & close")
             : pendingAction.type === "tab"
               ? t("放弃并切换", "Discard & switch")
               : t("放弃并查看引导", "Discard & start tour")}
-        </button>
-        <button type="button" className="btn" autoFocus onClick={() => setPendingAction(null)}>
+        </Button>
+        <Button autoFocus onClick={() => setPendingAction(null)}>
           {t("继续编辑", "Keep editing")}
-        </button>
-      </div>
+        </Button>
+      </Toolbar>
     </div>
   );
 
@@ -161,9 +162,8 @@ export function SettingsSheet({
       <div className="sys-settings">
         <nav className="sys-nav" aria-label={t("设置分类", "Settings sections")} inert={!!pendingAction}>
           {(Object.keys(sections) as SettingsTab[]).map(key => (
-            <button
+            <ButtonBase
               key={key}
-              type="button"
               className="srow"
               disabled={scopeBusy}
               aria-current={tab === key ? "page" : undefined}
@@ -171,7 +171,7 @@ export function SettingsSheet({
             >
               <span className="srow-label">{sections[key]}</span>
               {key === "about" && updateAvailable && <span className="update-dot" aria-hidden="true" />}
-            </button>
+            </ButtonBase>
           ))}
         </nav>
 
@@ -189,7 +189,7 @@ export function SettingsSheet({
                         <div className="inset-row-text">
                           <div>{t("界面语言", "Language")}</div>
                         </div>
-                        <div className="seg" role="radiogroup" aria-label={t("界面语言", "Language")}>
+                        <SegmentedControl role="radiogroup" aria-label={t("界面语言", "Language")}>
                           {(
                             [
                               ["system", t("跟随系统", "System")],
@@ -197,18 +197,16 @@ export function SettingsSheet({
                               ["en", "English"],
                             ] as ReadonlyArray<readonly [LanguageMode, string]>
                           ).map(([val, label]) => (
-                            <button
+                            <Segment
                               key={val}
-                              type="button"
                               role="radio"
                               aria-checked={languageMode === val}
-                              className={languageMode === val ? "active" : ""}
                               onClick={() => setLanguageMode(val)}
                             >
                               {label}
-                            </button>
+                            </Segment>
                           ))}
-                        </div>
+                        </SegmentedControl>
                       </div>
 
                       <div className="inset-row">
@@ -222,35 +220,32 @@ export function SettingsSheet({
                             )}
                           </div>
                         </div>
-                        <div className="inline-actions">
+                        <Toolbar layout="inline">
                           <div className="font-size-stepper" role="group" aria-label={t("交互终端字号", "Terminal font size")}>
-                            <button
-                              type="button"
+                            <ButtonBase
                               aria-label={t("减小字号", "Decrease font size")}
                               disabled={termFontSize <= MIN_TERM_FONT_SIZE}
                               onClick={() => adjustTermFontSize(termFontSize - 1)}
                             >
                               −
-                            </button>
+                            </ButtonBase>
                             <output className="num">{termFontSize}</output>
-                            <button
-                              type="button"
+                            <ButtonBase
                               aria-label={t("增大字号", "Increase font size")}
                               disabled={termFontSize >= MAX_TERM_FONT_SIZE}
                               onClick={() => adjustTermFontSize(termFontSize + 1)}
                             >
                               +
-                            </button>
+                            </ButtonBase>
                           </div>
-                          <button
-                            type="button"
-                            className="link-btn subtle"
+                          <LinkButton
+                            tone="subtle"
                             disabled={termFontSize === DEFAULT_TERM_FONT_SIZE}
                             onClick={() => adjustTermFontSize(DEFAULT_TERM_FONT_SIZE)}
                           >
                             {t("重置", "Reset")}
-                          </button>
-                        </div>
+                          </LinkButton>
+                        </Toolbar>
                       </div>
                     </div>
                   </section>
@@ -276,9 +271,8 @@ export function SettingsSheet({
                                     )}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          className="btn sm"
+                        <Button
+                          size="sm"
                           disabled={notificationsBusy}
                           onClick={() => void enableNotifications()}
                         >
@@ -288,7 +282,7 @@ export function SettingsSheet({
                               ? t("重新检查权限", "Re-check permission")
                               : t("开启系统通知", "Enable notifications")}
                           </span>
-                        </button>
+                        </Button>
                       </div>
 
                       <div className="inset-row">
@@ -298,10 +292,10 @@ export function SettingsSheet({
                           {tourError && <div className="msg-warn" role="alert">{tourError}</div>}
                           {onboardingError && <div className="msg-warn">{t("无法读取引导记录，自动引导已暂停：", "Tour preferences could not be read; automatic tours are paused: ")}{onboardingError}</div>}
                         </div>
-                        <div className="inline-actions">
-                          <button type="button" className="btn sm" disabled={scopeBusy} onClick={() => requestTour("intro")}>{t("重新查看使用引导", "Replay quick tour")}</button>
-                          <button type="button" className="btn sm" disabled={scopeBusy} onClick={() => requestTour("release")}>{t("本版本更新", "What's new")}</button>
-                        </div>
+                        <Toolbar layout="inline">
+                          <Button size="sm" disabled={scopeBusy} onClick={() => requestTour("intro")}>{t("重新查看使用引导", "Replay quick tour")}</Button>
+                          <Button size="sm" disabled={scopeBusy} onClick={() => requestTour("release")}>{t("本版本更新", "What's new")}</Button>
+                        </Toolbar>
                       </div>
                     </div>
                   </section>
@@ -317,15 +311,14 @@ export function SettingsSheet({
                             )}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          className="btn plain sm danger"
-                          disabled={uninstallBusy || scopeBusy}
+                        <Button
+                          variant="plain-danger" size="sm"
+                          loading={uninstallBusy} disabled={scopeBusy}
                           onClick={() => void requestUninstall()}
                         >
                           <Icon name="trash" className="sm" />
                           <span>{uninstallBusy ? t("正在打开…", "Opening…") : t("卸载 WingSH", "Uninstall WingSH")}</span>
-                        </button>
+                        </Button>
                       </div>
                       {uninstallError && <p className="msg-error" role="alert">{uninstallError}</p>}
                     </div>
@@ -360,10 +353,10 @@ export function SettingsSheet({
                     </div>
                     <div className="inset-row">
                       <span>{t("切换已打开会话（第 1–9 个 / 左右切换）", "Switch open sessions (1–9 / previous & next)")}</span>
-                      <span className="inline-actions">
+                      <Toolbar layout="inline">
                         <kbd>{isMac ? "⌘1–9" : "Alt+1–9"}</kbd>
                         <kbd>{isMac ? "⌘⇧[ / ]" : "Ctrl+PgUp / PgDn"}</kbd>
-                      </span>
+                      </Toolbar>
                     </div>
                     <div className="inset-row">
                       <span>{t("切换当前主机内终端", "Switch terminals within current host")}</span>

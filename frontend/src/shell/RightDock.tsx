@@ -1,10 +1,7 @@
-import { EnvironmentList, RiskList, ScriptCode } from "../features/jobs/ScriptCode";
 import { useNavigationStore } from "../app/state/tabsStore";
-import { ApprovalDock } from "./ApprovalDock";
-import { SessionInspector } from "./InspectorDock";
+import { ApprovalDock } from "../features/approvals";
+import { SessionInspector } from "../features/inspect";
 import { useI18n } from "../shared/i18n";
-
-export { EnvironmentList, RiskList, ScriptCode };
 
 export function RightDock() {
   const { t } = useI18n();

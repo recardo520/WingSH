@@ -1,14 +1,15 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, LinkButton } from "../../shared/ui/Controls";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useCoreDataStore } from "../../app/state/coreStore";
 import { hasActiveDirtyGuards } from "../../app/state/stores/dirtyGuardStore";
 import { selectHasBlockingModal, useOverlayStore } from "../../app/state/stores/overlayStore";
 import { useNavigationStore, type MainView } from "../../app/state/stores/navigationStore";
-import { hasOpenModal } from "../../shared/ui/Modal";
+import { hasOpenModal } from "../../shared/patterns/Modal";
 import { useI18n } from "../../shared/i18n";
 import { stepsFor, type TourStep } from "./content";
 import { useOnboardingStore, type TourRequest } from "./onboardingStore";
-import "./onboarding.css";
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Position = { left: number; top: number; target: Rect | null };
@@ -123,7 +124,7 @@ function TourDialog({ tour, setSidebar, close }: { tour: ActiveTour; setSidebar:
         }}>
         <div className="tour-eyebrow">
           <span>{tour.request.kind === "intro" ? t("WingSH 使用引导", "WingSH quick tour") : t("本版本更新", "What's new")}{tour.request.kind === "release" && version ? ` · ${version}` : ""}</span>
-          <button type="button" className="link-btn subtle" onClick={close}>{t("跳过", "Skip")}</button>
+          <LinkButton tone="subtle" onClick={close}>{t("跳过", "Skip")}</LinkButton>
         </div>
         <Dialog.Title className="tour-title" aria-live="polite">{copy(step.title)}</Dialog.Title>
         <Dialog.Description id="tour-description" className="tour-description">{copy(step.body)}</Dialog.Description>
@@ -134,10 +135,10 @@ function TourDialog({ tour, setSidebar, close }: { tour: ActiveTour; setSidebar:
             {steps.map((item, i) => <span key={item.id} className={i === index ? "active" : ""} aria-hidden="true" />)}
             <span className="tour-counter">{index + 1} / {steps.length}</span>
           </div>
-          <div className="inline-actions">
-            {index > 0 && <button type="button" className="btn sm" onClick={() => setIndex(index - 1)}>{t("上一步", "Back")}</button>}
-            <button type="button" className="btn sm primary" onClick={() => last ? close() : setIndex(index + 1)}>{last ? (tour.request.kind === "intro" ? t("开始使用", "Get started") : t("完成", "Done")) : t("下一步", "Next")}</button>
-          </div>
+          <Toolbar layout="inline">
+            {index > 0 && <Button size="sm" onClick={() => setIndex(index - 1)}>{t("上一步", "Back")}</Button>}
+            <Button variant="primary" size="sm" onClick={() => last ? close() : setIndex(index + 1)}>{last ? (tour.request.kind === "intro" ? t("开始使用", "Get started") : t("完成", "Done")) : t("下一步", "Next")}</Button>
+          </Toolbar>
         </div>
       </Dialog.Content>
     </Dialog.Portal>

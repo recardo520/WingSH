@@ -1,3 +1,4 @@
+import { Button, Input, Select } from "../../shared/ui/Controls";
 import { useCoreActions } from "../../app/state/coreStore";
 import { useNavigationStore } from "../../app/state/tabsStore";
 import { useState } from "react";
@@ -6,9 +7,8 @@ import type {
   protocol_KubePreview as Preview,
   protocol_KubeSource as Source,
 } from "../../api/desktopContract";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 import { useI18n } from "../../shared/i18n";
-import "./kube.css";
 
 type Props = {
   workspaces: Workspace[];
@@ -137,11 +137,11 @@ export function KubeSheet({ workspaces, active, close }: Props) {
     return (
       <label>
         {label}
-        <select className="native-input" value={value} onChange={(e) => set(e.target.value)}>
+        <Select value={value} onChange={(e) => set(e.target.value)}>
           <option value="deny">{t("禁止", "Deny")}</option>
           <option value="confirm">{t("逐次审批", "Ask each time")}</option>
           <option value="auto">{t("自动允许", "Allow automatically")}</option>
-        </select>
+        </Select>
       </label>
     );
   }
@@ -177,8 +177,7 @@ export function KubeSheet({ workspaces, active, close }: Props) {
           <div className="kube-columns">
             <label>
               {t("所属项目", "Workspace")}
-              <select
-                className="native-input"
+              <Select
                 disabled={busy || !workspaces.length}
                 value={workspace}
                 onChange={(e) => {
@@ -191,13 +190,12 @@ export function KubeSheet({ workspaces, active, close }: Props) {
                     {w.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <div className="kube-file">
               <span>Kubeconfig</span>
-              <button
+              <Button
                 disabled={busy || !selected}
-                className="btn"
                 title={path || undefined}
                 aria-label={path ? t("更换 Kubeconfig 文件", "Replace Kubeconfig file") : undefined}
                 onClick={() => void perform(pick)}
@@ -205,7 +203,7 @@ export function KubeSheet({ workspaces, active, close }: Props) {
                 {path
                   ? t("更换文件 · {file}", "Replace · {file}", { file: path.split(/[\\/]/).pop() ?? path })
                   : t("导入 Kubeconfig…", "Import Kubeconfig…")}
-              </button>
+              </Button>
             </div>
           </div>
           {!selected ? (
@@ -221,11 +219,11 @@ export function KubeSheet({ workspaces, active, close }: Props) {
             <fieldset className="kube-stack" disabled={busy}>
               <label>
                 Context
-                <select className="native-input" value={name} onChange={(e) => choose(e.target.value)}>
+                <Select value={name} onChange={(e) => choose(e.target.value)}>
                   {preview.contexts?.map((c) => (
                     <option key={c.name}>{c.name}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               {context && (
                 <>
@@ -271,13 +269,12 @@ export function KubeSheet({ workspaces, active, close }: Props) {
                       {!verified && <p className="footnote">{reasons.external_files}</p>}
                       {roles.map((role) => (
                         <div key={role}>
-                          <button
-                            type="button"
-                            className="btn sm"
+                          <Button
+                            size="sm"
                             onClick={() => void perform(() => selectFile(role))}
                           >
                             {fileLabels[role]}…
-                          </button>
+                          </Button>
                           <span title={files[role]}>
                             {files[role]?.split(/[\\/]/).pop() || t("未选择", "Not selected")}
                           </span>
@@ -294,8 +291,7 @@ export function KubeSheet({ workspaces, active, close }: Props) {
                       <h3>{t("访问权限", "Access permissions")}</h3>
                       <label>
                         {t("授权命名空间（逗号分隔）", "Allowed namespaces (comma separated)")}
-                        <input
-                          className="native-input"
+                        <Input
                           value={scope}
                           required
                           placeholder={t("请输入允许访问的命名空间", "Enter allowed namespaces")}
@@ -309,19 +305,17 @@ export function KubeSheet({ workspaces, active, close }: Props) {
                       <div className="kube-columns">
                         <label>
                           {t("Deployment 扩缩容", "Deployment scaling")}
-                          <select
-                            className="native-input"
+                          <Select
                             value={String(scale)}
                             onChange={(e) => setScale(e.target.value === "true")}
                           >
                             <option value="false">{t("关闭", "Off")}</option>
                             <option value="true">{t("逐次审批", "Ask each time")}</option>
-                          </select>
+                          </Select>
                         </label>
                         <label>
                           {t("Pod 终端", "Pod terminal")}
-                          <select
-                            className="native-input"
+                          <Select
                             value={String(terminal)}
                             onChange={(e) => setTerminal(e.target.value === "true")}
                           >
@@ -329,7 +323,7 @@ export function KubeSheet({ workspaces, active, close }: Props) {
                             <option value="true">
                               {t("会话与输入分别审批", "Review session and input separately")}
                             </option>
-                          </select>
+                          </Select>
                         </label>
                       </div>
                       {terminal && (
@@ -359,22 +353,22 @@ export function KubeSheet({ workspaces, active, close }: Props) {
           </div>
         )}
         <div className="dialog-foot">
-          <button className="btn" disabled={busy} onClick={close}>
+          <Button disabled={busy} onClick={close}>
             {t("取消", "Cancel")}
-          </button>
+          </Button>
           {canSave && !scope.trim() && (
             <span className="footnote dialog-foot-left">
               {t("请填写授权命名空间", "Enter allowed namespaces")}
             </span>
           )}
           {canSave && (
-            <button
-              className="btn primary"
+            <Button
+              variant="primary"
               disabled={busy || !scope.trim()}
               onClick={() => void perform(save)}
             >
               {t("确认并保存", "Confirm and save")}
-            </button>
+            </Button>
           )}
         </div>
       </div>

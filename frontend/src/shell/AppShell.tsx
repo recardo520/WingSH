@@ -1,4 +1,13 @@
-import { AddConnectionMenu } from "../features/hosts/AddConnectionMenu";
+import "./shell.css";
+import { DeferredAuthBannerProvider, AddConnectionMenu, HostLibraryTab } from "../features/hosts";
+import { HistoryTab, HistoryErrorBoundary } from "../features/jobs";
+import { PrivacyCockpit, SecretLockBanner } from "../features/privacy";
+import { DiagnosticsPanel } from "../features/settings";
+import { KubeDetail, KubeSheet } from "../features/kube";
+import { SFTPDropConfirmModal } from "../features/sftp";
+import { GuidedTour } from "../features/onboarding";
+import { ConnectRequestBanner, TerminalAttachBanner } from "../features/approvals";
+import { Button } from "../shared/ui/Controls";
 import {
   useCallback,
   useEffect,
@@ -7,15 +16,11 @@ import {
   type CSSProperties,
 } from "react";
 import { isMac, type Host } from "../api";
-import { EmptyState } from "../shared/ui/EmptyState";
+import { EmptyState } from "../shared/patterns/EmptyState";
 import { Icon } from "../shared/ui/Icon";
 import { ToastStack } from "../shared/ui/ToastStack";
 import { useI18n } from "../shared/i18n";
-import { HistoryTab } from "../features/jobs/HistoryTab";
-import { HistoryErrorBoundary } from "../features/jobs/HistoryErrorBoundary";
-import { PrivacyCockpit } from "../features/privacy/PrivacyCockpit";
-import { DiagnosticsPanel } from "../features/settings/DiagnosticsPanel";
-import type { SettingsTab } from "../features/settings/SettingsSheet";
+import type { SettingsTab } from "../app/state/stores/overlayStore";
 import {
   useCoreDataStore,
   useFeedbackStore,
@@ -28,25 +33,14 @@ import {
   useNavigationStore,
   useSessionsStore,
 } from "../app/state/tabsStore";
-import { KubeDetail } from "../features/kube/KubeDetail";
-import { KubeSheet } from "../features/kube/KubeSheet";
-import { HostLibraryTab } from "../features/hosts/HostLibraryTab";
 import { HostSessionView } from "./HostSessionView";
-import { SFTPDropConfirmModal } from "../features/sftp/SFTPDropConfirmModal";
-import { GuidedTour } from "../features/onboarding/GuidedTour";
 import { ActivityRail } from "./ActivityRail";
 import { AppGlobalAlerts } from "./AppGlobalAlerts";
-import {
-  AppOverlayHost,
-  DeferredAuthBannerProvider,
-} from "./AppOverlayHost";
-import { ConnectRequestBanner } from "./ConnectRequestBanner";
+import { AppOverlayHost } from "./AppOverlayHost";
 import { GlobalTabBar } from "./GlobalTabBar";
 import { RightDock } from "./RightDock";
 import { SidebarTree } from "./SidebarTree";
 import { StatusFooter } from "./StatusFooter";
-import { TerminalAttachBanner } from "./TerminalAttachBanner";
-import { SecretLockBanner } from "../features/privacy/ProjectSecrets";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 
 function readStoredWidth(
@@ -265,31 +259,26 @@ export function AppShell() {
                   title={t("选择一台主机打开会话", "Select a host to open a session")}
                   action={
                     <>
-                      <button
-                        type="button"
-                        className="btn primary"
+                      <Button
+                        variant="primary"
                         onClick={openLibrary}
                       >
                         <Icon name="grid" className="sm" />
                         <span>{t("打开连接库", "Open Connections")}</span>
-                      </button>
+                      </Button>
                       <AddConnectionMenu onAdd={openAddConnection}>
-                        <button
-                          type="button"
-                          className="btn"
+                        <Button
                        >
                           <Icon name="plus" className="sm" />
                           <span>{t("添加连接", "Add connection")}</span>
-                        </button>
+                        </Button>
                       </AddConnectionMenu>
-                      <button
-                        type="button"
-                        className="btn"
+                      <Button
                         onClick={openPalette}
                       >
                         <span>{t("快速切换", "Quick switch")}</span>
                         <kbd>{isMac ? "⌘K" : "Ctrl+Shift+K"}</kbd>
-                      </button>
+                      </Button>
                     </>
                   }
                 >

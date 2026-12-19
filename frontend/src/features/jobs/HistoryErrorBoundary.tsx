@@ -1,6 +1,7 @@
+import { Button } from "../../shared/ui/Controls";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { tr, useI18n } from "../../shared/i18n";
-import { EmptyState } from "../../shared/ui/EmptyState";
+import { EmptyState } from "../../shared/patterns/EmptyState";
 
 function HistoryErrorFallback({
   visible,
@@ -20,9 +21,9 @@ function HistoryErrorFallback({
         icon="clock"
         title={t("历史记录显示异常", "History view failed to load")}
         action={
-          <button type="button" className="btn sm" onClick={onReload}>
+          <Button size="sm" onClick={onReload}>
             {t("重新加载历史", "Reload history")}
-          </button>
+          </Button>
         }
       >
         {t(

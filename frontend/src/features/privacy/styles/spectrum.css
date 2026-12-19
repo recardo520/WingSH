@@ -1,16 +1,16 @@
 /* ==================== SPECTRUM RIBBON ==================== */
 .pv-spectrum {
-  padding: 15px 16px;
+  padding: var(--space-16) var(--space-16);
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: var(--space-14);
 }
 .pv-ribbon {
   height: 10px;
   width: 100%;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   display: flex;
-  gap: 3px;
+  gap: var(--space-3);
   overflow: hidden;
   background: var(--bg-seg);
 }
@@ -21,23 +21,23 @@
 }
 .pv-ribbon-seg {
   height: 100%;
-  border-radius: 3px;
-  transition: opacity 160ms var(--ease), filter 160ms var(--ease);
+  border-radius: var(--r-xs);
+  transition: opacity var(--motion-toggle) var(--ease), filter var(--motion-toggle) var(--ease);
 }
-.pv-ribbon-seg:first-child { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
-.pv-ribbon-seg:last-child { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
+.pv-ribbon-seg:first-child { border-top-left-radius: var(--r-pill); border-bottom-left-radius: var(--r-pill); }
+.pv-ribbon-seg:last-child { border-top-right-radius: var(--r-pill); border-bottom-right-radius: var(--r-pill); }
 .pv-ribbon-seg.dimmed { opacity: 0.28; }
 
 .pv-cat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-12);
 }
 .pv-cat-item {
-  padding: 8px;
+  padding: var(--space-8);
   margin: -4px;
   border-radius: var(--r-md);
-  transition: background 120ms var(--ease);
+  transition: background var(--motion-quick) var(--ease);
 }
 .pv-cat-item.active {
   background: var(--bg-hover);
@@ -45,34 +45,34 @@
 .pv-cat-top {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: var(--space-6);
+  font-size: var(--text-small);
 }
 .pv-cat-name {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--ink);
 }
 .pv-cat-pct {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--text-small);
   color: var(--ink-3);
 }
 .pv-cat-val {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin-top: 5px;
+  gap: var(--space-8);
+  margin-top: var(--space-6);
 }
 .pv-cat-val strong {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
 }
 .pv-cat-val span {
-  font-size: 11px;
+  font-size: var(--text-small);
 }
 .pv-cat-desc {
-  margin-top: 3px;
-  font-size: 11px;
+  margin-top: var(--space-3);
+  font-size: var(--text-small);
   color: var(--ink-3);
   overflow: hidden;
   text-overflow: ellipsis;

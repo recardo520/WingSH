@@ -1,3 +1,4 @@
+import { Button, Segment, SegmentedControl } from "../../shared/ui/Controls";
 import { adaptPrivacyDashboard } from "../../api/adapters";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -278,33 +279,29 @@ export function PrivacyCockpit({ visible }: { visible: boolean }) {
         </div>
 
         <div className="pv-header-right">
-          {returnSource && <button type="button" className="btn sm" onClick={() => {
+          {returnSource && <Button size="sm" onClick={() => {
             const nav = useNavigationStore.getState();
             if (returnSource.jobId) {
               if (nav.selectedTaskJobId === returnSource.jobId) nav.openHistory();
               else nav.openHostTasks(returnSource.hostId, returnSource.jobId);
             } else if (returnSource.terminalId) useSessionsStore.getState().focusTerminal(returnSource.terminalId);
-          }}>{returnSource.jobId ? t("返回任务", "Back to job") : t("返回终端", "Back to terminal")}</button>}
+          }}>{returnSource.jobId ? t("返回任务", "Back to job") : t("返回终端", "Back to terminal")}</Button>}
 
-          <div
-            className="pv-seg"
+          <SegmentedControl
+            compact
             role="tablist"
             aria-label={t("隐私防护视图", "Privacy views")}
           >
-            <button
-              type="button"
+            <Segment
               role="tab"
               aria-selected={privacySubtab === "stats"}
-              className={privacySubtab === "stats" ? "active" : ""}
               onClick={() => requestSubtab("stats")}
             >
               {t("防护总览", "Overview")}
-            </button>
-            <button
-              type="button"
+            </Segment>
+            <Segment
               role="tab"
               aria-selected={privacySubtab === "mappings"}
-              className={privacySubtab === "mappings" ? "active" : ""}
               onClick={() => requestSubtab("mappings")}
             >
               {t("替换明细", "Alias mappings")}
@@ -313,23 +310,20 @@ export function PrivacyCockpit({ visible }: { visible: boolean }) {
                   {privacy?.active_entities ?? dashboard?.mapper.entries}
                 </span>
               )}
-            </button>
-            <button
-              type="button"
+            </Segment>
+            <Segment
               role="tab"
               aria-selected={privacySubtab === "rules"}
-              className={privacySubtab === "rules" ? "active" : ""}
               onClick={() => requestSubtab("rules")}
             >
               {t("规则与模型", "Rules & model")}
-            </button>
-            <button type="button" role="tab"
+            </Segment>
+            <Segment role="tab"
               aria-selected={privacySubtab === "secrets"}
-              className={privacySubtab === "secrets" ? "active" : ""}
               onClick={() => requestSubtab("secrets")}>
               {t("项目保险库", "Project Vault")}
-            </button>
-          </div>
+            </Segment>
+          </SegmentedControl>
         </div>
       </header>
 
@@ -374,14 +368,13 @@ export function PrivacyCockpit({ visible }: { visible: boolean }) {
                     { err: translateBackendText(error, locale) },
                   )}
                 </span>
-                <button
-                  type="button"
-                  className="btn sm"
-                  style={{ marginLeft: "10px" }}
+                <Button
+                  size="sm"
+                  style={{ marginLeft: "var(--space-10)" }}
                   onClick={() => void fetchStats(windowKind)}
                 >
                   {t("重试", "Retry")}
-                </button>
+                </Button>
               </div>
             )}
 
@@ -409,8 +402,8 @@ export function PrivacyCockpit({ visible }: { visible: boolean }) {
                   <span className="pv-section-title">
                     {t("脱敏统计与趋势", "Redaction stats & trend")}
                   </span>
-                  <div
-                    className="pv-seg"
+                  <SegmentedControl
+                    compact
                     role="group"
                     aria-label={t("统计时间范围", "Stats time window")}
                   >
@@ -421,17 +414,15 @@ export function PrivacyCockpit({ visible }: { visible: boolean }) {
                         ["30d", t("30 天", "30 days")],
                       ] as const
                     ).map(([key, label]) => (
-                      <button
+                      <Segment
                         key={key}
-                        type="button"
                         aria-pressed={windowKind === key}
-                        className={windowKind === key ? "active" : ""}
                         onClick={() => setWindowKind(key)}
                       >
                         {label}
-                      </button>
+                      </Segment>
                     ))}
-                  </div>
+                  </SegmentedControl>
                 </div>
                 {/* Editorial Hero Metrics + Smooth Bezier Trend Chart */}
                 <section
@@ -548,9 +539,9 @@ export function PrivacyCockpit({ visible }: { visible: boolean }) {
               "本地模型暂不可用，AI 输出读取受阻，替换明细可能尚未生成。",
               "Local model is unavailable. AI output reading is blocked and alias mappings may not be generated.",
             )}
-            <button type="button" className="btn sm" onClick={() => requestSubtab("rules")}>
+            <Button size="sm" onClick={() => requestSubtab("rules")}>
               {t("检查规则与模型", "Check rules & model")}
-            </button>
+            </Button>
           </div>
         )}
 

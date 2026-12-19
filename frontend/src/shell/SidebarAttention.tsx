@@ -1,3 +1,4 @@
+import { ButtonBase } from "../shared/ui/Controls";
 import { useI18n } from "../shared/i18n";
 import type { SidebarTreeModel } from "./useSidebarTree";
 
@@ -7,7 +8,7 @@ export function SidebarAttention({ model }: { model: Pick<SidebarTreeModel, "fil
   return (
     <div className="sb-attention-list">
       {filteredPriorityItems.map((item) => (
-        <button key={item.id} type="button" className="feed-item" title={`${item.title} — ${item.summary}`} onClick={item.run}>
+        <ButtonBase key={item.id} className="feed-item" title={`${item.title} — ${item.summary}`} onClick={item.run}>
           <div className="feed-top">
             <span className="feed-title">{item.title}</span>
             <span className="feed-right">
@@ -16,7 +17,7 @@ export function SidebarAttention({ model }: { model: Pick<SidebarTreeModel, "fil
             </span>
           </div>
           <div className="feed-sub">{item.summary}</div>
-        </button>
+        </ButtonBase>
       ))}
       {filteredPriorityItems.length === 0 && (
         <div className="sb-empty">

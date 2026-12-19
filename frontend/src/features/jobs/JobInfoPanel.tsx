@@ -1,8 +1,9 @@
+import { IconButton } from "../../shared/ui/Controls";
 import { jobName } from "../../api";
-import { AICaller } from "../../shell/AICaller";
+import { AICaller } from "./AICaller";
 import { translateBackendText, useI18n, message } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
-import { EnvironmentList } from "../../shell/RightDock";
+import { EnvironmentList } from "./ScriptCode";
 
 import type { LoadedJobDetail } from "./useJobDetail";
 import { fullDateTime } from "./jobDetailPresentation";
@@ -41,10 +42,10 @@ export function JobInfoPanel({ model }: {
           flex: 1,
           minHeight: 0,
           overflowY: "auto",
-          padding: "16px 18px",
+          padding: "var(--space-16) var(--space-20)",
           display: tab === "info" ? "flex" : "none",
           flexDirection: "column",
-          gap: "16px",
+          gap: "var(--space-16)",
         }}
       >
         {tab === "info" && (
@@ -221,11 +222,9 @@ export function JobInfoPanel({ model }: {
             <dl className="kv-grid">
               <div>
                 <dt>{t("任务 ID", "Job ID")}</dt>
-                <dd style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                <dd style={{ display: "flex", gap: "var(--space-6)", alignItems: "center" }}>
                   <code className="mono">{detail.job.job_id}</code>
-                  <button
-                    type="button"
-                    className="tb-icon"
+                  <IconButton
                     aria-label={t("复制任务 ID", "Copy job ID")}
                     onClick={() =>
                       void copyText(
@@ -235,7 +234,7 @@ export function JobInfoPanel({ model }: {
                     }
                   >
                     <Icon name="copy" className="sm" />
-                  </button>
+                  </IconButton>
                 </dd>
               </div>
               {detail.job.idempotency_key && (
@@ -263,7 +262,7 @@ export function JobInfoPanel({ model }: {
                     <code
                       className="mono"
                       style={{
-                        fontSize: "11.5px",
+                        fontSize: "var(--text-small)",
                         color: "var(--ink-2)",
                         overflowWrap: "anywhere",
                       }}

@@ -29,14 +29,14 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   --wails-draggable: no-drag;
-  transition: opacity 110ms;
+  transition: opacity var(--motion-quick);
 }
 .rail-mark:hover {
   opacity: 0.88;
@@ -44,20 +44,20 @@
 .rail-mark-icon {
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   display: block;
 }
 .app-window.is-mac .rail-mark {
   display: none;
 }
 .rail-nav {
-  --rail-gap: 6px;
+  --rail-gap: var(--space-6);
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--rail-gap);
-  padding: 10px 0;
+  padding: var(--space-10) 0;
   width: 100%;
 }
 .rail-nav:has(> .active)::before {
@@ -65,11 +65,11 @@
   position: absolute;
   width: var(--rail-button-size);
   height: var(--rail-button-size);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--bg-rail-active);
   pointer-events: none;
   transform: translateY(calc(var(--rail-index, 0) * (var(--rail-button-size) + var(--rail-gap))));
-  transition: transform 160ms var(--ease), background-color 220ms ease;
+  transition: transform var(--motion-toggle) var(--ease), background-color var(--motion-theme) ease;
 }
 .rail-nav:has(> :nth-child(2).active) { --rail-index: 1; }
 .rail-nav:has(> :nth-child(3).active) { --rail-index: 2; }
@@ -80,8 +80,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 8px 0 10px;
+  gap: var(--space-4);
+  padding: var(--space-8) 0 var(--space-10);
   width: 100%;
   position: relative;
 }
@@ -98,17 +98,17 @@
   width: var(--rail-button-size);
   min-height: var(--rail-button-size);
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-6);
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: transparent;
   color: var(--ink-3);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 110ms, color 110ms;
+  transition: background var(--motion-quick), color var(--motion-quick);
 }
 .rail-btn .icon {
   width: 19px;
@@ -125,7 +125,7 @@
   color: var(--accent);
 }
 .rail-btn.active .icon { stroke-width: 1.9; }
-.rail-btn.active .rail-label { color: var(--rail-label); font-weight: 550; }
+.rail-btn.active .rail-label { color: var(--rail-label); font-weight: var(--weight-strong); }
 .app-window.is-mac .rail-nav::before,
 .app-window.is-mac .rail-btn {
   width: 58px;
@@ -150,6 +150,6 @@
   background: var(--warn);
 }
 
-.rail-label { font-size: var(--text-small); line-height: 1.2; font-weight: 500; }
+.rail-label { font-size: var(--text-small); line-height: 1.2; font-weight: var(--weight-medium); }
 
-.app-window:not(.is-mac) .rail-label { font-size: var(--text-caption); }
+.app-window:not(.is-mac) .rail-label { font-size: var(--text-small); }

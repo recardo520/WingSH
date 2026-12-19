@@ -1,7 +1,9 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, Checkbox } from "../../shared/ui/Controls";
 import { useState } from "react";
 import { adaptSFTPTransfer, desktopCall, errorText, type SFTPTransferView } from "../../api";
 import { useI18n, useMessageState } from "../../shared/i18n";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 import { formatBytes, formatModTime } from "../../shared/lib/format";
 import { useSFTPTransferStore } from "./sftpStore";
 
@@ -137,8 +139,7 @@ export function SFTPConflictModal({
 
         {conflict.supports_apply_all && (
           <label className="sftp-checkbox-row">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={applyToBatch}
               disabled={busy}
               onChange={(e) => setApplyToBatch(e.target.checked)}
@@ -161,54 +162,49 @@ export function SFTPConflictModal({
 
       <div className="dialog-foot">
         <div className="dialog-foot-left">
-          <button
-            type="button"
-            className="btn sm"
+          <Button
+            size="sm"
             disabled={busy}
             onClick={() => void resolve("cancel")}
           >
             {t("取消传输", "Cancel transfer")}
-          </button>
+          </Button>
         </div>
-        <div className="inline-actions">
-          <button
-            type="button"
-            className="btn sm"
+        <Toolbar layout="inline">
+          <Button
+            size="sm"
             disabled={busy}
             onClick={() => void resolve("skip")}
           >
             {t("跳过", "Skip")}
-          </button>
+          </Button>
           {!isNonAtomic && (
-            <button
-              type="button"
-              className="btn sm"
+            <Button
+              size="sm"
               disabled={busy}
               onClick={() => void resolve("rename")}
             >
               {t("自动重命名", "Keep both / Rename")}
-            </button>
+            </Button>
           )}
           {isNonAtomic ? (
-            <button
-              type="button"
-              className="btn sm danger"
+            <Button
+              variant="danger" size="sm"
               disabled={busy}
               onClick={() => void resolve("overwrite_non_atomic")}
             >
               {t("仍要覆盖", "Overwrite anyway")}
-            </button>
+            </Button>
           ) : (
-            <button
-              type="button"
-              className="btn sm danger"
+            <Button
+              variant="danger" size="sm"
               disabled={busy}
               onClick={() => void resolve("overwrite")}
             >
               {t("覆盖原文件", "Overwrite")}
-            </button>
+            </Button>
           )}
-        </div>
+        </Toolbar>
       </div>
     </Modal>
   );

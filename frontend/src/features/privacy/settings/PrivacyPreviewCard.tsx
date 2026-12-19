@@ -1,3 +1,5 @@
+import { FormField } from "../../../shared/patterns";
+import { Textarea } from "../../../shared/ui/Controls";
 import { translateBackendText, useI18n } from "../../../shared/i18n";
 import { Icon } from "../../../shared/ui/Icon";
 
@@ -29,17 +31,17 @@ export function PrivacyPreviewCard({
     >
       <summary>
         <span>{t("测试脱敏效果", "Redaction preview")}</span>
-        <span className="muted" style={{ marginLeft: "auto", fontSize: "11px" }}>
+        <span className="muted" style={{ marginLeft: "auto", fontSize: "var(--text-small)" }}>
           {t("按当前草稿本地预览", "Local preview using current draft")}
         </span>
         <Icon name="chevron" className="sm" />
       </summary>
       <div className="disclosure-body">
         <div className="privacy-preview-grid">
-          <div className="field" style={{ marginBottom: 0 }}>
+          <FormField style={{ marginBottom: 0 }}>
             <label>
               {t("测试文本（最多 64 KiB）", "Sample text (max 64 KiB)")}
-              <textarea
+              <Textarea
                 aria-label={t(
                   "测试文本（最多 64 KiB）",
                   "Sample text (max 64 KiB)",
@@ -53,14 +55,14 @@ export function PrivacyPreviewCard({
                   "粘贴示例日志或配置，实时查看脱敏效果",
                   "Paste sample logs or config to preview redaction in real time",
                 )}
-                style={{ marginTop: "5px" }}
+                style={{ marginTop: "var(--space-6)" }}
               />
             </label>
-          </div>
-          <div className="field" style={{ marginBottom: 0 }}>
+          </FormField>
+          <FormField style={{ marginBottom: 0 }}>
             <label>
               {t("脱敏结果", "Redacted output")}
-              <textarea
+              <Textarea
                 aria-label={t("脱敏结果", "Redacted output")}
                 rows={4}
                 value={
@@ -74,10 +76,10 @@ export function PrivacyPreviewCard({
                   "输入测试文本后显示结果",
                   "Enter sample text to see redacted output",
                 )}
-                style={{ marginTop: "5px" }}
+                style={{ marginTop: "var(--space-6)" }}
               />
             </label>
-          </div>
+          </FormField>
         </div>
         {previewError && (
           <p className="msg-error" role="alert">

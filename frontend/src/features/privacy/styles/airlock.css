@@ -5,31 +5,24 @@
   border: 1px solid var(--line-strong);
   box-shadow: var(--specular);
   border-radius: var(--r-lg);
-  padding: 14px 16px;
+  padding: var(--space-14) var(--space-16);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-10);
   overflow: hidden;
 }
 .pv-stage-head, .pv-stage-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--space-8) var(--space-12);
 }
 .pv-live, .pv-event {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-8);
   color: var(--ink-2);
-  font-size: 11.5px;
-}
-.pv-badge {
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--bg-inset);
-  border: 1px solid var(--line-strong);
+  font-size: var(--text-small);
 }
 /* Light sources need their own palette. Text accents are too dark for glass and glow. */
 :root[data-theme="light"] .pv-airlock-track {
@@ -174,15 +167,15 @@
 .pv-node {
   position: absolute;
   top: var(--level);
-  transform: translateX(-50%);
+  width: calc(2 * var(--anchor));
   text-align: center;
   white-space: nowrap;
 }
-.pv-node.pv-left { left: var(--anchor); }
-.pv-node.pv-right { left: calc(100% - var(--anchor)); }
+.pv-node.pv-left { left: 0; }
+.pv-node.pv-right { right: 0; }
 .pv-node strong, .pv-node span { display: block; }
-.pv-node strong { margin-top: 38px; font-size: 13px; line-height: 19px; font-weight: 600; }
-.pv-node span { font-size: 11.5px; line-height: 18px; color: var(--ink-2); }
+.pv-node strong { margin-top: var(--space-40); font-size: var(--text-control); line-height: 19px; font-weight: var(--weight-strong); }
+.pv-node span { font-size: var(--text-small); line-height: 18px; color: var(--ink-2); }
 .pv-device, .pv-prism {
   position: absolute;
   left: 50%;
@@ -193,8 +186,8 @@
   stroke-linecap: round;
 }
 .pv-device { width: var(--device); height: var(--device); stroke: var(--ink); stroke-width: 2.15; }
-.pv-engine { left: 50%; }
-.pv-engine strong { font-size: 15px; letter-spacing: -.55px; }
+.pv-engine { inset-inline: 0; margin-inline: auto; width: max-content; }
+.pv-engine strong { font-size: var(--text-section); letter-spacing: -.55px; }
 .pv-engine b { color: var(--pv-blue); font-weight: inherit; }
 /* Keep the mark still while the rim catches light from the two lanes. */
 .pv-prism {
@@ -234,7 +227,7 @@
   position: absolute;
   inset: 89% 26% auto 32%;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--r-xxs);
   background: var(--pv-blue);
 }
 /* The feet stay on the rail. Pivot the folded wing at the shoulder, not its centre. */
@@ -304,7 +297,7 @@
 .pv-code {
   position: absolute;
   top: -9px;
-  font: 600 15px/18px monospace;
+  font: var(--weight-strong) var(--text-section)/18px var(--font-mono);
   translate: -50% 0;
   animation: pvGather var(--duration) both;
 }
@@ -379,7 +372,7 @@
   top: 1px;
   width: calc(50% - var(--port) - var(--reach));
   text-align: center;
-  font-size: 11.5px;
+  font-size: var(--text-small);
   line-height: 16px;
   white-space: nowrap;
   overflow: hidden;
@@ -397,17 +390,17 @@
   20%, 80% { opacity: 1; }
 }
 .pv-stage-foot {
-  padding-top: 9px;
+  padding-top: var(--space-10);
   border-top: 1px solid var(--line);
-  font-size: 11.5px;
+  font-size: var(--text-small);
   color: var(--ink-2);
 }
-.pv-event { font-weight: 500; }
+.pv-event { font-weight: var(--weight-medium); }
 .pv-stage-caption {
   flex: 1 1 220px;
   overflow-wrap: anywhere;
   border-left: 1px solid var(--line-strong);
-  padding-left: 10px;
+  padding-left: var(--space-10);
 }
 @container (max-width: 560px) {
   .pv-airlock-track { --anchor: 46px; --device: 34px; }
@@ -415,8 +408,7 @@
 }
 @container (max-width: 410px) {
   .pv-airlock-track { --anchor: 42px; --device: 30px; --bird: 28px; --prism: 44px; }
-  .pv-node strong { font-size: 12px; }
-  .pv-node span { font-size: 11px; }
-  .pv-engine strong { font-size: 14px; }
+  .pv-node strong { font-size: var(--text-small); }
+  .pv-engine strong { font-size: var(--text-body); }
   .pv-stage-caption { flex-basis: 100%; border: none; padding: 0; }
 }

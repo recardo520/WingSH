@@ -5,30 +5,22 @@
   z-index: 100;
   background: var(--backdrop);
   backdrop-filter: blur(4px);
-  animation: backdrop-in var(--motion-quick) ease-out;
-  transition: background-color 220ms ease;
-}
-@keyframes backdrop-in {
-  from { opacity: 0; }
-}
-@keyframes dialog-in {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(.985); }
-}
-@keyframes palette-in {
-  from { opacity: 0; transform: translate(-50%, -4px); }
+  animation: ui-fade-in var(--motion-quick) ease-out;
+  transition: background-color var(--motion-theme) ease;
 }
 .dialog-surface {
+  /* Center in layout so text is never scaled or translated as a layer. */
   position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  margin: auto;
+  height: fit-content;
   z-index: 101;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   padding: 0;
   background: var(--bg-sheet);
-  animation: dialog-in var(--motion-panel) var(--ease);
+  animation: ui-fade-in var(--motion-panel) var(--ease);
   transition: var(--theme-transition);
   color: var(--ink);
   border: 1px solid var(--line-strong);
@@ -57,31 +49,31 @@
   width: min(540px, calc(100vw - 32px));
   max-height: min(440px, calc(100dvh - 96px));
   top: 10vh;
-  animation: palette-in var(--motion-quick) var(--ease);
-  transform: translateX(-50%);
+  bottom: auto;
+  animation-duration: var(--motion-quick);
 }
 
 .dialog-head {
   height: 50px;
-  padding: 0 14px 0 20px;
+  padding: 0 var(--space-14) 0 var(--space-20);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-10);
   flex: none;
 }
 .dialog-head-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   min-width: 0;
   flex: 1;
 }
 .dialog-head h2 {
   margin: 0;
   font-size: var(--text-title);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   letter-spacing: -0.015em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -90,7 +82,7 @@
 .dialog-head-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   flex: none;
 }
 .dialog-surface form {
@@ -104,23 +96,23 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 20px;
+  padding: var(--space-20) var(--space-20);
 }
 .dialog-foot {
-  padding: 12px 20px;
+  padding: var(--space-12) var(--space-20);
   border-top: 1px solid var(--line);
   background: var(--bg-footer-bar);
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-8);
   flex: none;
 }
 .dialog-foot-left {
   margin-right: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   min-width: 0;
 }
 
@@ -128,13 +120,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-10);
   flex-wrap: wrap;
-  padding: 8px 16px;
+  padding: var(--space-8) var(--space-16);
   border-bottom: 1px solid var(--warn-bd);
   background: var(--warn-soft);
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--text-small);
   flex: none;
 }
 .modal-deferred-auth > span {
@@ -142,26 +134,30 @@
   min-width: 0;
 }
 
-.dialog-pinned-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 9px 16px;
-  border-top: 1px solid var(--warn-bd);
-  background: var(--warn-soft);
-  color: var(--warn);
-  font-size: 12px;
-  flex: none;
+/* Keep the editor mounted so cancelling preserves the draft and scroll position. */
+.dialog-surface:has(> .editor-scrim) > :is(.dialog-head, .modal-deferred-auth) { visibility: hidden; }
+.editor-scrim {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  background: var(--backdrop);
+  backdrop-filter: blur(2px);
+  padding: var(--space-12);
+  z-index: 2;
 }
-.dialog-pinned-notice > span {
-  flex: 1 1 220px;
-  min-width: 0;
+.editor-confirm {
+  width: min(370px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: var(--space-20);
+  background: var(--bg-sheet);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-popover);
+  overflow-wrap: anywhere;
 }
-.inline-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
+.editor-confirm h3 { margin: 0; font-size: var(--text-title); font-weight: var(--weight-strong); }
+.editor-confirm p { margin: var(--space-10) 0 var(--space-20); color: var(--ink-2); line-height: 1.65; }
+.editor-confirm-actions { display: flex; justify-content: flex-end; gap: var(--space-10); flex-wrap: wrap; }

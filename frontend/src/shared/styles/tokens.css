@@ -1,24 +1,14 @@
 /* Shared controls use the active preset’s surfaces. The session tab follows the terminal. */
 :root {
-  --ink-selected: var(--ink-2);
-  --accent-selected: var(--accent);
-  --preview-prompt: var(--ansi-green);
-  --preview-path: var(--ansi-blue);
   --selection-width: 3px;
   --rail-label: var(--ink);
-  --scope-link: var(--ink-2);
   --host-ready: var(--ink-2);
   --badge-bg: var(--bg-rail-active);
   --badge-ink: var(--ink-2);
-  --line: #fffdfb14;
-  --line-faint: #fffdfb0e;
-  --line-strong: #fffdfb24;
-  --bg-hover: #fffdfb14;
   --bg-session-tab: var(--bg-terminal);
-  --bg-btn: color-mix(in srgb, var(--bg-active-seg) 50%, var(--bg-canvas));
+  --bg-btn: color-mix(in srgb, var(--bg-active-seg) 85%, var(--bg-canvas));
   --bg-btn-hover: color-mix(in srgb, var(--bg-btn), var(--ink) 6%);
   --bg-filter: var(--bg-field);
-  --bg-filter-focus: var(--bg-canvas);
   --ink-4: var(--ink-3);
   --bg-popover: var(--bg-sheet);
   --bg-footer-bar: color-mix(in srgb, var(--ink) 2%, transparent);
@@ -30,6 +20,9 @@
   --bg-switch-off: color-mix(in srgb, var(--bg-canvas), var(--ink) 37%);
   --bg-kbd: color-mix(in srgb, var(--ink) 5%, transparent);
   --bg-list-pane: var(--bg-sidebar);
+  --control-border: color-mix(in srgb, var(--ink) 56%, transparent);
+  --control-hover: color-mix(in srgb, var(--ink) 74%, transparent);
+  --control-surface: var(--bg-field);
   --field-shadow: inset 0 1px 2px rgb(14 37 64 / 4%);
   --field-focus: 0 0 0 3px color-mix(in srgb, var(--highlight) 17%, transparent);
 
@@ -60,33 +53,70 @@
 
   --text-caption: 11px;
   --text-small: 12px;
-  --text-body: 13px;
-  --text-title: 15px;
+  --text-control: 13px;
+  --text-body: 14px;
+  --text-section: 15px;
+  --text-title: 16px;
+  --text-page: 18px;
+  --text-display: 22px;
+  --text-metric: 26px;
+  --text-hero: 38px;
+  --line-body: 1.45;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+
+  --space-1: 1px;
+  --space-2: 2px;
+  --space-3: 3px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-28: 28px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+
+  --control-xs: 24px;
   --control-sm: 28px;
   --control: 32px;
   --titlebar-height: 44px;
 
+  --r-xxs: 2px;
   --r-xs: 4px;
   --r-sm: 6px;
   --r-md: 8px;
   --r-lg: 12px;
+  --r-pill: 999px;
   --r-control: 7px;
+
+  --shadow-dock: -8px 0 24px rgb(0 0 0 / 28%);
+  --shadow-button: var(--specular), 0 1px 2px var(--line-faint);
+  --shadow-primary: inset 0 1px 0 rgb(255 255 255 / 24%), 0 1px 2px var(--line);
+  --shadow-pressed: inset 0 1px 3px rgb(0 0 0 / 20%);
+  --shadow-toggle: 0 1px 2px rgb(0 0 0 / 16%);
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --motion-press: 80ms;
   --motion-quick: 120ms;
+  --motion-toggle: 150ms;
   --motion-panel: 180ms;
-  --theme-transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+  --motion-theme: 220ms;
+  --theme-transition: background-color var(--motion-theme) ease, color var(--motion-theme) ease, border-color var(--motion-theme) ease;
   --sb-w: 224px;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%239b9fa9' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --line: #22202817;
-  --line-faint: #22202810;
-  --line-strong: #22202827;
-  --bg-hover: #201f2a13;
+  --control-surface: color-mix(in srgb, var(--bg-field) 24%, white);
+  --field-shadow: none;
 
   --bg-primary-hover: color-mix(in srgb, var(--bg-primary), black 12%);
   --bg-switch-off: color-mix(in srgb, var(--bg-canvas), var(--ink) 55%);
@@ -106,175 +136,26 @@
   --primary-border: #16396720;
   --selection-width: 2px;
   --rail-label: var(--accent);
-  --scope-link: var(--accent);
   --host-ready: var(--live);
   --badge-bg: var(--warn-soft);
   --badge-ink: var(--warn);
 }
-:root[data-theme-id="glacier"][data-theme="light"] {
-  --bg-rail: #e9edf3;
-  --bg-rail-active: #d7e3f3;
-  --bg-sidebar: #eff2f7;
-  --bg-sheet: #fafbfd;
-  --bg-table-head: #f0f3f7;
-  --bg-field: #f0f3f7;
-  --bg-sel: #dfeaf9;
-  --bg-seg: #e7ecf2;
-  --bg-active-seg: #fcfdff;
-  --bg-hover: #48659016;
-  --ink-2: #3e4c60;
-  --ink-3: #596679;
-  --line: #3445661b;
-  --line-faint: #34456611;
-  --line-strong: #223d631f;
-  --live: #16694c;
-  --live-dot: #22a071;
-  /* Static samples need readable light equivalents of Nord green and cyan. */
-  --preview-prompt: #3c674b;
-  --preview-path: #306573;
-  --warn: #8b4d0b;
-  --danger: #ad2631;
-}
-:root[data-theme-id="glacier"][data-theme="dark"] {
-  --bg-rail: #1b212c;
-  --bg-rail-active: #2a384e;
-  --bg-sidebar: #1f2632;
-  --bg-sheet: #2d3544;
-  --bg-table-head: #252e3c;
-  --bg-field: #1d2430;
-  --bg-sel: #33445d;
-  --bg-seg: #1c2330;
-  --bg-active-seg: #354052;
-  --bg-hover: #b1c8ee16;
-  --ink-2: #c1ccdc;
-  --ink-3: #a4b0c2;
-  --line: #bacfee1b;
-  --line-faint: #bacfee10;
-  --line-strong: #a2b9de24;
-  --live: #83d4b0;
-  --live-dot: #62cfa1;
-  --preview-prompt: #a3be8c;
-  --preview-path: #88c0d0;
-  --warn: #f2bd78;
-  --danger: #ffaba7;
-}
 
-:root[data-theme-id="mountain-ink"][data-theme="light"] {
-  --bg-rail: #e6e8eb;
-  --bg-rail-active: #d6dce4;
-  --bg-sidebar: #eeeff1;
-  --bg-sheet: #fafbfc;
-  --bg-table-head: #f0f1f2;
-  --bg-field: #f0f1f3;
-  --bg-sel: #dbe2ea;
-  --bg-seg: #e6e9ec;
-  --bg-active-seg: #fbfbfc;
-  --ink-2: #414c59;
-  --ink-3: #5b6471;
-  --ink-selected: #495969;
-  --accent-selected: #29466e;
-  --live: #185b4d;
-  --live-dot: #1b7b6b;
-  --warn: #864619;
-  --danger: #9d3038;
+/* Floating controls share a palette without changing the terminal or page canvas. */
+:where(.dialog-surface, .popover-menu, .term-overlay) {
+  --bg-sel: var(--floating-bg-sel);
+  --ink-selected: var(--floating-ink-selected);
+  --bg-field: var(--floating-bg-field);
+  --bg-sheet: var(--floating-bg-sheet);
+  --ink-3: var(--floating-ink-3);
+  --bg-footer-bar: var(--floating-bg-footer-bar);
+  --bg-popover: var(--bg-sheet);
+  --bg-filter: var(--bg-field);
+  --ink-4: var(--ink-3);
+  --field-shadow: none;
 }
-:root[data-theme-id="mountain-ink"][data-theme="dark"] {
-  --bg-rail: #1c1e20;
-  --bg-rail-active: #34393f;
-  --bg-sidebar: #222426;
-  --bg-sheet: #34373a;
-  --bg-table-head: #282b2e;
-  --bg-field: #212325;
-  --bg-sel: #383f48;
-  --bg-seg: #1e2022;
-  --bg-active-seg: #3c4146;
-  --ink-2: #c8cdd3;
-  --ink-3: #a6aeb8;
-  --ink-selected: #bdc7d2;
-  --accent-selected: #c0d7f8;
-  --live: #82d0b8;
-  --live-dot: #64c2ad;
-  --warn: #ebb17e;
-  --danger: #ffa19e;
-}
-
-:root[data-theme-id="pine-dusk"][data-theme="light"] {
-  --preview-path: var(--ansi-cyan);
-  --bg-rail: #e9e9df;
-  --bg-rail-active: #d8dfd2;
-  --bg-sidebar: #f0f0e7;
-  --bg-sheet: #fcfbf4;
-  --bg-table-head: #f4f3eb;
-  --bg-field: #f2f1e9;
-  --bg-sel: #dae5d4;
-  --bg-seg: #e9e9df;
-  --bg-active-seg: #fdfcf5;
-  --ink-2: #434f46;
-  --ink-3: #5d655f;
-  --ink-selected: #49594d;
-  --accent-selected: #2d5739;
-  --live: #165b4a;
-  --live-dot: #197969;
-  --warn: #89411c;
-  --danger: #9a3029;
-}
-:root[data-theme-id="pine-dusk"][data-theme="dark"] {
-  --preview-path: var(--ansi-yellow);
-  --bg-rail: #211f1d;
-  --bg-rail-active: #3b3831;
-  --bg-sidebar: #262522;
-  --bg-sheet: #3b3935;
-  --bg-table-head: #302e2a;
-  --bg-field: #262421;
-  --bg-sel: #454037;
-  --bg-seg: #24221f;
-  --bg-active-seg: #433f39;
-  --ink-2: #d4ccbf;
-  --ink-3: #b6afa3;
-  --ink-selected: #d0c7b7;
-  --accent-selected: #f0cc95;
-  --live: #91cfb4;
-  --live-dot: #7cc5a9;
-  --warn: #f7ae91;
-  --danger: #ffa69e;
-}
-
-:root[data-theme-id="wisteria-moon"] { --preview-path: var(--ansi-magenta); }
-:root[data-theme-id="wisteria-moon"][data-theme="light"] {
-  --bg-rail: #ece9e9;
-  --bg-rail-active: #dfd9e3;
-  --bg-sidebar: #f1efee;
-  --bg-sheet: #fcfafa;
-  --bg-table-head: #f4f1f0;
-  --bg-field: #f2efef;
-  --bg-sel: #e7dfea;
-  --bg-seg: #ebe7e8;
-  --bg-active-seg: #fdfbfb;
-  --ink-2: #534958;
-  --ink-3: #6b606c;
-  --ink-selected: #594d61;
-  --accent-selected: #683d6f;
-  --live: #145c51;
-  --live-dot: #237c71;
-  --warn: #8a431d;
-  --danger: #9c2945;
-}
-:root[data-theme-id="wisteria-moon"][data-theme="dark"] {
-  --bg-rail: #222328;
-  --bg-rail-active: #3b3b47;
-  --bg-sidebar: #28292e;
-  --bg-sheet: #3b3c44;
-  --bg-table-head: #303137;
-  --bg-field: #27282e;
-  --bg-sel: #424250;
-  --bg-seg: #24252b;
-  --bg-active-seg: #454550;
-  --ink-2: #d4d2df;
-  --ink-3: #b6b4c1;
-  --ink-selected: #d1cddd;
-  --accent-selected: #e0d6ff;
-  --live: #8cd6c7;
-  --live-dot: #73c6b9;
-  --warn: #f5b68b;
-  --danger: #ffaabb;
+:root[data-theme="dark"] :where(.dialog-surface, .popover-menu, .term-overlay) {
+  --control-surface: var(--bg-field);
+  --bg-seg: var(--bg-field);
+  --bg-active-seg: var(--bg-sel);
 }

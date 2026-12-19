@@ -1,3 +1,4 @@
+import { ButtonBase, IconButton } from "../../shared/ui/Controls";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useI18n } from "../../shared/i18n";
 import { ActionMenu } from "../../shared/ui/ActionMenu";
@@ -87,34 +88,30 @@ export function SFTPFileTable({ model }: SFTPFileTableProps) {
               </div>
             </div>
             <div className="sftp-table-head" role="row">
-              <button
-                type="button"
+              <ButtonBase
                 className="sftp-th col-name"
                 onClick={() => toggleSort("name")}
               >
                 {t("名称", "Name")} {sortKey === "name" ? (sortDir === "asc" ? "↑" : "↓") : ""}
-              </button>
-              <button
-                type="button"
+              </ButtonBase>
+              <ButtonBase
                 className="sftp-th col-size"
                 onClick={() => toggleSort("size")}
               >
                 {t("大小", "Size")} {sortKey === "size" ? (sortDir === "asc" ? "↑" : "↓") : ""}
-              </button>
-              <button
-                type="button"
+              </ButtonBase>
+              <ButtonBase
                 className="sftp-th col-mtime"
                 onClick={() => toggleSort("mod_time")}
               >
                 {t("修改时间", "Modified")} {sortKey === "mod_time" ? (sortDir === "asc" ? "↑" : "↓") : ""}
-              </button>
-              <button
-                type="button"
+              </ButtonBase>
+              <ButtonBase
                 className="sftp-th col-mode"
                 onClick={() => toggleSort("mode")}
               >
                 {t("权限", "Permissions")} {sortKey === "mode" ? (sortDir === "asc" ? "↑" : "↓") : ""}
-              </button>
+              </ButtonBase>
               <span className="sftp-th col-ops">{t("操作", "Actions")}</span>
             </div>
 
@@ -191,9 +188,7 @@ export function SFTPFileTable({ model }: SFTPFileTableProps) {
                             onDoubleClick={(e) => e.stopPropagation()}
                           >
                             {(entry.type === "dir" || isDownloadableFile(entry)) && (
-                              <button
-                                type="button"
-                                className="tb-icon"
+                              <IconButton
                                 aria-label={t("下载 {name}", "Download {name}", {
                                   name: entry.name,
                                 })}
@@ -205,12 +200,10 @@ export function SFTPFileTable({ model }: SFTPFileTableProps) {
                                 onClick={() => void handleDownload(entry)}
                               >
                                 <Icon name="download" className="sm" />
-                              </button>
+                              </IconButton>
                             )}
                             {entry.type === "file" && (
-                              <button
-                                type="button"
-                                className="tb-icon"
+                              <IconButton
                                 aria-label={t("安全编辑 {name}", "Safe edit {name}", {
                                   name: entry.name,
                                 })}
@@ -223,7 +216,7 @@ export function SFTPFileTable({ model }: SFTPFileTableProps) {
                                 onClick={() => openSafeEdit(entry)}
                               >
                                 <Icon name="edit" className="sm" />
-                              </button>
+                              </IconButton>
                             )}
                             <ActionMenu
                               label={t("{name} 更多操作", "More actions for {name}", {

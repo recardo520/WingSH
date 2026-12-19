@@ -234,7 +234,7 @@ const labelsZh: Record<string, string> = {
 
 const labelsEn: Record<string, string> = {
   deny: "AI disabled",
-  confirm: "Ask every time",
+  confirm: "Ask by default",
   auto: "Auto-run",
   opening: "Opening",
   connecting: "Connecting",

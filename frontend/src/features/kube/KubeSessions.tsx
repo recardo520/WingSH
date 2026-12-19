@@ -1,4 +1,5 @@
-import { Modal } from "../../shared/ui/Modal";
+import { Button } from "../../shared/ui/Controls";
+import { Modal } from "../../shared/patterns/Modal";
 import { useEffect, useRef, useState } from "react";
 import { desktopCall, errorText } from "../../api";
 import type {
@@ -133,12 +134,12 @@ export function KubeSessions({
               )}
             </div>
             <div className="dialog-foot">
-              <button className="btn" disabled={opening} onClick={dismiss}>
+              <Button disabled={opening} onClick={dismiss}>
                 {t("取消", "Cancel")}
-              </button>
-              <button className="btn primary" disabled={opening} onClick={() => void start()}>
+              </Button>
+              <Button variant="primary" disabled={opening} onClick={() => void start()}>
                 {t("确认连接", "Connect now")}
-              </button>
+              </Button>
             </div>
           </Modal>
         ))}
@@ -150,14 +151,14 @@ export function KubeSessions({
       {(others.length > 0 || (selected && !expanded)) && (
         <div className="kube-row kube-switch">
           {selected && !expanded && (
-            <button className="btn sm" onClick={() => setExpanded(true)}>
+            <Button size="sm" onClick={() => setExpanded(true)}>
               {t("查看当前会话", "Show current session")}
-            </button>
+            </Button>
           )}
           {others.map((v) => (
-            <button
+            <Button
               key={v.id}
-              className="btn sm"
+              size="sm"
               onClick={() => {
                 setSelected(v);
                 setExpanded(true);
@@ -167,7 +168,7 @@ export function KubeSessions({
               {v.caller} ·{" "}
               {v.query.resource === "terminal" ? t("终端", "Terminal") : t("实时日志", "Live logs")} ·{" "}
               {v.query.namespace}/{v.query.pod}/{v.query.container} · {v.id.slice(-5)}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -320,13 +321,13 @@ function Session({ initial, close }: { initial: Stream; close: () => void }) {
       )}
       <div className="kube-row">
         {v.state === "unavailable" && (
-          <button className="btn" disabled={busy} onClick={close}>
+          <Button disabled={busy} onClick={close}>
             {t("关闭视图", "Dismiss")}
-          </button>
+          </Button>
         )}
-        <button className="btn danger" disabled={busy} onClick={() => void stop()}>
+        <Button variant="danger" disabled={busy} onClick={() => void stop()}>
           {t("结束会话", "End session")}
-        </button>
+        </Button>
       </div>
     </section>
   );

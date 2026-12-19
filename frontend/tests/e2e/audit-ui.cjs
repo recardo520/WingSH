@@ -105,11 +105,23 @@ let log='',ready=false;server.stdout.on('data',b=>{log+=b;ready ||= b.toString()
  await credential.getByRole('alert').filter({hasText:'隔离测试密码错误'}).waitFor();assert.equal(await remember.isChecked(),true);await page.keyboard.press('Escape');await credential.waitFor({state:'detached'});
  // IME Enter and Escape do not execute or dismiss the command palette.
  await page.keyboard.press('Meta+k');const palette=page.getByRole('dialog',{name:'全局快速切换'});await palette.waitFor();
- const search=palette.getByRole('textbox');await search.fill('审查主机二');
+ const search=palette.getByRole('combobox');await search.fill('审查主机二');
  for(const key of ['Enter','Escape'])await search.dispatchEvent('keydown',{key,isComposing:true,keyCode:229,bubbles:true,cancelable:true});
  assert.equal(await palette.isVisible(),true);await page.keyboard.press('Escape');await palette.waitFor({state:'detached'});
- // The status button toggles both directions; Escape must leave the dock open.
- const footer=page.locator('.status-footer');const connButton=footer.getByRole('button',{name:/^[0-9]+ SSH 连接$/});await connButton.click();await page.locator('.popover-menu').waitFor();await connButton.click();assert.equal(await page.locator('.popover-menu').count(),0);
+ // Reopening immediately must not leave a fading copy of the previous menu.
+ const footer=page.locator('.status-footer');
+ const connButton=footer.getByRole('button',{name:/^[0-9]+ SSH 连接$/});
+ const connMenu=page.getByRole('menu',{name:'活跃 SSH 连接',exact:true});
+ for(const close of ['toggle','escape']){
+  await connButton.click();
+  await connMenu.waitFor();
+  assert.equal(await connButton.getAttribute('aria-expanded'),'true');
+  assert.equal(await connMenu.evaluate(el=>getComputedStyle(el).transform),'none');
+  if(close==='toggle')await connButton.click();
+  else await page.keyboard.press('Escape');
+  assert.equal(await connButton.getAttribute('aria-expanded'),'false');
+  assert.equal(await page.locator('.popover-menu').count(),0);
+ }
  // Global shortcut listener stays bound once across repeated snapshot refreshes and sidebar toggles.
  await page.evaluate(()=>{
   const stats={add:0,remove:0};window.__keydownChurn=stats;

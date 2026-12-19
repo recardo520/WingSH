@@ -1,3 +1,5 @@
+import { FormField, Toolbar } from "../../shared/patterns";
+import { Button, Checkbox, Input, LinkButton } from "../../shared/ui/Controls";
 import { useEffect, useRef, useState } from "react";
 import {
   authMethodLabel,
@@ -10,7 +12,7 @@ import {
   type Host,
   type TrustItem,
 } from "../../api";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 import { translateBackendText, useI18n, message, useMessageState } from "../../shared/i18n";
 import {
   type PendingConnectTracker,
@@ -68,14 +70,14 @@ export function ConnectFlowSheet({
         isJumpTrust={isJumpTrust}
         busy={isBusy(`conn:${activeTrust.connection_id}`)}
         onReject={() => {
-          void action(`conn:${activeTrust.connection_id}`, async () => {
+          return action(`conn:${activeTrust.connection_id}`, async () => {
             await desktopCall("CloseConnection", activeTrust.connection_id);
             pendingConnections.forget(activeTrust.connection_id);
             clearPreferredAuth();
           });
         }}
         onAccept={() => {
-          void action(`conn:${activeTrust.connection_id}`, async () => {
+          return action(`conn:${activeTrust.connection_id}`, async () => {
             const prevPending = pendingConnections.get(activeTrust.connection_id);
             const accepted = await desktopCall(
               "AcceptTrust",
@@ -282,8 +284,8 @@ function TrustConfirmDialog({
   targetHost?: Host;
   isJumpTrust: boolean;
   busy: boolean;
-  onReject: () => void;
-  onAccept: () => void;
+  onReject: () => Promise<boolean>;
+  onAccept: () => Promise<boolean>;
 }) {
   const { t } = useI18n();
   const title = isJumpTrust
@@ -296,10 +298,21 @@ function TrustConfirmDialog({
         ? t("主机密钥已变化", "Host Key Changed")
         : t("确认首次主机指纹", "Verify New Host Fingerprint");
 
+  const [pending, setPending] = useState<"accept" | "reject" | null>(null);
+  async function respond(choice: "accept" | "reject") {
+    if (busy) return;
+    setPending(choice);
+    try {
+      await (choice === "accept" ? onAccept() : onReject());
+    } finally {
+      setPending(null);
+    }
+  }
+
   const previousFingerprint = trustHost?.fingerprint ?? targetHost?.fingerprint;
 
   return (
-    <Modal title={title} close={onReject} busy={busy} size="sm" hideBanner>
+    <Modal title={title} close={() => void respond("reject")} busy={busy} size="sm" hideBanner>
       <div className="dialog-body">
         {isJumpTrust && trustHost && targetHost && (
           <div className="path-strip" aria-label={t("连接路径", "Connection path")}>
@@ -317,7 +330,7 @@ function TrustConfirmDialog({
           </div>
         )}
 
-        <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "var(--ink-2)" }}>
+        <p style={{ margin: "0 0 var(--space-10)", fontSize: "var(--text-body)", color: "var(--ink-2)" }}>
           {isJumpTrust && trustHost
             ? t(
                 "正在经由跳板主机 {endpoint} 连接目标「{target}」。请通过独立可信渠道核对跳板机指纹后确认。",
@@ -350,7 +363,7 @@ function TrustConfirmDialog({
         </p>
 
         {(trust.changed || trust.type_changed) && (
-          <div className="msg-warn" role="alert" style={{ marginBottom: "10px", marginTop: 0 }}>
+          <div className="msg-warn" role="alert" style={{ marginBottom: "var(--space-10)", marginTop: 0 }}>
             {trust.type_changed
               ? t(
                   "警告：远端返回了与此前不同密钥类型的公钥，请务必核实服务器是否更换了 SSH 主机密钥，排除中间人攻击风险。",
@@ -368,7 +381,7 @@ function TrustConfirmDialog({
             <span className="insp-label">{t("本次收到的 SHA256 指纹", "Received SHA256 fingerprint")}</span>
             <code
               style={{
-                fontSize: "12px",
+                fontSize: "var(--text-small)",
                 color: "var(--ink)",
                 overflowWrap: "anywhere",
                 userSelect: "text",
@@ -382,7 +395,7 @@ function TrustConfirmDialog({
               <span className="insp-label">{t("本地原已信任指纹", "Previously trusted fingerprint")}</span>
               <code
                 style={{
-                  fontSize: "11.5px",
+                  fontSize: "var(--text-small)",
                   color: "var(--ink-3)",
                   overflowWrap: "anywhere",
                   userSelect: "text",
@@ -396,17 +409,17 @@ function TrustConfirmDialog({
       </div>
 
       <div className="dialog-foot">
-        <button type="button" className="btn" disabled={busy} onClick={onReject}>
+        <Button loading={pending === "reject"} disabled={busy} onClick={() => void respond("reject")}>
           {t("拒绝并断开", "Reject & Disconnect")}
-        </button>
-        <button
-          type="button"
-          className={`btn ${trust.changed || trust.type_changed ? "warn" : "primary"}`}
+        </Button>
+        <Button
+          variant={trust.changed || trust.type_changed ? "warn" : "primary"}
           disabled={busy}
-          onClick={onAccept}
+          loading={pending === "accept"}
+          onClick={() => void respond("accept")}
         >
-          {busy ? t("确认中…", "Confirming…") : t("已核对，信任指纹", "Verified, Trust Fingerprint")}
-        </button>
+          {pending === "accept" ? t("确认中…", "Confirming…") : t("已核对，信任指纹", "Verified, Trust Fingerprint")}
+        </Button>
       </div>
     </Modal>
   );
@@ -427,11 +440,12 @@ function MfaChallengeDialog({
   const [answers, setAnswers] = useState<string[]>(() =>
     challenge.questions.map(() => ""),
   );
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"cancel" | "submit" | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useState("");
 
   const cancelChallenge = async () => {
-    setBusy(true);
+    setPending("cancel");
     setError("");
     try {
       await desktopCall(
@@ -443,7 +457,7 @@ function MfaChallengeDialog({
       await onDone();
     } catch (err) {
       setError(errorText(err));
-      setBusy(false);
+      setPending(null);
     }
   };
 
@@ -462,7 +476,7 @@ function MfaChallengeDialog({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          setBusy(true);
+          setPending("submit");
           setError("");
           try {
             await desktopCall(
@@ -474,13 +488,13 @@ function MfaChallengeDialog({
             await onDone();
           } catch (err) {
             setError(errorText(err));
-            setBusy(false);
+            setPending(null);
           }
         }}
       >
         <div className="dialog-body">
           {targetHostName && (
-            <div className="msg-notice" role="status" style={{ marginTop: 0, marginBottom: "12px" }}>
+            <div className="msg-notice" role="status" style={{ marginTop: 0, marginBottom: "var(--space-12)" }}>
               {t(
                 "正在经由跳板主机「{host}」连接目标「{target}」，当前需要完成跳板机的一次性验证。",
                 "Connecting to \"{target}\" via jump host \"{host}\". Complete the jump host one-time verification.",
@@ -489,15 +503,15 @@ function MfaChallengeDialog({
             </div>
           )}
           {challenge.name && (
-            <p style={{ margin: "0 0 6px", fontWeight: 600, fontSize: "13px" }}>
+            <p style={{ margin: "0 0 var(--space-6)", fontWeight: "var(--weight-strong)", fontSize: "var(--text-control)" }}>
               {challenge.name}
             </p>
           )}
           {challenge.instruction && (
             <p
               style={{
-                margin: "0 0 12px",
-                fontSize: "12px",
+                margin: "0 0 var(--space-12)",
+                fontSize: "var(--text-small)",
                 color: "var(--ink-2)",
                 whiteSpace: "pre-wrap",
               }}
@@ -507,9 +521,9 @@ function MfaChallengeDialog({
           )}
           {challenge.questions.length > 0 ? (
             challenge.questions.map((question, idx) => (
-              <div className="field" key={idx}>
+              <FormField key={idx}>
                 <label>{question}</label>
-                <input
+                <Input
                   type={challenge.echo[idx] ? "text" : "password"}
                   autoFocus={idx === 0}
                   autoComplete="one-time-code"
@@ -520,10 +534,10 @@ function MfaChallengeDialog({
                     setAnswers(next);
                   }}
                 />
-              </div>
+              </FormField>
             ))
           ) : (
-            <p className="footnote" style={{ marginBottom: "10px" }}>
+            <p className="footnote" style={{ marginBottom: "var(--space-10)" }}>
               {t("服务器发送了交互式通知，点击“继续”完成验证。", "The server sent an interactive notice. Click Continue to proceed.")}
             </p>
           )}
@@ -540,21 +554,19 @@ function MfaChallengeDialog({
           )}
         </div>
         <div className="dialog-foot">
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
+          <Button
+            loading={pending === "cancel"} disabled={busy}
             onClick={() => void cancelChallenge()}
           >
             {t("取消验证", "Cancel")}
-          </button>
-          <button type="submit" className="btn primary" disabled={busy}>
-            {busy
+          </Button>
+          <Button type="submit" variant="primary" loading={pending === "submit"} disabled={busy}>
+            {pending === "submit"
               ? t("提交中…", "Submitting…")
               : challenge.questions.length
                 ? t("提交验证", "Submit")
                 : t("继续", "Continue")}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -599,7 +611,9 @@ function CredentialDialog({
 
   const [error, setError] = useState(initialError);
   const [info, setInfo] = useMessageState();
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"load" | "forget" | "connect" | null>(null);
+  const busy = pending !== null;
+  const submitting = pending === "connect" || (!busy && connecting);
   const secretInputRef = useRef<HTMLInputElement>(null);
   const [remember, setRemember] = useState(
     effectiveAuthHost.credential_status !== "session",
@@ -607,7 +621,7 @@ function CredentialDialog({
   useEffect(() => { setError(initialError); }, [initialError]);
 
   const loadStoredCredentialAndConnect = async () => {
-    setBusy(true);
+    setPending("load");
     setError("");
     setInfo("");
     try {
@@ -616,12 +630,12 @@ function CredentialDialog({
     } catch (err) {
       setError(errorText(err));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
   const forgetSecret = async () => {
-    setBusy(true);
+    setPending("forget");
     setError("");
     setInfo("");
     try {
@@ -636,7 +650,7 @@ function CredentialDialog({
     } catch (err) {
       setError(errorText(err));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
@@ -657,7 +671,7 @@ function CredentialDialog({
           e.preventDefault();
           if (credentialReason === "missing_key" || missingAgentFingerprint) return;
           const data = new FormData(e.currentTarget);
-          setBusy(true);
+          setPending("connect");
           setError("");
           setInfo("");
           try {
@@ -669,7 +683,7 @@ function CredentialDialog({
           } catch (err) {
             setError(errorText(err));
           } finally {
-            setBusy(false);
+            setPending(null);
           }
         }}
       >
@@ -701,9 +715,9 @@ function CredentialDialog({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: "8px",
-              marginBottom: "10px",
-              fontSize: "12px",
+              gap: "var(--space-8)",
+              marginBottom: "var(--space-10)",
+              fontSize: "var(--text-small)",
             }}
           >
             <code style={{ color: "var(--ink)", overflowWrap: "anywhere" }}>
@@ -716,7 +730,7 @@ function CredentialDialog({
           </div>
 
           {needsSecret && isJumpCredential ? (
-            <div className="msg-notice" role="status" style={{ marginTop: 0, marginBottom: "12px" }}>
+            <div className="msg-notice" role="status" style={{ marginTop: 0, marginBottom: "var(--space-12)" }}>
               {authMethod === "private_key"
                 ? t(
                     "需要补充跳板主机「{jump}」的私钥口令，验证后将继续连接目标「{target}」。",
@@ -730,7 +744,7 @@ function CredentialDialog({
                   )}
             </div>
           ) : needsSecret && jumpHost ? (
-            <div className="msg-notice" role="status" style={{ marginTop: 0, marginBottom: "12px" }}>
+            <div className="msg-notice" role="status" style={{ marginTop: 0, marginBottom: "var(--space-12)" }}>
               {authMethod === "private_key"
                 ? t(
                     "跳板主机「{jump}」配置已就绪，请提供目标主机「{target}」的私钥口令。",
@@ -744,14 +758,14 @@ function CredentialDialog({
                   )}
             </div>
           ) : initialNotice && !error && !missingAgentFingerprint ? (
-            <div className="msg-notice" role="status" style={{ marginTop: 0, marginBottom: "12px" }}>
+            <div className="msg-notice" role="status" style={{ marginTop: 0, marginBottom: "var(--space-12)" }}>
               {translateBackendText(initialNotice, locale)}
             </div>
           ) : null}
 
           {needsSecret ? (
             credentialReason === "missing_key" ? (
-              <div className="msg-warn" role="alert" style={{ marginTop: 0, marginBottom: "10px" }}>
+              <div className="msg-warn" role="alert" style={{ marginTop: 0, marginBottom: "var(--space-10)" }}>
                 {t(
                   "当前主机尚未保存私钥，请导入私钥文件或粘贴私钥内容后再连接。",
                   "No private key is saved for this host. Import or paste a private key before connecting.",
@@ -759,8 +773,8 @@ function CredentialDialog({
               </div>
             ) : (
             <>
-              <div className="field">
-                <label htmlFor="connect-auth-secret" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+              <FormField>
+                <label htmlFor="connect-auth-secret" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-8)" }}>
                   <span>
                     {authMethod === "private_key"
                       ? isJumpCredential
@@ -787,7 +801,7 @@ function CredentialDialog({
                     {credentialStatusLabel(effectiveAuthHost.credential_status)}
                   </span>
                 </label>
-                <input
+                <Input
                   id="connect-auth-secret"
                   ref={secretInputRef}
                   name="password"
@@ -802,9 +816,9 @@ function CredentialDialog({
                         : t("请输入登录密码", "Enter login password")
                   }
                 />
-              </div>
+              </FormField>
               {credentialReason === "credential_store_error" && (
-                <div className="msg-warn" role="alert" style={{ marginTop: 0, marginBottom: "10px" }}>
+                <div className="msg-warn" role="alert" style={{ marginTop: 0, marginBottom: "var(--space-10)" }}>
                   {t(
                     "暂时无法读取 WingSH 本地保存的凭据。请检查本地数据目录后重试；也可输入凭据并取消勾选「记住」，仅用于本次运行。",
                     "Unable to read locally saved WingSH credentials. Check the local data directory and retry, or enter credentials with Remember unchecked for this session only.",
@@ -812,8 +826,7 @@ function CredentialDialog({
                 </div>
               )}
               <label className="checkbox-row">
-                <input
-                  type="checkbox"
+                <Checkbox
                   name="remember_secret"
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
@@ -824,7 +837,7 @@ function CredentialDialog({
                     : t("记住密码", "Remember password")}
                 </span>
               </label>
-              <p className="footnote" style={{ marginBottom: "10px" }}>
+              <p className="footnote" style={{ marginBottom: "var(--space-10)" }}>
                 {remember
                   ? t(
                       "加密保存在 WingSH 本地凭据库中，下次连接自动使用。",
@@ -835,12 +848,11 @@ function CredentialDialog({
                       "Newly entered passwords or passphrases are kept only until the app exits. Use Forget to remove saved credentials.",
                     )}
               </p>
-              <div className="inline-actions" style={{ marginBottom: "10px" }}>
+              <Toolbar layout="inline" style={{ marginBottom: "var(--space-10)" }}>
                 {credentialReason === "credential_store_error" && (
-                  <button
-                    type="button"
-                    className="btn sm"
-                    disabled={busy || connecting}
+                  <Button
+                    size="sm"
+                    loading={pending === "load"} disabled={busy || connecting}
                     onClick={() => void loadStoredCredentialAndConnect()}
                   >
                     {jumpHost
@@ -848,23 +860,22 @@ function CredentialDialog({
                           name: effectiveAuthHost.name,
                         })
                       : t("重试读取并连接", "Retry loading & connect")}
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  className="link-btn subtle"
-                  disabled={busy || connecting}
+                <LinkButton
+                  tone="subtle"
+                  loading={pending === "forget"} disabled={busy || connecting}
                   onClick={() => void forgetSecret()}
                 >
                   {authMethod === "private_key"
                     ? t("忘记私钥口令", "Forget passphrase")
                     : t("忘记密码", "Forget password")}
-                </button>
-              </div>
+                </LinkButton>
+              </Toolbar>
             </>
             )
           ) : missingAgentFingerprint ? (
-            <div className="msg-warn" role="alert" style={{ marginTop: 0, marginBottom: "10px" }}>
+            <div className="msg-warn" role="alert" style={{ marginTop: 0, marginBottom: "var(--space-10)" }}>
               {t(
                 "当前主机尚未指定 SSH Agent 公钥指纹，请先前往「{name}」主机配置读取并选择公钥。",
                 "No SSH Agent public key fingerprint is configured for \"{name}\". Open host settings to load and select a key.",
@@ -872,7 +883,7 @@ function CredentialDialog({
               )}
             </div>
           ) : (
-            <p className="footnote" style={{ marginBottom: "10px" }}>
+            <p className="footnote" style={{ marginBottom: "var(--space-10)" }}>
               {authMethod === "agent"
                 ? t(
                     "当前主机使用 SSH Agent 认证，点击下方按钮将直接尝试建立连接。",
@@ -903,13 +914,12 @@ function CredentialDialog({
           )}
         </div>
         <div className="dialog-foot">
-          <button type="button" className="btn" disabled={busy} onClick={close}>
+          <Button disabled={busy} onClick={close}>
             {t("取消", "Cancel")}
-          </button>
+          </Button>
           {credentialReason === "missing_key" || missingAgentFingerprint ? (
-            <button
-              type="button"
-              className="btn primary"
+            <Button
+              variant="primary"
               disabled={busy}
               onClick={() => {
                 close();
@@ -919,17 +929,17 @@ function CredentialDialog({
               {credentialReason === "missing_key"
                 ? t("前往导入私钥", "Import private key")
                 : t("前往配置 Agent 公钥", "Configure Agent key")}
-            </button>
+            </Button>
           ) : (
-            <button type="submit" className="btn primary" disabled={busy || connecting}>
-              {busy || connecting
+            <Button type="submit" variant="primary" loading={submitting} disabled={busy || connecting}>
+              {submitting
                 ? t("连接中…", "Connecting…")
                 : isJumpCredential
                   ? t("继续连接", "Continue")
                   : mode === "expand"
                     ? t("建立新连接", "Open Connection")
                     : t("连接", "Connect")}
-            </button>
+            </Button>
           )}
         </div>
       </form>

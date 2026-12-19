@@ -1,14 +1,14 @@
 .pv-lower-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-16);
 }
 .pv-lower-left,
 .pv-lower-right {
-  padding: 15px 16px;
+  padding: var(--space-16) var(--space-16);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .pv-lower-right {
   justify-content: space-between;
@@ -18,26 +18,26 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .pv-list-body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
 }
 .pv-empty-inline {
-  padding: 20px 8px;
+  padding: var(--space-20) var(--space-8);
   text-align: center;
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--ink-3);
 }
 .pv-list-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 8px;
+  gap: var(--space-10);
+  padding: var(--space-8) var(--space-8);
   border-radius: var(--r-sm);
-  font-size: 12px;
+  font-size: var(--text-small);
 }
 .pv-list-row:hover {
   background: var(--bg-hover);
@@ -48,32 +48,32 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--ink);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-6);
 }
 .pv-del-tag {
   font-style: normal;
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 4px;
+  font-size: var(--text-small);
+  padding: var(--space-1) var(--space-6);
+  border-radius: var(--r-xs);
   background: var(--bg-seg);
   color: var(--ink-3);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .pv-row-bar {
   flex: 1;
   min-width: 48px;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--bg-seg);
   overflow: hidden;
 }
 .pv-row-bar-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: linear-gradient(90deg, var(--pv-cyan), var(--pv-indigo));
 }
 .pv-row-bar-fill.cyan {
@@ -83,8 +83,8 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
+  gap: var(--space-8);
+  font-size: var(--text-small);
   color: var(--ink);
 }
 .pv-restore-inline {
@@ -94,45 +94,45 @@
 .pv-guard-row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 8px 6px;
+  gap: var(--space-10);
+  padding: var(--space-8) var(--space-6);
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--text-small);
 }
 .pv-guard-row:last-child {
   border-bottom: 0;
 }
 .pv-reason-tag {
   flex: none;
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
+  font-size: var(--text-small);
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--r-xs);
   background: var(--warn-soft);
   color: var(--warn);
-  margin-top: 2px;
+  margin-top: var(--space-2);
 }
 .pv-guard-body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .pv-health-stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-14);
 }
 .pv-engine-split {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: var(--space-8);
 }
 .pv-model-status,
 .pv-engine-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
 }
 .pv-model-status {
   margin-left: auto;
@@ -155,44 +155,44 @@
 }
 .pv-engine-bar {
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   overflow: hidden;
   display: flex;
-  gap: 2px;
+  gap: var(--space-2);
   background: var(--bg-seg);
 }
 .pv-detail-section {
-  padding-top: 12px;
+  padding-top: var(--space-12);
   border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .pv-detail-row {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 12px;
+  gap: var(--space-6);
+  font-size: var(--text-small);
   color: var(--ink-2);
 }
 .pv-ticks {
   display: flex;
-  gap: 3px;
+  gap: var(--space-3);
   align-items: center;
 }
 .pv-tick {
   flex: 1;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--r-xxs);
 }
 .pv-health-foot {
-  padding-top: 10px;
+  padding-top: var(--space-10);
   border-top: 1px solid var(--line);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
 }

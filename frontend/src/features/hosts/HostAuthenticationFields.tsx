@@ -1,3 +1,5 @@
+import { FormField, Toolbar, ValidatedInputField } from "../../shared/patterns";
+import { Button, ButtonBase, Checkbox, Input, LinkButton, Segment, SegmentedControl, Select, Textarea } from "../../shared/ui/Controls";
 import {
   desktopCall,
   credentialKindLabel,
@@ -10,7 +12,9 @@ import { translateBackendText, useI18n, message } from "../../shared/i18n";
 import type { HostFormModel } from "./useHostForm";
 
 type HostAuthenticationFieldsProps = {
+  showErrors: boolean;
   model: Pick<HostFormModel,
+    | "fieldErrors"
     | "user"
     | "setUser"
     | "password"
@@ -18,7 +22,6 @@ type HostAuthenticationFieldsProps = {
     | "secretInputRef"
     | "busy"
     | "setDirty"
-    | "setConfirmDiscard"
     | "secretBusy"
     | "secretNotice"
     | "authMethod"
@@ -60,7 +63,7 @@ type HostAuthenticationFieldsProps = {
   >;
 };
 
-export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProps) {
+export function HostAuthenticationFields({ model, showErrors }: HostAuthenticationFieldsProps) {
   const { t, locale } = useI18n();
   const {
     user,
@@ -70,7 +73,6 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
     secretInputRef,
     busy,
     setDirty,
-    setConfirmDiscard,
     secretBusy,
     secretNotice,
     authMethod,
@@ -117,25 +119,20 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
       </div>
 
       <div className="field-row-2">
-        <div className="field">
-          <label htmlFor="host-user">
-            {viaJump ? t("目标远端用户", "Target remote user") : t("远端用户", "Remote user")}
-          </label>
-          <input
-            id="host-user"
-            name="user"
-            value={user}
-            onChange={(e) => setUser(e.target.value)}
-            required
-            autoComplete="username"
-            placeholder={t("例如：root / ubuntu", "e.g. root / ubuntu")}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="host-auth-method">
-            {viaJump ? t("目标认证方式", "Target authentication") : t("认证方式", "Authentication")}
-          </label>
-          <select
+        <ValidatedInputField
+          id="host-user"
+          label={viaJump ? t("目标远端用户", "Target remote user") : t("远端用户", "Remote user")}
+          error={model.fieldErrors.user}
+          showError={showErrors}
+          name="user"
+          value={user}
+          onChange={(e) => setUser(e.target.value)}
+          required
+          autoComplete="username"
+          placeholder={t("例如：root / ubuntu", "e.g. root / ubuntu")}
+        />
+        <FormField htmlFor="host-auth-method" label={viaJump ? t("目标认证方式", "Target authentication") : t("认证方式", "Authentication")}>
+          <Select
             id="host-auth-method"
             name="auth_method"
             value={authMethod || "password"}
@@ -150,8 +147,8 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
             <option value="keyboard_interactive">
               {t("交互式 MFA（keyboard-interactive）", "Interactive MFA (keyboard-interactive)")}
             </option>
-          </select>
-        </div>
+          </Select>
+        </FormField>
       </div>
 
       {authMethod === "private_key" && (
@@ -161,7 +158,7 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "8px",
+                gap: "var(--space-8)",
                 flexWrap: "wrap",
               }}
             >
@@ -188,46 +185,37 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                 </span>
               )}
             </div>
-            <div className="seg" role="radiogroup" aria-label={t("私钥来源", "Private key source")}>
-              <button
-                type="button"
+            <SegmentedControl role="radiogroup" aria-label={t("私钥来源", "Private key source")}>
+              <Segment
                 role="radio"
                 aria-checked={privateKeySourceMode === "file"}
-                className={privateKeySourceMode === "file" ? "active" : ""}
                 disabled={busy || privateKeyBusy}
                 onClick={() => {
                   setPrivateKeySourceMode("file");
                 }}
               >
                 {t("从文件导入", "Import file")}
-              </button>
-              <button
-                type="button"
+              </Segment>
+              <Segment
                 role="radio"
                 aria-checked={privateKeySourceMode === "paste"}
-                className={
-                  privateKeySourceMode === "paste" ? "active" : ""
-                }
                 disabled={busy || privateKeyBusy}
                 onClick={() => {
                   setPrivateKeySourceMode("paste");
                 }}
               >
                 {t("粘贴私钥内容", "Paste key")}
-              </button>
-            </div>
+              </Segment>
+            </SegmentedControl>
           </div>
           <div className="inset-block">
             {privateKeySourceMode === "file" ? (
-              <div className="field">
-                <label htmlFor="host-private-key-path">
-                  {t(
+              <FormField htmlFor="host-private-key-path" label={t(
                     "本地私钥文件",
                     "Local private key file",
-                  )}
-                </label>
+                  )}>
                 <div className="input-with-btn">
-                  <input
+                  <Input
                     id="host-private-key-path"
                     name="private_key_path"
                     value={privateKeyPath}
@@ -253,27 +241,23 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                           )
                     }
                   />
-                  <button
-                    type="button"
-                    className="btn"
+                  <Button
+                    loading={picking === "private_key"}
                     disabled={busy || privateKeyBusy || picking !== ""}
                     onClick={() => void pickFile("private_key")}
                   >
                     {picking === "private_key"
                       ? t("选择中…", "Choosing…")
                       : t("选择文件…", "Choose file…")}
-                  </button>
+                  </Button>
                 </div>
-              </div>
+              </FormField>
             ) : (
-              <div className="field">
-                <label htmlFor="host-private-key-content">
-                  {t(
+              <FormField htmlFor="host-private-key-content" label={t(
                     "私钥内容（OpenSSH / PEM）",
                     "Private key content (OpenSSH / PEM)",
-                  )}
-                </label>
-                <textarea
+                  )}>
+                <Textarea
                   id="host-private-key-content"
                   name="private_key"
                   rows={5}
@@ -288,7 +272,7 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                   }
                   style={{
                     fontFamily: "var(--font-mono)",
-                    fontSize: "12px",
+                    fontSize: "var(--text-small)",
                     lineHeight: 1.45,
                   }}
                   placeholder={
@@ -300,7 +284,7 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                       : "-----BEGIN OPENSSH PRIVATE KEY-----\n...\n-----END OPENSSH PRIVATE KEY-----"
                   }
                 />
-              </div>
+              </FormField>
             )}
 
             {privateKeyInfo && (
@@ -344,18 +328,18 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                   )}
             </p>
             {initial?.private_key_stored && (
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="link-btn subtle"
-                  disabled={busy || privateKeyBusy}
+              <Toolbar layout="inline">
+                <LinkButton
+                  tone="subtle"
+                  loading={privateKeyBusy}
+                  disabled={busy}
                   onClick={() => void forgetSavedPrivateKey()}
                 >
                   {privateKeyBusy
                     ? t("清除中…", "Clearing…")
                     : t("清除已保存私钥", "Clear saved key")}
-                </button>
-              </div>
+                </LinkButton>
+              </Toolbar>
             )}
             {privateKeyNotice && (
               <p
@@ -382,10 +366,9 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
       {authMethod === "agent" && (
         <div className="inset-group">
           <div className="inset-block">
-            <div className="field">
-              <label htmlFor="host-agent-socket">{t("Agent Socket / 管道（可选）", "Agent socket / pipe (optional)")}</label>
+            <FormField htmlFor="host-agent-socket" label={t("Agent Socket / 管道（可选）", "Agent socket / pipe (optional)")}>
               <div className="input-with-btn">
-                <input
+                <Input
                   id="host-agent-socket"
                   name="agent_socket"
                   value={agentSocket}
@@ -399,19 +382,17 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                     "Leave blank to use SSH_AUTH_SOCK or the system OpenSSH Agent",
                   )}
                 />
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy || agentLoading}
+                <Button
+                  loading={agentLoading}
+                  disabled={busy}
                   onClick={() => void loadAgentKeys()}
                 >
                   {agentLoading ? t("读取中…", "Loading…") : t("读取公钥", "Load keys")}
-                </button>
+                </Button>
               </div>
-              <div className="inline-actions agent-discovery">
-                <button
-                  type="button"
-                  className="btn sm"
+              <Toolbar layout="inline" className="agent-discovery">
+                <Button
+                  size="sm"
                   onClick={() => {
                     setAgentDiscoveryError("");
                     void desktopCall("DiscoverAgents")
@@ -432,14 +413,13 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                   }}
                 >
                   {t("发现本机 Agent", "Discover local agents")}
-                </button>
+                </Button>
                 {discoveredAgents
                   .filter((a) => !a.error)
                   .map((a) => (
-                    <button
-                      type="button"
+                    <Button
                       key={a.path}
-                      className="btn sm"
+                      size="sm"
                       title={a.path}
                       disabled={busy || agentLoading}
                       onClick={() => {
@@ -449,9 +429,9 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                       }}
                     >
                       {a.name}
-                    </button>
+                    </Button>
                   ))}
-              </div>
+              </Toolbar>
               {discoveredAgents
                 .filter((a) => a.error)
                 .map((a) => (
@@ -465,12 +445,9 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
               {agentDiscoveryError && (
                 <p className="msg-error">{translateBackendText(agentDiscoveryError, locale)}</p>
               )}
-            </div>
-            <div className="field">
-              <label htmlFor="host-agent-fingerprint">
-                {t("指定 Agent 公钥指纹（必填）", "Agent public key fingerprint (required)")}
-              </label>
-              <input
+            </FormField>
+            <FormField htmlFor="host-agent-fingerprint" label={t("指定 Agent 公钥指纹（必填）", "Agent public key fingerprint (required)")}>
+              <Input
                 id="host-agent-fingerprint"
                 name="agent_fingerprint"
                 required
@@ -481,7 +458,7 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                   "Load and select the Agent public key fingerprint for this host",
                 )}
               />
-            </div>
+            </FormField>
             {agentError && (
               <p
                 className="msg-error"
@@ -498,21 +475,19 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                 aria-label={t("Agent 公钥列表", "Agent public keys")}
               >
                 {agentKeys.map((k) => (
-                  <button
-                    type="button"
+                  <ButtonBase
                     key={k.fingerprint}
                     className={`agent-key-option ${agentFingerprint === k.fingerprint ? "selected" : ""}`}
                     onClick={() => {
                       if (agentFingerprint !== k.fingerprint) {
                         setAgentFingerprint(k.fingerprint);
                         setDirty(true);
-                        setConfirmDiscard(false);
                       }
                     }}
                   >
                     <strong>{k.comment || t("未命名公钥", "Unnamed key")}</strong>
                     <code>{k.fingerprint}</code>
-                  </button>
+                  </ButtonBase>
                 ))}
               </div>
             )}
@@ -530,7 +505,7 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
       )}
 
       {needsSecretField && (
-        <div className="field">
+        <FormField>
           <div className="host-secret-head">
             <div className="host-secret-title">
               <label htmlFor="host-auth-secret">
@@ -558,8 +533,7 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
               )}
             </div>
             <label className="host-inline-check">
-              <input
-                type="checkbox"
+              <Checkbox
                 name="remember_secret"
                 checked={rememberSecret}
                 onChange={(e) => setRememberSecret(e.target.checked)}
@@ -571,7 +545,7 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
               </span>
             </label>
           </div>
-          <input
+          <Input
             id="host-auth-secret"
             ref={secretInputRef}
             name="password"
@@ -602,11 +576,11 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                   )}
             </p>
             {initial && (
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="link-btn subtle"
-                  disabled={busy || secretBusy}
+              <Toolbar layout="inline">
+                <LinkButton
+                  tone="subtle"
+                  loading={secretBusy}
+                  disabled={busy}
                   onClick={() => void forgetSavedSecret()}
                 >
                   {secretBusy
@@ -614,8 +588,8 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
                     : authMethod === "private_key"
                       ? t("忘记私钥口令", "Forget passphrase")
                       : t("忘记密码", "Forget password")}
-                </button>
-              </div>
+                </LinkButton>
+              </Toolbar>
             )}
           </div>
           {secretNotice && (
@@ -627,7 +601,7 @@ export function HostAuthenticationFields({ model }: HostAuthenticationFieldsProp
               {secretNotice}
             </p>
           )}
-        </div>
+        </FormField>
       )}
     </section>
   );

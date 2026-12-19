@@ -20,6 +20,8 @@ import { ALL_INSPECT_KINDS } from "./hostFormOptions";
 import { parseSSHCommand } from "./parseSSHCommand";
 import { message, useMessageState, useI18n } from "../../shared/i18n";
 
+const utf8 = new TextEncoder();
+
 export function useHostForm({
   initial,
   defaultJumpHostID = "",
@@ -88,8 +90,6 @@ export function useHostForm({
   }, [error]);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [secretBusy, setSecretBusy] = useState(false);
   const [secretNotice, setSecretNotice] = useMessageState();
   const [policy, setPolicy] = useState<Host["policy"]>(
@@ -196,16 +196,6 @@ export function useHostForm({
   };
   const [picking, setPicking] = useState<"" | "private_key" | "known_hosts">("");
 
-  const requestClose = () => {
-    if (busy || khBusy || secretBusy || privateKeyBusy || Boolean(picking)) return;
-    if (dirty && !confirmDiscard) {
-      setConfirmDiscard(true);
-      setDeleting(false);
-      return;
-    }
-    close();
-  };
-
   const forgetSavedPrivateKey = async () => {
     if (!initial) return;
     setPrivateKeyBusy(true);
@@ -268,7 +258,6 @@ export function useHostForm({
           setPrivateKeySelection((value) => value + 1);
           setPrivateKeyContent("");
           setDirty(true);
-          setConfirmDiscard(false);
           const version = privateKeyInspectionVersion.current;
           try {
             const inspected = await desktopCall(
@@ -368,6 +357,23 @@ export function useHostForm({
     }
   };
 
+  // SaveHost validates UTF-8 byte lengths after trimming these three fields.
+  const hostName = targetName.trim();
+  const hostAddress = address.trim();
+  const hostUser = user.trim();
+  const hostPort = Number(port);
+  const fieldErrors = {
+    name: !hostName ? t("请输入名称", "Enter a name")
+      : utf8.encode(hostName).length > 100 ? t("名称不能超过 100 字节", "Use at most 100 bytes for the name") : undefined,
+    address: !hostAddress ? t("请输入 SSH 地址", "Enter an SSH address")
+      : utf8.encode(hostAddress).length > 255 ? t("SSH 地址不能超过 255 字节", "Use at most 255 bytes for the SSH address")
+      : /^-|[\0\r\n /\\]/.test(hostAddress) ? t("请输入有效的 SSH 地址", "Enter a valid SSH address") : undefined,
+    port: !Number.isInteger(hostPort) || hostPort < 1 || hostPort > 65535
+      ? t("端口须为 1 到 65535 的整数", "Enter a port from 1 to 65535") : undefined,
+    user: !hostUser ? t("请输入远端用户", "Enter a remote user")
+      : /[\0\r\n]/.test(hostUser) ? t("请输入有效的远端用户", "Enter a valid remote user") : undefined,
+  };
+
   const buildHostInput = useCallback(() => {
     const budgetNum = channelBudget.trim() ? Number(channelBudget.trim()) : 0;
     const pastedKey =
@@ -391,10 +397,10 @@ export function useHostForm({
       id: initial?.id ?? "",
       proxy: connectionMode === "proxy" ? proxy.input : undefined,
       remove_proxy: Boolean(initial?.proxy_version && connectionMode !== "proxy"),
-      name: targetName,
-      address: address.trim(),
-      port: Number(port) || 22,
-      user: user.trim(),
+      name: hostName,
+      address: hostAddress,
+      port: hostPort,
+      user: hostUser,
       password: needsSecretField ? password : "",
       private_key: pastedKey,
       replace_private_key:
@@ -423,10 +429,10 @@ export function useHostForm({
     initial?.proxy_version,
     initial?.proxy_trusted,
     initial?.id,
-    targetName,
-    address,
-    port,
-    user,
+    hostName,
+    hostAddress,
+    hostPort,
+    hostUser,
     needsSecretField,
     password,
     policy,
@@ -436,7 +442,8 @@ export function useHostForm({
     workspaceIDs,
   ]);
 
-  const testDisabled = busy || (connectionMode === "proxy" && (proxy.loading || !proxy.input.review)) || !address.trim() || !user.trim();
+  const testDisabled = busy || (connectionMode === "proxy" && (proxy.loading || !proxy.input.review)) ||
+    Boolean(fieldErrors.address || fieldErrors.port || fieldErrors.user);
   const connectionTest = useHostConnectionTest({
     buildHostInput,
     disabled: testDisabled,
@@ -491,7 +498,6 @@ export function useHostForm({
       setTargetName(parsed.address);
     }
     setDirty(true);
-    setConfirmDiscard(false);
     return note;
   };
 
@@ -537,6 +543,7 @@ export function useHostForm({
   });
 
   return {
+    fieldErrors,
     workspaceIDs,
     setWorkspaceIDs,
     targetName,
@@ -567,10 +574,6 @@ export function useHostForm({
     setBusy,
     dirty,
     setDirty,
-    confirmDiscard,
-    setConfirmDiscard,
-    deleting,
-    setDeleting,
     secretBusy,
     secretNotice,
     policy,
@@ -624,7 +627,6 @@ export function useHostForm({
     khStatus,
     khError,
     picking,
-    requestClose,
     forgetSavedPrivateKey,
     forgetSavedSecret,
     pickFile,

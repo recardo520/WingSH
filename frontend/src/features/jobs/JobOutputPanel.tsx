@@ -1,8 +1,8 @@
+import { Button, LinkButton } from "../../shared/ui/Controls";
 import { useNavigationStore } from "../../app/state/stores/navigationStore";
 import { terminal as isTerminalState } from "../../api";
 import { useI18n } from "../../shared/i18n";
-import { OutputViewer } from "../output/OutputViewer";
-import { OutputLogNotice } from "../output/OutputLogNotice";
+import { OutputViewer, OutputLogNotice } from "../output";
 import { OutputSearchBar } from "./OutputSearchBar";
 
 import type { LoadedJobDetail } from "./useJobDetail";
@@ -105,9 +105,8 @@ export function JobOutputPanel({ model }: {
                   className="output-history-controls inline"
                   aria-label={t("历史输出分页", "Output history pagination")}
                 >
-                  <button
-                    type="button"
-                    className="btn sm"
+                  <Button
+                    size="sm"
                     disabled={outputLoading}
                     onClick={() => {
                       setPageCursor({ jobID, start: 0, previous: [] });
@@ -115,11 +114,10 @@ export function JobOutputPanel({ model }: {
                     }}
                   >
                     {t("从头查看", "Start")}
-                  </button>
+                  </Button>
                   {multiplePages && <>
-                    <button
-                      type="button"
-                      className="btn sm"
+                    <Button
+                      size="sm"
                       disabled={outputLoading || previousPages.length === 0}
                       onClick={() => {
                         setPageCursor({
@@ -130,13 +128,12 @@ export function JobOutputPanel({ model }: {
                       }}
                     >
                       {t("上一页", "Previous")}
-                    </button>
+                    </Button>
                     <span className="muted num">
                       {t("第 {page} 页", "Page {page}", { page: previousPages.length + 1 })}
                     </span>
-                    <button
-                      type="button"
-                      className="btn sm"
+                    <Button
+                      size="sm"
                       disabled={
                         outputLoading || !pageHasMore || outputPreparing
                       }
@@ -149,7 +146,7 @@ export function JobOutputPanel({ model }: {
                       }}
                     >
                       {t("下一页", "Next")}
-                    </button>
+                    </Button>
                   </>}
                 </div>
               )}
@@ -160,13 +157,12 @@ export function JobOutputPanel({ model }: {
           <div className="output-script-strip">
             <span className="muted">{outputStrip.label}</span>
             <code title={outputStrip.text}>{outputStrip.text}</code>
-            <button
-              type="button"
-              className="link-btn subtle"
+            <LinkButton
+              tone="subtle"
               onClick={() => setTab("script")}
             >
               {outputStrip.action}
-            </button>
+            </LinkButton>
           </div>
         )}
         <OutputSearchBar

@@ -1,3 +1,4 @@
+import { Button, IconButton } from "../shared/ui/Controls";
 import { Icon } from "../shared/ui/Icon";
 import { renderMessage, translateBackendText, useI18n } from "../shared/i18n";
 import {
@@ -54,9 +55,9 @@ export function AppGlobalAlerts() {
               error: translateBackendText(nativeLanguageError, locale),
             })}
           </span>
-          <button type="button" className="btn sm" disabled={nativeLanguageSyncing} onClick={retryNativeLanguageSync}>
+          <Button size="sm" disabled={nativeLanguageSyncing} onClick={retryNativeLanguageSync}>
             {t("重试语言同步", "Retry language sync")}
-          </button>
+          </Button>
         </div>
       )}
       {snapshotError && (
@@ -67,13 +68,12 @@ export function AppGlobalAlerts() {
               error: translateBackendText(snapshotError, locale),
             })}
           </span>
-          <button
-            type="button"
-            className="btn sm"
+          <Button
+            size="sm"
             onClick={() => void refresh()}
           >
             {t("重试", "Retry")}
-          </button>
+          </Button>
         </div>
       )}
       {terminalListError && (
@@ -86,27 +86,24 @@ export function AppGlobalAlerts() {
               { error: renderMessage(terminalListError, locale) },
             )}
           </span>
-          <button
-            type="button"
-            className="btn sm"
+          <Button
+            size="sm"
             onClick={() => void refresh()}
           >
             {t("重试", "Retry")}
-          </button>
+          </Button>
         </div>
       )}
       {error && (
         <div className="global-alert error" role="alert">
           <Icon name="info" className="sm" />
           <span className="global-alert-text">{renderMessage(error, locale)}</span>
-          <button
-            type="button"
-            className="tb-icon"
+          <IconButton
             aria-label={t("关闭错误提示", "Dismiss error")}
             onClick={() => setError("")}
           >
             <Icon name="close" className="sm" />
-          </button>
+          </IconButton>
         </div>
       )}
       {storageError && (
@@ -137,22 +134,19 @@ export function AppGlobalAlerts() {
         <div className="global-alert warn" role="status">
           <Icon name="bell" className="sm" />
           <span className="global-alert-text">{renderMessage(activeNoticeText, locale)}</span>
-          <button
-            type="button"
-            className="btn sm"
+          <Button
+            size="sm"
             disabled={notificationsBusy}
             onClick={() => void enableNotifications()}
           >
             {t("开启通知", "Enable notifications")}
-          </button>
-          <button
-            type="button"
-            className="tb-icon"
+          </Button>
+          <IconButton
             aria-label={t("忽略通知提示", "Dismiss notification notice")}
             onClick={() => dismissNotice(activeNoticeText)}
           >
             <Icon name="close" className="sm" />
-          </button>
+          </IconButton>
         </div>
       )}
     </div>

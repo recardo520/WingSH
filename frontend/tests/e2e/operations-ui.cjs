@@ -19,6 +19,12 @@ f.emit=()=>f.listeners.slice().forEach(fn=>fn());
 export const Events={On:(_,fn)=>{if(_==='wingsh:update:progress'){f.progress=fn;return()=>{f.progress=null}}f.listeners.push(fn);return()=>{f.listeners=f.listeners.filter(x=>x!==fn)}}};
 export const Call={ByName:async(full,...args)=>{
  const method=full.split('.').at(-1);f.calls.push({method,args});
+ if(method===f.pauseMethod){
+   delete f.pauseMethod;
+   const outcome=await new Promise(resolve=>{f.finishMethod=resolve});
+   delete f.finishMethod;
+   if(outcome==='fail')throw Error('fixture refresh failed');
+ }
  if (method === 'SetLanguage') return;
  if (method === 'SetTitleBarTheme') { f.darkTitleBar=args[0]; f.titleColors=args.slice(1); return; }
  if(method==='GetOnboardingStatus')return {version:'1.0.1',seen:true,first_use:false,automatic:false};
@@ -30,8 +36,17 @@ export const Call={ByName:async(full,...args)=>{
   return;
  }
  if(method==='InstallUpdate')throw Error('UPDATE_ACTIVE');
+ if(method==='DeleteHost')throw Error('fixture: host in use');
  if(method==='Snapshot')return {app_version:'1.0.1',update_repository:'fixture/wingsh',snapshot:{hosts,workspaces:structuredClone(f.workspaces??[{id:'w1',name:'隔离项目',host_ids:['h1','h2']}]),connections:hosts.map((h,i)=>({id:'c'+(i+1),host_id:h.id,state:'ready'})),jobs:structuredClone(jobs),pending_workspace_requests:structuredClone(f.workspaceRequests??[]),pending_approvals:structuredClone(jobs.filter(j=>j.state==='pending_approval')),approval_grants:[],trust:[],authentication:[],deleted_hosts:[{id:'deleted-h',name:'已删除测试机'}],privacy:{mode:'off',scope:'all',revision:1},sleep_held:false},notification_notice:''};
  if(method==='RespondWorkspaceAccess'){if(f.workspaceAccessFail)throw {cause:{code:'IO_ERROR',message:'测试：项目授权失败'}};f.workspaceRequests=f.workspaceRequests.filter(r=>r.id!==args[0]);return;}
+ if(method==='PickDirectory')return '/projects/selected';
+ if(method==='SaveWorkspace'){
+   if(f.workspaceSaveFail)throw Error('fixture save failed');
+   const saved={...args[0],id:args[0].id||f.nextWorkspaceId||'created'};
+   f.workspaces=[...f.workspaces.filter(w=>w.id!==saved.id),saved];
+   return saved;
+ }
+ if(method==='DeleteWorkspace'){f.workspaces=f.workspaces.filter(w=>w.id!==args[0]);return;}
  if(method==='RevokeWorkspaceAccess'){if(f.workspaceRevokeFail)throw Error('测试：撤销失败');return;}
  if(method==='Terminals')return {items:structuredClone(f.terminals)};
  if(method==='TerminalRead'){
@@ -47,6 +62,7 @@ export const Call={ByName:async(full,...args)=>{
  if(method==='Pulse'){if(f.pulseHold)await new Promise(resolve=>{f.pulseRelease=resolve});if(f.pulseFail)throw {cause:{code:'PERMISSION_DENIED',message:'测试：采样无权限'}};return {state:'ok',sampled_at:'2026-11-27T08:00:00Z',text:f.pulseStructured?JSON.stringify({data:{cpu:{usage_percent:f.cpuPercent??12.5,interval_ms:100},memory:{total_bytes:17179869184,available_bytes:8589934592},disk:{mount:'/',total_bytes:107374182400,available_bytes:26843545600}}}):'cpu=1% memory=42% root_free=80%'}};
  if(method==='DiscoverAgents')return [{name:'1Password',path:'/fixture/agent.sock'},{name:'Secretive',path:'/fixture/secretive.sock'},{name:'不可访问的 Agent',path:'/fixture/denied.sock',error:'permission denied'}];
  if(method==='FileBackups'||method==='FileBackupIDs'){
+ if(f.holdSearch && args[0].search==='r')await new Promise(resolve=>{f.releaseSearch=resolve});
  if(f.backupLoadFail)throw Error('测试：备份加载失败');
  const q=args[0],ws=f.workspaces??[{id:'w1',name:'隔离项目',host_ids:['h1','h2']}],search=q.search?.trim().toLowerCase();
  const rows=f.backups.filter(b=>{
@@ -224,12 +240,35 @@ const settleLayout=async page=>{
      await choose().waitFor();
      await detected().filter({hasText:'current.key'}).waitFor();
      await dialog.getByRole('button',{name:en?'Close dialog':'关闭窗口',exact:true}).click();
-     await dialog.getByRole('button',{name:en?'Discard changes':'放弃更改',exact:true}).click();
+     const confirmHost=dialog.getByRole('alertdialog');
+     await confirmHost.waitFor();
+     assert.equal(await dialog.locator('form').evaluate(el=>el.inert),true);
+     assert.equal(await confirmHost.getByRole('button').first().evaluate(el=>el===document.activeElement),true);
+     await probe.keyboard.press('Escape');
+     await confirmHost.waitFor({state:'hidden'});
+     await detected().filter({hasText:'current.key'}).waitFor();
+     await probe.keyboard.press('Escape');
+     await confirmHost.getByRole('button',{name:en?'Discard changes':'放弃更改',exact:true}).click();
      await dialog.waitFor({state:'hidden'});
 
      await library.getByRole('button',{name:en?'More actions for 巡检主机 A':'巡检主机 A 更多操作',exact:true}).click();
      await probe.locator('.popover-menu').getByRole('button',{name:en?'Edit Host':'配置主机',exact:true}).click();
      dialog=probe.getByRole('dialog');
+     const remove=dialog.getByRole('button',{name:en?'Delete Host':'删除主机',exact:true});
+     await remove.click();
+     await confirmHost.waitFor();
+     assert.equal(await dialog.locator('form').evaluate(el=>el.inert),true);
+     await dialog.locator('button[type=submit]').first().evaluate(el=>el.focus());
+     assert.equal(await confirmHost.getByRole('button').first().evaluate(el=>el===document.activeElement),true);
+     await probe.keyboard.press('Enter');
+     await confirmHost.waitFor({state:'hidden'});
+     assert.equal(await remove.evaluate(el=>el===document.activeElement),true);
+     assert.equal(await probe.evaluate(()=>operationsFixture.calls.some(c=>c.method==='DeleteHost')),false);
+     await remove.click();
+     await confirmHost.getByRole('button',{name:en?'Confirm Delete':'确认删除主机',exact:true}).click();
+     await dialog.getByRole('alert').filter({hasText:'fixture: host in use'}).waitFor();
+     assert.deepEqual(await probe.evaluate(()=>operationsFixture.calls.filter(c=>c.method==='DeleteHost').map(c=>c.args)),[['h1']]);
+     assert.equal(await dialog.locator('form').evaluate(el=>el.inert),false);
      const known=dialog.locator('details').filter({hasText:en?'Import host fingerprint from known_hosts':'从 known_hosts 导入主机指纹'});
      await known.locator('summary').click();
      const knownPath=known.locator('input').nth(0), fingerprint=known.locator('input').nth(1);
@@ -321,12 +360,18 @@ const settleLayout=async page=>{
    const access=await browser.newPage({locale,viewport:{width:1024,height:768}});
    access.setDefaultTimeout(8000);
    try{
-     await access.addInitScript(locale=>localStorage.setItem('wingsh.language',locale),locale);
+     await access.addInitScript(locale=>{
+       localStorage.setItem('wingsh.language',locale);
+       localStorage.setItem('wingsh.themeId','mountain-ink');
+       localStorage.setItem('wingsh.themeMode',locale==='en'?'light':'dark');
+     },locale);
      await access.route('**/tests/fixtures/privacy-runtime.ts*',r=>r.fulfill({contentType:'application/javascript',body:runtime}));
      await access.goto('http://127.0.0.1:5199');
      await access.waitForFunction(()=>window.operationsFixture);
      const en=locale==='en';
      const lib=access.locator('.page-wrap[aria-label="'+(en?'Connection Library':'连接库')+'"]');
+     const pauseMethod=method=>access.evaluate(method=>{window.operationsFixture.pauseMethod=method},method);
+     const finishMethod=outcome=>access.evaluate(outcome=>window.operationsFixture.finishMethod(outcome),outcome);
      await lib.getByText('项目外主机',{exact:true}).waitFor();
      await lib.locator('.lib-row').getByText('项目外主机',{exact:true}).click();
      assert.equal(await access.getByRole('complementary',{name:en?'Host & session inspector':'主机与会话检查器'}).isVisible(),false,'selecting a host opened the inspector');
@@ -409,7 +454,14 @@ const settleLayout=async page=>{
      await review.waitFor({state:'detached'});
      assert.deepEqual(await access.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='RespondWorkspaceAccess').at(-1).args),['missing-test','w1',true]);
      await enqueue('reject-test','w1');
-     await row.getByRole('button',{name:en?'Reject':'拒绝',exact:true}).click();
+     const reject=row.getByRole('button',{name:en?'Reject':'拒绝',exact:true});
+     await pauseMethod('RespondWorkspaceAccess');
+     await reject.click();
+     await access.waitForFunction(()=>!!window.operationsFixture.finishMethod);
+     assert.equal(await reject.getAttribute('aria-busy'),'true');
+     assert.ok(await quick.isDisabled());
+     assert.equal(await quick.getAttribute('aria-busy'),null);
+     await finishMethod();
      await row.waitFor({state:'detached'});
      assert.deepEqual(await access.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='RespondWorkspaceAccess').at(-1).args),['reject-test','',false]);
      await access.evaluate(()=>{
@@ -430,27 +482,123 @@ const settleLayout=async page=>{
      await access.getByRole('button',{name:en?'Sessions':'会话',exact:true}).click();
      await access.locator('.sb-proj-wrap').filter({has:access.getByRole('button',{name:en?'Edit workspace 隔离项目':'编辑项目 隔离项目',exact:true})}).hover();
      await access.getByRole('button',{name:en?'Edit workspace 隔离项目':'编辑项目 隔离项目',exact:true}).click();
-     const modal=access.getByRole('dialog');
-     await modal.screenshot({path:path.join(output,'project-editor-'+locale+'.png')});
-     const saveProject=modal.getByRole('button',{name:en?'Save Changes':'保存修改',exact:true});
-     await modal.getByRole('button',{name:en?'Delete Workspace':'删除项目',exact:true}).click();
-     assert.equal(await saveProject.count(),0);
-     await modal.getByRole('button',{name:en?'Confirm Delete':'确认删除',exact:true}).waitFor();
-     await access.keyboard.press('Escape');
-     await saveProject.waitFor();
+     const modal=access.locator('.workspace-sheet');
+     const confirm=access.getByRole('alertdialog');
+     const button=(scope,name)=>scope.getByRole('button',{name,exact:true});
+     const saveProject=button(modal,en?'Save Changes':'保存修改');
+     const revoke=button(modal,en?'Revoke access':'撤销授权');
      const nameField=modal.locator('#workspace-name');
+     const checkPending=async action=>{
+       await access.waitForFunction(()=>!!window.operationsFixture.finishMethod);
+       assert.equal(await modal.locator('button[aria-busy="true"]').count(),1);
+       assert.equal(await action.getAttribute('aria-busy'),'true');
+       assert.ok(await action.isDisabled());
+       assert.equal(await action.evaluate(el=>getComputedStyle(el).cursor),'progress');
+       await access.keyboard.press('Escape');
+       assert.ok(await action.isVisible());
+     };
+     await nameField.waitFor();
+     await settleLayout(access);
+     assert.equal(await modal.evaluate(el=>getComputedStyle(el).transform),'none','workspace text must not stay on a transformed layer');
+     await modal.screenshot({path:path.join(output,'project-editor-'+locale+'.png')});
+     assert.equal(await modal.locator('select').count(),0);
+     assert.equal(await saveProject.isEnabled(),false);
+     await button(modal,en?'Delete Workspace':'删除项目').click();
+     await button(confirm,en?'Confirm Delete':'确认删除').waitFor();
+     await confirm.getByText(/Kubernetes/).waitFor();
+     await access.keyboard.press('Escape');
+     await confirm.waitFor({state:'detached'});
      const original=await nameField.inputValue();
      await nameField.fill(original+' edit');
+     assert.equal(await revoke.isEnabled(),false);
      await access.keyboard.press('Escape');
-     await modal.getByRole('button',{name:en?'Keep editing':'继续编辑',exact:true}).waitFor();
+     await button(confirm,en?'Keep editing':'继续编辑').waitFor();
      await access.keyboard.press('Escape');
+     await confirm.waitFor({state:'detached'});
      assert.equal(await nameField.inputValue(),original+' edit');
      assert.equal(await access.evaluate(()=>window.operationsFixture.calls.some(c=>['SaveWorkspace','DeleteWorkspace'].includes(c.method))),false);
      await nameField.fill(original);
-     await modal.getByRole('button',{name:en?'Revoke AI session access':'撤销此项目的 AI 会话授权',exact:true}).click();
-     await modal.getByText(en?'Local project directory (AI matches this workspace automatically)':'本地项目目录（AI 自动匹配此项目）',{exact:true}).waitFor();
+     await revoke.click();
+     await button(confirm,en?'Cancel':'取消').click();
+     assert.equal(await access.evaluate(()=>window.operationsFixture.calls.some(c=>c.method==='RevokeWorkspaceAccess')),false);
+     await revoke.click();
+     await pauseMethod('RevokeWorkspaceAccess');
+     await button(confirm,en?'Confirm revocation':'确认撤销').click();
+     await checkPending(button(confirm,en?'Working…':'处理中…'));
+     await finishMethod();
      await modal.getByRole('status').filter({hasText:en?'Existing AI sessions revoked':'已撤销此项目'}).waitFor();
      assert.deepEqual(await access.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='RevokeWorkspaceAccess').at(-1).args),['w1']);
+     await access.setViewportSize({width:860,height:600});
+     await button(modal,en?'Search hosts':'搜索主机').click();
+     const query=modal.getByRole('searchbox');
+     await query.fill('missing');
+     await button(modal,en?'Clear search':'清除搜索').click();
+     await query.fill('TESTER@192.0.2.3');
+     await query.press('Enter');
+     assert.equal(await modal.getByRole('checkbox').count(),1);
+     await modal.getByText('项目外主机',{exact:true}).click();
+     await query.press('Escape');
+     assert.equal(await modal.getByRole('checkbox',{checked:true}).count(),3);
+     assert.ok(await modal.locator('.dialog-body').evaluate(el=>el.scrollWidth<=el.clientWidth));
+     assert.ok(await saveProject.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
+     await button(modal,en?'Choose folder…':'选择目录…').click();
+     await access.waitForFunction(()=>document.querySelector('#workspace-local-path')?.value==='/projects/selected');
+     await access.evaluate(()=>window.operationsFixture.workspaceSaveFail=true);
+     await saveProject.click();
+     await modal.getByRole('alert').waitFor();
+     assert.equal(await modal.getByRole('checkbox',{checked:true}).count(),3);
+     await access.evaluate(()=>window.operationsFixture.workspaceSaveFail=false);
+     await saveProject.click();
+     await modal.waitFor({state:'detached'});
+     assert.deepEqual(await access.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='SaveWorkspace').at(-1).args[0]),{id:'w1',name:original,local_path:'/projects/selected',host_ids:['h1','h2','h3']});
+     await button(access,en?'Open command palette':'打开全局快速切换').click();
+     await access.getByRole('option').filter({hasText:en?'Manage workspaces':'管理项目'}).click();
+     await access.locator('.workspace-choices').getByText('空项目').click();
+     assert.equal(await nameField.inputValue(),'空项目');
+     await button(modal,en?'Delete Workspace':'删除项目').click();
+     await pauseMethod('DeleteWorkspace');
+     await button(confirm,en?'Confirm Delete':'确认删除').click();
+     await checkPending(button(confirm,en?'Working…':'处理中…'));
+     await finishMethod();
+     await modal.waitFor({state:'detached'});
+     assert.deepEqual(await access.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='DeleteWorkspace').map(c=>c.args)),[['empty']]);
+     const createAndHoldRefresh=async (id,name)=>{
+       await button(access,en?'Open command palette':'打开全局快速切换').click();
+       await access.getByRole('option').filter({hasText:en?'New workspace':'新建项目'}).first().click();
+       assert.equal(await nameField.inputValue(),'');
+       assert.equal(await modal.locator('.workspace-access,.workspace-delete,select').count(),0);
+       await nameField.fill(name);
+       await access.evaluate(id=>{window.operationsFixture.nextWorkspaceId=id},id);
+       await pauseMethod('Snapshot');
+       await button(modal,en?'Create Workspace':'创建项目').click();
+       await checkPending(button(modal,en?'Saving…':'保存中…'));
+     };
+     const activeId=()=>access.evaluate(()=>localStorage.getItem('wingsh.workspaceID'));
+     const originalScope=await activeId();
+     await createAndHoldRefresh('created','测试新项目');
+     assert.equal(await activeId(),originalScope);
+     await finishMethod();
+     await modal.waitFor({state:'detached'});
+     assert.equal(await activeId(),'created');
+     assert.deepEqual(await access.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='SaveWorkspace').at(-1).args[0]),{id:'',name:'测试新项目',local_path:'',host_ids:[]});
+     // Navigation can also change the global scope while a modal blocks pointer input.
+     await createAndHoldRefresh('second','切换范围');
+     await scopeSelect.selectOption('w1',{force:true});
+     assert.equal(await activeId(),'w1');
+     await finishMethod();
+     await modal.waitFor({state:'detached'});
+     assert.equal(await activeId(),'w1');
+     await createAndHoldRefresh('absent','列表未同步');
+     await access.evaluate(()=>{const f=window.operationsFixture;f.workspaces=f.workspaces.filter(w=>w.id!=='absent')});
+     await finishMethod();
+     await modal.waitFor({state:'detached'});
+     assert.equal(await activeId(),'w1');
+     await access.getByText(en?/Workspace saved\. Refresh/:/项目已保存，但列表尚未更新/).first().waitFor();
+     await createAndHoldRefresh('offline','刷新失败');
+     await finishMethod('fail');
+     await modal.waitFor({state:'detached'});
+     assert.equal(await activeId(),'w1');
+     assert.equal(await access.evaluate(()=>window.operationsFixture.calls.filter(c=>c.method==='SaveWorkspace'&&!c.args[0].id).length),4);
      console.log('PASS: workspace authorization, failed retry, stale suggestion, rejection, revoke and compact layout in '+locale);
    }finally{await access.close();}
  }
@@ -538,7 +686,13 @@ const settleLayout=async page=>{
      await probe.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
      await probe.getByRole('button',{name:en?'Open command palette':'打开全局快速切换',exact:true}).click();
      const palette=probe.getByRole('dialog',{name:en?'Command palette':'全局快速切换',exact:true});
-     await palette.getByRole('textbox').fill(aiName);
+     const options=palette.getByRole('option');
+     await options.first().hover();
+     await palette.getByRole('combobox').press('ArrowDown');
+     assert.equal(await options.nth(1).getAttribute('aria-selected'),'true');
+     assert.equal(await palette.getByRole('combobox').getAttribute('aria-activedescendant'),await options.nth(1).getAttribute('id'));
+     assert.notEqual(await options.first().evaluate(el=>getComputedStyle(el).backgroundColor),await options.nth(1).evaluate(el=>getComputedStyle(el).backgroundColor));
+     await palette.getByRole('combobox').fill(aiName);
      await palette.getByRole('option').filter({hasText:aiName}).click();
      await aiPage.getByRole('heading',{name:aiName,exact:true}).waitFor();
      assert.equal(await probe.getByRole('dialog').count(),0,'command palette opened a setup modal');
@@ -765,6 +919,19 @@ const settleLayout=async page=>{
  await page.getByRole('button',{name:'管理文件备份',exact:true}).click();
  dialog=page.getByRole('dialog',{name:'全局加密文件备份'});
  await dialog.getByLabel('备份存储用量').filter({hasText:'57 条备份'}).waitFor();
+ // Keep the first lookup in flight while the user types the rest of the path.
+ await page.evaluate(()=>{window.operationsFixture.holdSearch=true});
+ const backupSearch=dialog.getByLabel('搜索备份路径或主机',{exact:true});
+ await backupSearch.focus();
+ await page.keyboard.type('r');
+ await page.waitForFunction(()=>typeof window.operationsFixture.releaseSearch==='function');
+ await page.keyboard.type('ecent-10');
+ assert.equal(await backupSearch.inputValue(),'recent-10');
+ await dialog.getByText('/tmp/recent-10',{exact:true}).waitFor();
+ await page.evaluate(()=>{window.operationsFixture.releaseSearch();window.operationsFixture.holdSearch=false});
+ assert.equal(await dialog.getByRole('checkbox',{name:/^选择备份 /}).count(),1);
+ await backupSearch.fill('');
+ await dialog.getByText('全选（57 条）',{exact:true}).waitFor();
  await dialog.getByLabel('全选筛选结果',{exact:true}).check();
  await dialog.getByText('已选 57 条',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'下一页',exact:true}).click();
@@ -1045,7 +1212,7 @@ const settleLayout=async page=>{
  const universalInstallStart=await page.evaluate(()=>window.operationsFixture.calls.length);
  await universalCard.getByRole('button',{name:'安装到全局共享目录',exact:true}).click();
  await universalCard.getByRole('status').getByText('已安装',{exact:true}).waitFor();
- await universalCard.getByText('大多数支持 Skill 的 AI 工具可读取此目录，部分工具需要安装到专属目录。',{exact:true}).waitFor();
+ await universalCard.getByText('多个工具共用一份 Skill。工具读不到时，再安装到下方的专属目录。',{exact:true}).waitFor();
  await universalCard.getByRole('button',{name:'复制验证指令给 AI',exact:true}).click();
  const globalVerification=await page.evaluate(()=>window.operationsFixture.clipboard);
  assert.ok(globalVerification.includes('全局共享 Skill 目录里是否有 WingSH'));
@@ -1420,6 +1587,16 @@ const settleLayout=async page=>{
  await page.screenshot({path:path.join(output,'file-review-dark.png')});
  await page.keyboard.press('Escape');
  await dock.getByRole('button',{name:'收起审批面板',exact:true}).click();
+ const jobActions=stream.locator('.job-exec-foot');
+ const rejectJob=jobActions.getByRole('button',{name:'拒绝',exact:true});
+ await page.evaluate(()=>{window.operationsFixture.pauseMethod='Approve'});
+ await rejectJob.click();
+ await page.waitForFunction(()=>!!window.operationsFixture.finishMethod);
+ assert.equal(await rejectJob.getAttribute('aria-busy'),'true');
+ assert.equal(await jobActions.locator('button[aria-busy="true"]').count(),1);
+ assert.ok(await jobActions.getByRole('button',{name:/批准执行/}).isDisabled());
+ await page.evaluate(()=>window.operationsFixture.finishMethod());
+ await rejectJob.waitFor({state:'detached'});
  await page.getByRole('button',{name:'AI 接入',exact:true}).click();
  await aiSetup.getByRole('region',{name:'命令行工具',exact:true}).getByRole('button',{name:'更新 CLI',exact:true}).waitFor();
  await settleLayout(page);

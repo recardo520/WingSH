@@ -1,4 +1,5 @@
-import { Modal } from "../../shared/ui/Modal";
+import { Button, Input } from "../../shared/ui/Controls";
+import { Modal } from "../../shared/patterns/Modal";
 import { useState } from "react";
 import { desktopCall, errorText } from "../../api";
 import type {
@@ -139,8 +140,7 @@ export function KubeScale({
           <>
             <label>
               {t("目标副本数", "Target replicas")}
-              <input
-                className="native-input"
+              <Input
                 type="number"
                 min={0}
                 max={2147483647}
@@ -169,12 +169,12 @@ export function KubeScale({
         )}
       </div>
       <div className="dialog-foot">
-        <button className="btn" disabled={busy} onClick={close}>
+        <Button disabled={busy} onClick={close}>
           {error ? t("关闭", "Close") : t("取消", "Cancel")}
-        </button>
+        </Button>
         {!error && (
-          <button
-            className={validated && n === 0 ? "btn danger" : "btn primary"}
+          <Button
+            variant={validated && n === 0 ? "danger" : "primary"}
             disabled={busy || !valid}
             onClick={() => void submit()}
           >
@@ -183,7 +183,7 @@ export function KubeScale({
               : n === 0
                 ? t("确认停止全部副本", "Stop all replicas")
                 : t("确认变更", "Confirm scaling")}
-          </button>
+          </Button>
         )}
       </div>
     </Modal>

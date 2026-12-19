@@ -1,8 +1,10 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, ButtonBase, Checkbox, IconButton, LinkButton } from "../../shared/ui/Controls";
 import { useEffect, useRef, useState } from "react";
 import { desktopCall, errorText, type SkillChange, type SkillDiagnostic } from "../../api";
 import { Icon } from "../../shared/ui/Icon";
-import { Modal } from "../../shared/ui/Modal";
-import { UnifiedDiffView } from "../files/FileDiff";
+import { Modal } from "../../shared/patterns/Modal";
+import { UnifiedDiffView } from "../files";
 import { translateBackendText, useI18n, message } from "../../shared/i18n";
 import { isActionableSkill, skillOwner, useAISetupStore } from "./aiSetupStore";
 import { useFeedbackStore } from "../../app/state/coreStore";
@@ -178,8 +180,7 @@ export function DiagnosticsPanel() {
             {isInstalledCurrent || isGuided ? (
               <span className="ai-tool-check" aria-hidden="true" />
             ) : (
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={activeSelected.includes(id)}
                 disabled={busy || !isSelectable || skill.status === "error"}
                 onChange={() => toggle(id)}
@@ -199,19 +200,17 @@ export function DiagnosticsPanel() {
           <div className="ai-tool-right">
             <span className={`ai-tool-status ${statusTone}`} role="status">{status}</span>
             {isGuided ? (
-              <button
-                type="button"
-                className="btn sm"
-                disabled={busy || copyingTarget === changeTarget}
+              <Button
+                size="sm"
+                loading={copyingTarget === changeTarget} disabled={busy || !!copyingTarget}
                 aria-label={t("复制 {tool} Skill 安装指令", "Copy {tool} Skill setup instructions", { tool: skill.name })}
                 onClick={() => void copySkillSetup(changeTarget, skill.name)}
               >
                 {copyingTarget === changeTarget ? t("正在准备…", "Preparing…") : t("复制安装指令", "Copy setup instructions")}
-              </button>
+              </Button>
             ) : showActionButton && (
-              <button
-                type="button"
-                className="btn sm"
+              <Button
+                size="sm"
                 disabled={busy}
                 aria-label={retryAction === "remove" ? t("重试移除 {tool} Skill", "Retry removing {tool} Skill", { tool: skill.name })
                   : retryAction === "update" ? t("重试更新 {tool} Skill", "Retry updating {tool} Skill", { tool: skill.name })
@@ -222,16 +221,15 @@ export function DiagnosticsPanel() {
                 {retryAction === "remove" ? t("重试移除", "Retry removal")
                   : retryAction === "update" ? t("重试更新", "Retry update")
                   : needsReview ? t("查看更新", "Review update") : failure ? t("重试", "Retry") : skill.status === "update" ? t("更新", "Update") : t("安装", "Install")}
-              </button>
+              </Button>
             )}
             {retryAction !== "remove" && (skill.current || skill.status === "update") && (
-              <button type="button" className="btn plain sm danger" disabled={busy}
+              <Button variant="plain-danger" size="sm" disabled={busy}
                 aria-label={t("卸载 {tool} 的 WingSH Skill", "Uninstall WingSH Skill for {tool}", { tool: skill.name })}
-                onClick={() => void preview(changeTarget, "remove")}>{t("卸载", "Uninstall")}</button>
+                onClick={() => void preview(changeTarget, "remove")}>{t("卸载", "Uninstall")}</Button>
             )}
-            <button
-              type="button"
-              className="tb-icon ai-details-toggle"
+            <IconButton
+              className="ai-details-toggle"
               disabled={Boolean(installing)}
               aria-label={t("{tool} 安装详情", "{tool} installation details", { tool: skill.name })}
               aria-expanded={isExpanded}
@@ -239,7 +237,7 @@ export function DiagnosticsPanel() {
               onClick={() => setExpanded((ids) => ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id])}
             >
               <Icon name="chevron" className="sm" />
-            </button>
+            </IconButton>
           </div>
         </div>
         {failure && <p className="ai-row-error" role="alert">{operationError && status !== operationFailureLabel
@@ -260,14 +258,14 @@ export function DiagnosticsPanel() {
             </p>
           )}
           {!isGuided && (
-            <button type="button" className="btn sm" disabled={busy || copyingTarget === changeTarget} onClick={() => void copySkillSetup(changeTarget, skill.name)}>
+            <Button size="sm" loading={copyingTarget === changeTarget} disabled={busy || !!copyingTarget} onClick={() => void copySkillSetup(changeTarget, skill.name)}>
               {copyingTarget === changeTarget ? t("正在准备…", "Preparing…") : t("复制完整 Skill 给 AI 安装", "Copy full Skill for AI installation")}
-            </button>
+            </Button>
           )}
           {(skill.current || skill.status === "update") && (
-            <div className="inline-actions">
-              <button type="button" className="btn sm" disabled={busy} onClick={() => void preview(changeTarget, "update")}>{t("查看更新", "Review update")}</button>
-            </div>
+            <Toolbar layout="inline">
+              <Button size="sm" disabled={busy} onClick={() => void preview(changeTarget, "update")}>{t("查看更新", "Review update")}</Button>
+            </Toolbar>
           )}
         </div>
       </div>
@@ -279,10 +277,10 @@ export function DiagnosticsPanel() {
       <div className="sys-pane ai-setup-page">
         <header className="ai-setup-header" data-tour="ai-setup">
           <h1>{t("AI 接入", "AI Setup")}</h1>
-          <button type="button" className="btn plain sm" disabled={busy} onClick={() => void load().catch(() => undefined)}>
+          <Button variant="plain" size="sm" loading={loading && !installing} disabled={busy} onClick={() => void load().catch(() => undefined)}>
             <Icon name="refresh" className="sm" />
-            {loading ? t("正在检查…", "Checking…") : t("重新检查", "Re-check")}
-          </button>
+            {loading && !installing ? t("正在检查…", "Checking…") : t("重新检查", "Re-check")}
+          </Button>
         </header>
 
         <section className="inset-group ai-cli" aria-label={t("命令行工具", "Command-line tool")} aria-busy={busy}>
@@ -302,11 +300,11 @@ export function DiagnosticsPanel() {
                   : t("已安装 · PATH 待配置", "Installed · PATH setup needed")}
               </p>
             </div>
-            <button type="button" className="btn sm" disabled={busy || !data} onClick={() => void install("cli")}>
+            <Button variant={cliInPath ? "secondary" : "primary"} size="sm" loading={installing === "cli" || installing === "setup-cli"} disabled={busy || !data} onClick={() => void install("cli")}>
               {installing === "cli" || installing === "setup-cli" ? t("正在配置…", "Configuring…")
                 : !data?.match ? t("安装 / 更新 CLI", "Install / Update CLI")
                 : !cliInPath ? t("自动配置 PATH", "Configure PATH automatically") : t("更新 CLI", "Update CLI")}
-            </button>
+            </Button>
           </div>
         </section>
 
@@ -335,25 +333,25 @@ export function DiagnosticsPanel() {
             <code className="ai-universal-path">{universalSkill?.path || "~/.agents/skills/wingsh/SKILL.md"}</code>
             <div className="ai-universal-actions">
               {!universalSkill?.current && (
-                <button type="button" className="btn sm" disabled={busy || !data || universalSkill?.status === "error"} onClick={installUniversalSkill}>
+                <Button size="sm" disabled={busy || !data || universalSkill?.status === "error"} onClick={installUniversalSkill}>
                   {universalNeedsReview ? t("查看更新", "Review update")
                     : universalSkill?.status === "update" ? t("更新", "Update")
                     : t("安装到全局共享目录", "Install globally")}
-                </button>
+                </Button>
               )}
               {(universalSkill?.current || universalSkill?.status === "update" || rowErrors.universal?.action === "remove") && (
-                <button type="button" className="btn plain sm danger" disabled={busy}
+                <Button variant="plain-danger" size="sm" disabled={busy}
                   aria-label={t("卸载全局 WingSH Skill", "Uninstall global WingSH Skill")}
-                  onClick={() => void preview("universal", "remove")}>{rowErrors.universal?.action === "remove" ? t("重试卸载", "Retry uninstall") : t("卸载", "Uninstall")}</button>
+                  onClick={() => void preview("universal", "remove")}>{rowErrors.universal?.action === "remove" ? t("重试卸载", "Retry uninstall") : t("卸载", "Uninstall")}</Button>
               )}
             </div>
             <div className="ai-universal-help">
-              <p className="footnote">{t("大多数支持 Skill 的 AI 工具可读取此目录，部分工具需要安装到专属目录。", "Most AI tools with Skill support can read this directory; some require their own directory.")}</p>
+              <p className="footnote">{t("多个工具共用一份 Skill。工具读不到时，再安装到下方的专属目录。", "Share one Skill across tools. If a tool cannot read it, use its own directory below.")}</p>
               {universalSkill?.current && (
-                <button type="button" className="link-btn" disabled={busy}
+                <LinkButton disabled={busy}
                   onClick={() => void copyText(globalSkillTestPrompt, message("已复制全局 Skill 验证指令", "Copied global Skill verification prompt"))}>
                   <Icon name="copy" className="sm" />{t("复制验证指令给 AI", "Copy verification prompt for AI")}
-                </button>
+                </LinkButton>
               )}
             </div>
             {universalError && <p className="msg-error" role="alert">{explainError(universalError)}</p>}
@@ -370,16 +368,16 @@ export function DiagnosticsPanel() {
             </div>
             <div className="ai-batch-actions">
               {pendingDetectedIds.length > 0 && (
-                <button type="button" className="link-btn ai-group-action" disabled={busy} onClick={toggleAllPending}>
+                <LinkButton disabled={busy} onClick={toggleAllPending}>
                   {allPendingSelected
                     ? t("取消全选", "Deselect all")
                     : t("全选未安装（{count}）", "Select uninstalled ({count})", { count: pendingDetectedIds.length })}
-                </button>
+                </LinkButton>
               )}
               {selectedCount > 0 && !onlyRetry && !installing ? (
-                <button type="button" className="btn primary sm" disabled={busy} onClick={() => void configure(activeSelected)}>
+                <Button variant={cliInPath ? "primary" : "secondary"} size="sm" disabled={busy} onClick={() => void configure(activeSelected)}>
                   {t("安装到所选工具（{count}）", "Install to selected ({count})", { count: selectedCount })}
-                </button>
+                </Button>
               ) : (!onlyRetry || installing) && batchStatus && (
                 <span className="ai-group-label" role="status">{batchStatus}</span>
               )}
@@ -394,8 +392,7 @@ export function DiagnosticsPanel() {
 
               {otherTools.length > 0 && (
                 <div className="inset-group ai-other-tools">
-                  <button
-                    type="button"
+                  <ButtonBase
                     className="ai-collapse-head"
                     aria-expanded={showOthers}
                     aria-controls="ai-other-tools-list"
@@ -416,7 +413,7 @@ export function DiagnosticsPanel() {
                       </span>
                     </span>
                     <span className="ai-collapse-hint">{showOthers ? t("收起", "Hide") : t("展开", "Show")}</span>
-                  </button>
+                  </ButtonBase>
                   <div id="ai-other-tools-list" hidden={!showOthers} className="ai-collapse-body">
                     <div className="ai-tool-list">
                       {otherTools.map(([id, skill]) => renderToolRow(id, skill))}
@@ -439,9 +436,9 @@ export function DiagnosticsPanel() {
           ) : null}
           <div className="ai-custom-install">
             <span className="footnote">{t("没有你的工具？", "Don't see your tool?")}</span>
-            <button type="button" className="link-btn" disabled={busy || copyingTarget === "generic"} onClick={() => void copySkillSetup("generic", t("当前 AI 工具", "this AI tool"))}>
+            <LinkButton loading={copyingTarget === "generic"} disabled={busy || !!copyingTarget} onClick={() => void copySkillSetup("generic", t("当前 AI 工具", "this AI tool"))}>
               {copyingTarget === "generic" ? t("正在准备…", "Preparing…") : t("复制给 AI 安装", "Copy setup for AI")}
-            </button>
+            </LinkButton>
           </div>
         </section>
 
@@ -453,15 +450,14 @@ export function DiagnosticsPanel() {
                 {canTest && <p className="inset-sub">{t("在对应项目目录打开已配置的 AI，再发送下面指令。", "Open a configured AI in your project directory, then send the prompt below.")}</p>}
               </div>
               {canTest && (
-                <button
-                  type="button"
-                  className="btn sm"
+                <Button
+                  size="sm"
                   disabled={busy || Boolean(error)}
                   onClick={() => void copyText(testPrompt(`\`${cliCommand} status\``), message("已复制给 AI 助手的接入指令", "Copied AI connection test prompt"))}
                 >
                   <Icon name="copy" className="sm" />
                   {t("复制给 AI 的测试指令", "Copy test prompt for AI")}
-                </button>
+                </Button>
               )}
             </div>
             {canTest ? (
@@ -476,8 +472,7 @@ export function DiagnosticsPanel() {
         </section>
 
         <section className="inset-group ai-setup-diag" aria-label={t("组件与诊断", "Components & diagnostics")}>
-          <button
-            type="button"
+          <ButtonBase
             className="ai-collapse-head ai-diag-toggle"
             aria-expanded={showDiagnostics}
             aria-controls="ai-setup-diagnostics"
@@ -496,14 +491,14 @@ export function DiagnosticsPanel() {
                 })}
               </span>
             )}
-          </button>
+          </ButtonBase>
 
           <div id="ai-setup-diagnostics" hidden={!showDiagnostics} className="ai-collapse-body">
             {data && (
               <>
                 <div className="inset-row">
                   <span className="muted">{t("CLI 路径", "CLI path")}</span>
-                  <code style={{ fontSize: "11.5px", overflowWrap: "anywhere" }}>
+                  <code style={{ fontSize: "var(--text-small)", overflowWrap: "anywhere" }}>
                     {data.cli_path || t("未安装到 PATH", "Not found in PATH")}
                   </code>
                 </div>
@@ -521,7 +516,7 @@ export function DiagnosticsPanel() {
                 </div>
                 <div className="inset-row">
                   <span className="muted">{t("版本", "Version")}</span>
-                  <span className="mono" style={{ fontSize: "12px" }}>
+                  <span className="mono" style={{ fontSize: "var(--text-small)" }}>
                     {data.match
                       ? t("{ver} · 协议 {proto}（一致）", "{ver} · Protocol {proto} (matched)", {
                           ver: data.desktop.app_version,
@@ -535,7 +530,7 @@ export function DiagnosticsPanel() {
                 </div>
                 <div className="inset-row">
                   <span className="muted">{t("本地数据目录", "Local data directory")}</span>
-                  <code style={{ fontSize: "11.5px", overflowWrap: "anywhere" }}>
+                  <code style={{ fontSize: "var(--text-small)", overflowWrap: "anywhere" }}>
                     {data.data_dir}
                   </code>
                 </div>
@@ -544,14 +539,13 @@ export function DiagnosticsPanel() {
                   <div className="inset-block">
                     <div className="ai-diag-inline-head">
                       <strong>{t("命令行 PATH 尚未验证", "Shell PATH not verified")}</strong>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        disabled={Boolean(installing)}
+                      <Button
+                        size="sm"
+                        loading={installing === "cli"} disabled={Boolean(installing)}
                         onClick={() => void install("cli")}
                       >
                         {installing === "cli" ? t("正在配置…", "Configuring…") : t("自动配置 PATH", "Configure PATH automatically")}
-                      </button>
+                      </Button>
                     </div>
                     {data.shell_error && (
                       <p className="footnote" style={{ overflowWrap: "anywhere" }}>
@@ -565,28 +559,26 @@ export function DiagnosticsPanel() {
                       </summary>
                       <div className="disclosure-body">
                         <p className="footnote">{t("以下命令只对当前终端生效。", "This command applies only to the current terminal.")}</p>
-                        <code style={{ display: "block", marginTop: "6px", overflowWrap: "anywhere" }}>{pathCommand}</code>
-                        <div className="inline-actions" style={{ marginTop: "8px" }}>
-                          <button
-                            type="button"
-                            className="btn sm"
+                        <code style={{ display: "block", marginTop: "var(--space-6)", overflowWrap: "anywhere" }}>{pathCommand}</code>
+                        <Toolbar layout="inline" style={{ marginTop: "var(--space-8)" }}>
+                          <Button
+                            size="sm"
                             onClick={() => void copyText(pathCommand, message("已复制 PATH 配置命令", "Copied PATH command"))}
                           >
                             <Icon name="copy" className="sm" />
                             {windowsPath
                               ? t("复制 PATH 命令（PowerShell）", "Copy PATH command (PowerShell)")
                               : t("复制 PATH 命令（zsh / bash）", "Copy PATH command (zsh / bash)")}
-                          </button>
+                          </Button>
                           {!windowsPath && (
-                            <button
-                              type="button"
-                              className="btn sm"
+                            <Button
+                              size="sm"
                               onClick={() => void copyText(fishPathCommand, message("已复制 fish PATH 配置命令", "Copied fish PATH command"))}
                             >
                               {t("复制 PATH 命令（fish）", "Copy PATH command (fish)")}
-                            </button>
+                            </Button>
                           )}
-                        </div>
+                        </Toolbar>
                       </div>
                     </details>
                   </div>
@@ -598,7 +590,7 @@ export function DiagnosticsPanel() {
                       <p>{translateBackendText(installed.notice, locale)}</p>
                       <code style={{ overflowWrap: "anywhere" }}>{installed.path}</code>
                       {installed.path_backups?.length ? (
-                        <details className="disclosure" style={{ marginTop: "6px" }}>
+                        <details className="disclosure" style={{ marginTop: "var(--space-6)" }}>
                           <summary>
                             <span>{t("原 PATH 配置备份", "Previous PATH configuration backups")}</span>
                             <Icon name="chevron" className="sm" />
@@ -623,19 +615,18 @@ export function DiagnosticsPanel() {
                 )}
 
                 <div className="inset-block ai-diag-footer">
-                  <div className="inline-actions">
-                    <button type="button" className="btn sm" disabled={Boolean(installing)} onClick={() => void install("cli")}>
+                  <Toolbar layout="inline">
+                    <Button size="sm" loading={installing === "cli"} disabled={Boolean(installing)} onClick={() => void install("cli")}>
                       {installing === "cli" ? t("正在安装…", "Installing…") : t("安装 / 更新 CLI", "Install / Update CLI")}
-                    </button>
-                  </div>
+                    </Button>
+                  </Toolbar>
 
-                  <button
-                    type="button"
-                    className="btn plain sm ai-build-toggle"
+                  <Button
+                    variant="plain" size="sm" className="ai-build-toggle"
                     onClick={() => setShowBuildIds((v) => !v)}
                   >
                     {showBuildIds ? t("收起构建标识", "Hide build IDs") : t("构建标识", "Build IDs")}
-                  </button>
+                  </Button>
                 </div>
 
                 {showBuildIds && (
@@ -667,11 +658,11 @@ export function DiagnosticsPanel() {
           {(review.error || rowErrors[review.id]) && <p className="msg-error" role="alert">{explainError(review.error || rowErrors[review.id].message)}</p>}
         </div>
         <div className="dialog-foot">
-          <button type="button" className="btn" disabled={Boolean(installing)} onClick={closeReview}>{t("取消", "Cancel")}</button>
-          {(review.error || rowErrors[review.id]?.message.includes("SKILL_CHANGED")) && <button type="button" className="btn" disabled={busy} onClick={() => void preview(review.id, review.action)}>{t("重新读取", "Refresh preview")}</button>}
-          <button type="button" className={`btn ${review.action === "remove" ? "danger" : "primary"}`} disabled={busy || !review.change || Boolean(review.error) || Boolean(rowErrors[review.id]?.message.includes("SKILL_CHANGED"))} onClick={async () => {
+          <Button disabled={Boolean(installing)} onClick={closeReview}>{t("取消", "Cancel")}</Button>
+          {(review.error || rowErrors[review.id]?.message.includes("SKILL_CHANGED")) && <Button disabled={busy} onClick={() => void preview(review.id, review.action)}>{t("重新读取", "Refresh preview")}</Button>}
+          <Button variant={review.action === "remove" ? "danger" : "primary"} loading={Boolean(installing)} disabled={busy || !review.change || Boolean(review.error) || Boolean(rowErrors[review.id]?.message.includes("SKILL_CHANGED"))} onClick={async () => {
             if (review.change && await applyChange(review.id, review.action, review.change.sha256)) closeReview();
-          }}>{installing ? t("正在处理…", "Working…") : review.action === "remove" ? t("确认卸载", "Uninstall") : t("确认更新", "Update")}</button>
+          }}>{installing ? t("正在处理…", "Working…") : review.action === "remove" ? t("确认卸载", "Uninstall") : t("确认更新", "Update")}</Button>
         </div>
       </Modal>}
     </section>

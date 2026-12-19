@@ -1,6 +1,8 @@
+import { SearchInput, Toolbar } from "../../shared/patterns";
+import { Button, ButtonBase, IconButton, LinkButton, Select } from "../../shared/ui/Controls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { desktopCall, errorText, type TerminalSession } from "../../api";
-import { EmptyState } from "../../shared/ui/EmptyState";
+import { EmptyState } from "../../shared/patterns/EmptyState";
 import { Icon } from "../../shared/ui/Icon";
 import {
   useCoreDataStore,
@@ -10,7 +12,7 @@ import {
 import { dateBucketLabel, groupByDateBucket } from "../../shared/lib/timeGroups";
 import { formatDateLocale, translateBackendText, useI18n, message, useMessageState } from "../../shared/i18n";
 import { TerminalReplay } from "./TerminalReplay";
-import type { SettingsTab } from "../settings/SettingsSheet";
+import type { SettingsTab } from "../../app/state/stores/overlayStore";
 
 export function TerminalHistoryTab({
   visible,
@@ -149,16 +151,15 @@ export function TerminalHistoryTab({
       hidden={!visible}
       aria-label={t("交互终端历史", "Terminal history")}
     >
-      <div className="history-topbar">
-        <div className="history-topbar-left">
-          <h1 className="page-title">{t("任务与回放", "Jobs & Replay")}</h1>
+      <Toolbar layout="header" className="history-topbar">
+        <Toolbar className="history-topbar-left">
+          <h1 className="sr-only">{t("任务与回放", "Jobs & Replay")}</h1>
           {switcher}
-        </div>
-        <div className="history-topbar-actions">
+        </Toolbar>
+        <Toolbar className="history-topbar-actions">
           {onOpenSettings && (
-            <button
-              type="button"
-              className="btn plain sm"
+            <Button
+              variant="plain" size="sm"
               onClick={() => onOpenSettings("logs")}
               title={t(
                 "前往通用设置调整输出日志与终端记录的保留天数及容量上限",
@@ -167,31 +168,29 @@ export function TerminalHistoryTab({
             >
               <Icon name="settings" className="sm" />
               <span>{t("日志保留设置", "Log retention")}</span>
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="btn plain sm"
+          <Button
+            variant="plain" size="sm"
             disabled={loading || busy}
             onClick={() => setLoadVersion((n) => n + 1)}
           >
             <Icon name="refresh" className="sm" />
             <span>{t("刷新历史", "Refresh")}</span>
-          </button>
-        </div>
-      </div>
+          </Button>
+        </Toolbar>
+      </Toolbar>
 
       {error && (
         <div className="global-alert error" role="alert">
           <span className="global-alert-text">{error}</span>
-          <button
-            type="button"
-            className="btn sm"
+          <Button
+            size="sm"
             disabled={loading || busy}
             onClick={() => void load()}
           >
             {t("重试列表", "Retry")}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -202,18 +201,15 @@ export function TerminalHistoryTab({
           aria-busy={loading}
         >
           <div className="terminal-history-filters">
-            <div className="sb-filter-box history-search-box">
-              <Icon name="search" className="sm" />
-              <input
-                aria-label={t("搜索已加载终端历史", "Search loaded terminal history")}
-                placeholder={t("搜索主机或地址…", "Search host or address…")}
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-              />
-            </div>
+            <SearchInput className="history-search-box"
+              aria-label={t("搜索已加载终端历史", "Search loaded terminal history")}
+              placeholder={t("搜索主机或地址…", "Search host or address…")}
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+            />
             <div className="terminal-history-scope">
-              <select
-                className="native-input history-select"
+              <Select
+                compact
                 aria-label={t("终端历史项目", "Terminal history workspace")}
                 title={t("全部项目（含已删除主机）", "All workspaces (including deleted hosts)")}
                 value={workspace}
@@ -230,9 +226,9 @@ export function TerminalHistoryTab({
                   </option>
                 ))}
                 {workspace && !selectedWorkspace && <option value={workspace}>{t("项目已删除", "Deleted project")}</option>}
-              </select>
-              <select
-                className="native-input history-select"
+              </Select>
+              <Select
+                compact
                 aria-label={t("终端历史主机", "Terminal history host")}
                 value={host}
                 disabled={busy}
@@ -244,12 +240,11 @@ export function TerminalHistoryTab({
                     {h.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             {hasActiveFilter && (
-              <button
-                type="button"
-                className="link-btn subtle history-reset-btn"
+              <LinkButton
+                tone="subtle" className="history-reset-btn"
                 disabled={busy}
                 onClick={() => {
                   setKeyword("");
@@ -258,7 +253,7 @@ export function TerminalHistoryTab({
                 }}
               >
                 {t("重置筛选", "Reset filters")}
-              </button>
+              </LinkButton>
             )}
           </div>
           <div className="md-list-scroll">
@@ -275,8 +270,7 @@ export function TerminalHistoryTab({
                           ? "failed"
                           : "";
                     return (
-                      <button
-                        type="button"
+                      <ButtonBase
                         key={v.terminal.id}
                         className={`feed-item ${selectedID === v.terminal.id ? "active" : ""}`}
                         aria-pressed={selectedID === v.terminal.id}
@@ -304,7 +298,7 @@ export function TerminalHistoryTab({
                             {timeRange.format(new Date(v.terminal.created_at))}
                           </time>
                         </div>
-                      </button>
+                      </ButtonBase>
                     );
                   })}
                 </div>
@@ -326,15 +320,14 @@ export function TerminalHistoryTab({
               </div>
             )}
             {cursor && (
-              <button
-                type="button"
-                className="btn sm"
-                style={{ margin: "6px" }}
+              <Button
+                size="sm"
+                style={{ margin: "var(--space-6)" }}
                 disabled={loading || busy}
                 onClick={() => void load(cursor)}
               >
                 {t("加载更多终端", "Load more")}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -355,15 +348,14 @@ export function TerminalHistoryTab({
                   )}
                 </div>
                 <div className="terminal-history-actions">
-                  <button type="button" className="btn plain sm"
+                  <Button variant="plain" size="sm"
                     aria-expanded={detailsID === selected.terminal.id}
                     onClick={() => setDetailsID(detailsID === selected.terminal.id ? "" : selected.terminal.id)}>
                     {t("会话详情", "Session details")}
                     <Icon name={detailsID === selected.terminal.id ? "chevronDown" : "chevron"} className="sm" />
-                  </button>
-                  <button
-                    type="button"
-                    className="tb-icon terminal-history-delete"
+                  </Button>
+                  <IconButton
+                    tone="danger"
                     aria-label={t("删除终端历史…", "Delete history…")}
                     disabled={busy || selected.terminal.state !== "closed"}
                     title={
@@ -377,7 +369,7 @@ export function TerminalHistoryTab({
                     onClick={() => setConfirm((v) => !v)}
                   >
                     <Icon name="trash" />
-                  </button>
+                  </IconButton>
                 </div>
                 <div className="terminal-history-summary">
                   <code>{selected.user}@{selected.address}:{selected.port}</code>
@@ -397,24 +389,22 @@ export function TerminalHistoryTab({
                       "Permanently delete this session's metadata and saved output. This cannot be undone.",
                     )}
                   </p>
-                  <div className="inline-actions" style={{ marginTop: "8px" }}>
-                    <button
-                      type="button"
-                      className="btn sm danger"
+                  <Toolbar layout="inline" style={{ marginTop: "var(--space-8)" }}>
+                    <Button
+                      variant="danger" size="sm"
                       disabled={busy}
                       onClick={() => void purge()}
                     >
                       {t("确认删除终端历史", "Delete terminal history")}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn sm"
+                    </Button>
+                    <Button
+                      size="sm"
                       disabled={busy}
                       onClick={() => setConfirm(false)}
                     >
                       {t("取消", "Cancel")}
-                    </button>
-                  </div>
+                    </Button>
+                  </Toolbar>
                 </div>
               )}
 
@@ -429,11 +419,11 @@ export function TerminalHistoryTab({
                     : selected.terminal.state === "closed" ? t("未确认", "Unconfirmed") : t("仍在运行", "Still running")}</dd>
                   <dt>{t("终端 ID", "Terminal ID")}</dt>
                   <dd>
-                    <button type="button" className="link-btn subtle mono"
+                    <LinkButton tone="subtle" className="mono"
                       title={t("点击复制：{id}", "Click to copy: {id}", { id: selected.terminal.id })}
                       onClick={() => void copyText(selected.terminal.id, message("已复制终端 ID", "Copied terminal ID"))}>
                       {selected.terminal.id}<Icon name="copy" className="sm" />
-                    </button>
+                    </LinkButton>
                   </dd>
                 </dl>
               )}

@@ -1,30 +1,18 @@
+.mapping-scope { width: auto; max-width: min(100%, 180px); }
 /* ==================== MAPPINGS TAB ==================== */
 .pv-mappings-wrap {
   max-width: 1120px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-.pv-mappings-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.pv-mappings-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  gap: var(--space-14);
 }
 .pv-mappings-empty {
-  padding: 36px 24px;
+  padding: var(--space-40) var(--space-24);
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-6);
 }
 .pv-mappings-empty p {
   margin: 0;
@@ -33,12 +21,12 @@
   overflow: hidden;
 }
 .pv-map-item {
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
   border-bottom: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  transition: background 110ms var(--ease);
+  gap: var(--space-8);
+  transition: background var(--motion-quick) var(--ease);
 }
 .pv-map-item:last-child {
   border-bottom: 0;
@@ -50,39 +38,39 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
   min-width: 0;
 }
 .pv-map-head-left {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: var(--space-6) var(--space-8);
   min-width: 0;
   flex: 1;
 }
 .pv-cat-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
+  gap: var(--space-6);
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
   color: var(--ink);
   white-space: nowrap;
 }
 .pv-alias-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   max-width: 100%;
-  padding: 2px 7px;
-  border-radius: 6px;
+  padding: var(--space-2) var(--space-8);
+  border-radius: var(--r-sm);
   border: 0;
   background: var(--accent-soft);
   color: var(--pv-cyan);
-  font-size: 11.5px;
+  font-size: var(--text-small);
   cursor: pointer;
-  transition: filter 100ms var(--ease);
+  transition: filter var(--motion-quick) var(--ease);
 }
 .pv-alias-chip:hover {
   filter: brightness(0.94);
@@ -95,15 +83,15 @@
 }
 .pv-alias-copy {
   font-family: inherit;
-  font-size: 10px;
+  font-size: var(--text-small);
   opacity: 0.72;
   white-space: nowrap;
   flex: none;
 }
 .pv-scope-tag {
-  font-size: 10.5px;
-  padding: 1px 6px;
-  border-radius: 4px;
+  font-size: var(--text-small);
+  padding: var(--space-1) var(--space-6);
+  border-radius: var(--r-xs);
   background: var(--bg-seg);
   color: var(--ink-2);
   white-space: nowrap;
@@ -113,7 +101,7 @@
   color: var(--warn);
 }
 .pv-hosts-inline {
-  font-size: 11.5px;
+  font-size: var(--text-small);
   color: var(--ink-2);
   max-width: 180px;
   overflow: hidden;
@@ -122,11 +110,11 @@
 }
 .pv-meta-sep {
   color: var(--ink-4);
-  font-size: 11px;
+  font-size: var(--text-small);
   user-select: none;
 }
 .pv-engine-tag {
-  font-size: 11px;
+  font-size: var(--text-small);
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -136,24 +124,19 @@
 .pv-map-head-right {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-10);
   flex: none;
 }
 .pv-map-counts {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
+  gap: var(--space-8);
+  font-size: var(--text-small);
   color: var(--ink-2);
   white-space: nowrap;
 }
 .pv-reveal-toggle {
   min-width: 70px;
-}
-.pv-reveal-toggle.active {
-  border-color: var(--warn);
-  color: var(--warn);
-  background: var(--warn-soft);
 }
 .pv-ctx-box {
   border: 1px solid var(--line);
@@ -165,16 +148,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 4px 10px;
+  gap: var(--space-10);
+  padding: var(--space-4) var(--space-10);
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
+  font-size: var(--text-small);
   color: var(--ink-3);
 }
 .pv-ctx-meta-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   min-width: 0;
   overflow: hidden;
 }
@@ -184,8 +167,8 @@
 }
 .pv-ctx-code {
   display: block;
-  padding: 7px 10px;
-  font-size: 12px;
+  padding: var(--space-8) var(--space-10);
+  font-size: var(--text-small);
   line-height: 1.5;
   color: var(--ink);
   overflow-x: auto;
@@ -194,12 +177,12 @@
 }
 .pv-ctx-code mark {
   display: inline-block;
-  padding: 0 5px;
-  margin: 0 1px;
-  border-radius: 4px;
+  padding: 0 var(--space-6);
+  margin: 0 var(--space-1);
+  border-radius: var(--r-xs);
   background: var(--warn-soft);
   color: var(--warn);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   white-space: nowrap;
 }
 .pv-ctx-code mark.is-revealed {
@@ -210,32 +193,32 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  font-size: 11.5px;
+  gap: var(--space-10);
+  font-size: var(--text-small);
   color: var(--ink-3);
-  padding: 1px 2px 0;
+  padding: var(--space-1) var(--space-2) 0;
 }
 .pv-reveal-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 7px 10px;
+  gap: var(--space-8) var(--space-12);
+  padding: var(--space-8) var(--space-10);
   border-radius: var(--r-sm);
   background: var(--warn-soft);
-  border: 1px solid var(--warn-bd, rgba(217, 119, 6, 0.25));
+  border: 1px solid var(--warn-bd);
 }
 .pv-reveal-strip-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   min-width: 0;
   flex: 1 1 240px;
 }
 .pv-reveal-label {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
   color: var(--warn);
   white-space: nowrap;
   flex: none;
@@ -243,11 +226,11 @@
 .pv-reveal-strip-right {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   flex: none;
 }
 .pv-reveal-val {
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--ink);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -259,7 +242,7 @@
   .pv-map-head {
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: var(--space-8);
   }
   .pv-map-head-right {
     width: 100%;
@@ -273,7 +256,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-10);
 }
 
 .pv-rules-embedded {

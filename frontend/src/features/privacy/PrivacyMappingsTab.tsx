@@ -1,3 +1,5 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, ButtonBase, Input, LinkButton, Select } from "../../shared/ui/Controls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   desktopCall,
@@ -56,7 +58,8 @@ export function PrivacyMappingsTab({
   const [categoryFilter, setCategoryFilter] = useState("");
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<PrivacyMappingPage | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [pendingLoad, setPendingLoad] = useState<"background" | "refresh" | "previous" | "next" | null>(null);
+  const loading = pendingLoad !== null;
   const [error, setError] = useState("");
 
   // Revealed original values live strictly in ephemeral component state,
@@ -83,6 +86,7 @@ export function PrivacyMappingsTab({
 
   useEffect(() => {
     reqSeqRef.current++;
+    setPendingLoad(null);
     clearAllReveals();
     setPage(null);
     setOffset(0);
@@ -121,7 +125,7 @@ export function PrivacyMappingsTab({
   const load = useCallback(async () => {
     if (!visible) return;
     const seq = ++reqSeqRef.current;
-    setLoading(true);
+    setPendingLoad(action => action ?? "background");
     setError("");
     try {
       const res = await desktopCall("PrivacyMappings", {
@@ -152,7 +156,7 @@ export function PrivacyMappingsTab({
     } catch (e) {
       if (seq === reqSeqRef.current) setError(errorText(e));
     } finally {
-      if (seq === reqSeqRef.current) setLoading(false);
+      if (seq === reqSeqRef.current) setPendingLoad(null);
     }
   }, [visible, aliasFilter, hostFilter, categoryFilter, offset, processId, statsGeneration, mappingEpoch, clearAllReveals]);
 
@@ -256,15 +260,15 @@ export function PrivacyMappingsTab({
   const total = page?.total ?? 0;
 
   return (
-    <div className="pv-mappings-wrap">
-      <div className="pv-mappings-toolbar">
-        <div className="pv-mappings-filters">
-          <input className="native-input" aria-label={t("按完整代号查找", "Find exact alias")} placeholder={t("粘贴完整代号", "Paste full alias")} value={aliasFilter} onChange={(e) => {
+    <div className="pv-mappings-wrap" aria-busy={loading}>
+      <Toolbar layout="split" className="pv-mappings-toolbar">
+        <Toolbar className="pv-mappings-filters">
+          <Input aria-label={t("按完整代号查找", "Find exact alias")} placeholder={t("粘贴完整代号", "Paste full alias")} value={aliasFilter} onChange={(e) => {
             setAliasFilter(e.target.value.trim()); setOffset(0); clearAllReveals();
           }} />
 
-          <select
-            className="native-input history-select"
+          <Select
+            compact className="mapping-scope"
             aria-label={t("按主机筛选替换明细", "Filter alias mappings by host")}
             value={hostFilter}
             onChange={(e) => onChangeHost(e.target.value)}
@@ -275,9 +279,9 @@ export function PrivacyMappingsTab({
                 {h.name}
               </option>
             ))}
-          </select>
-          <select
-            className="native-input history-select"
+          </Select>
+          <Select
+            compact className="mapping-scope"
             aria-label={t(
               "按类别筛选替换明细",
               "Filter alias mappings by category",
@@ -291,16 +295,18 @@ export function PrivacyMappingsTab({
                 {c.label}
               </option>
             ))}
-          </select>
-          <button
-            type="button"
-            className="btn sm"
-            disabled={loading}
-            onClick={() => void load()}
+          </Select>
+          <Button
+            size="sm"
+            loading={pendingLoad === "refresh"} disabled={loading}
+            onClick={() => {
+              setPendingLoad("refresh");
+              void load();
+            }}
           >
-            {loading ? t("读取中…", "Loading…") : t("刷新", "Refresh")}
-          </button>
-        </div>
+            {pendingLoad === "refresh" ? t("读取中…", "Loading…") : t("刷新", "Refresh")}
+          </Button>
+        </Toolbar>
 
         <span className="footnote">
           {t(
@@ -313,17 +319,16 @@ export function PrivacyMappingsTab({
           {onOpenRules && (
             <>
               {" · "}
-              <button
-                type="button"
-                className="link-btn subtle"
+              <LinkButton
+                tone="subtle"
                 onClick={onOpenRules}
               >
                 {t("调整过期时长", "Adjust TTL")}
-              </button>
+              </LinkButton>
             </>
           )}
         </span>
-      </div>
+      </Toolbar>
 
       {error && (
         <div className="msg-error" role="alert">
@@ -409,8 +414,7 @@ export function PrivacyMappingsTab({
                       <i className="pv-dot" style={{ background: cat.color }} />
                       {cat.label}
                     </span>
-                    <button
-                      type="button"
+                    <ButtonBase
                       className="pv-alias-chip mono"
                       title={t(
                         "点击复制安全代号：{alias}",
@@ -423,7 +427,7 @@ export function PrivacyMappingsTab({
                       <span className="pv-alias-copy">
                         {isCopied ? t("已复制", "Copied") : t("复制", "Copy")}
                       </span>
-                    </button>
+                    </ButtonBase>
                     <span
                       className={`pv-scope-tag ${item.restricted ? "restricted" : ""}`}
                     >
@@ -456,9 +460,8 @@ export function PrivacyMappingsTab({
                       </span>
                     </span>
                     {canAllow && (
-                      <button
-                        type="button"
-                        className="btn sm"
+                      <Button
+                        size="sm"
                         disabled={allowBusy}
                         title={t(
                           "仅支持对个人隐私（PII）与网络/主机类别的误报加入例外，不豁免凭据与自定义敏感词",
@@ -474,27 +477,25 @@ export function PrivacyMappingsTab({
                         }}
                       >
                         {t("加入例外…", "Allowlist…")}
-                      </button>
+                      </Button>
                     )}
                     {shown ? (
-                      <button
-                        type="button"
-                        className="btn sm pv-reveal-toggle active"
+                      <Button
+                        size="sm" variant="warn" className="pv-reveal-toggle"
                         onClick={() => hideAlias(item.alias)}
                       >
                         {t("隐藏原值", "Hide original")}
-                      </button>
+                      </Button>
                     ) : (
-                      <button
-                        type="button"
-                        className="btn sm pv-reveal-toggle"
-                        disabled={Boolean(revealBusy)}
+                      <Button
+                        size="sm" className="pv-reveal-toggle"
+                        loading={isRevealing} disabled={Boolean(revealBusy)}
                         onClick={() => void revealAlias(item.alias)}
                       >
                         {isRevealing
                           ? t("读取中…", "Loading…")
                           : t("查看原值", "Reveal")}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -510,7 +511,7 @@ export function PrivacyMappingsTab({
                           </>
                         )}
                         <span>{channelLabel(item.context.channel)}</span>
-                        {item.context.channel === "job_output" && item.context.source_id && hosts.some((host) => host.id === item.context?.host_id) && <button type="button" className="link-btn" onClick={() => openHostTasks(item.context!.host_id, item.context!.source_id)}>{t("查看来源任务", "View source job")}</button>}
+                        {item.context.channel === "job_output" && item.context.source_id && hosts.some((host) => host.id === item.context?.host_id) && <LinkButton onClick={() => openHostTasks(item.context!.host_id, item.context!.source_id)}>{t("查看来源任务", "View source job")}</LinkButton>}
                       </div>
                       <span className="num pv-ctx-time">
                         {formatShortTime(item.last_seen_at)}
@@ -551,21 +552,20 @@ export function PrivacyMappingsTab({
                         {t("{n} 字节", "{n} B", { n: shown.length })}
                         {shown.truncated ? t("（已截断）", " (truncated)") : ""}
                       </span>
-                      <button
-                        type="button"
-                        className="btn sm"
+                      <Button
+                        size="sm"
                         onClick={() => hideAlias(item.alias)}
                       >
                         {t("隐藏", "Hide")}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
 
                 {allowConfirmAlias === item.alias &&
                   canAllow && (
-                    <div className="msg-notice" role="status" style={{ marginTop: "8px", marginBottom: 0 }}>
-                      <div style={{ marginBottom: "6px" }}>
+                    <div className="msg-notice" role="status" style={{ marginTop: "var(--space-8)", marginBottom: 0 }}>
+                      <div style={{ marginBottom: "var(--space-6)" }}>
                         {isEn ? (
                           <>
                             Add the original value for{" "}
@@ -581,9 +581,9 @@ export function PrivacyMappingsTab({
                           </>
                         )}
                       </div>
-                      <div className="inline-actions" style={{ flexWrap: "wrap" }}>
-                        <select
-                          className="native-input history-select"
+                      <Toolbar layout="inline">
+                        <Select
+                          compact className="mapping-scope"
                           aria-label={t("例外生效范围", "Allowlist scope")}
                           value={allowScopeHostId}
                           disabled={allowBusy}
@@ -596,11 +596,10 @@ export function PrivacyMappingsTab({
                               })}
                             </option>
                           ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="btn sm primary"
-                          disabled={allowBusy || !observedHosts.some((host) => host.id === allowScopeHostId)}
+                        </Select>
+                        <Button
+                          variant="primary" size="sm"
+                          loading={allowBusy} disabled={!observedHosts.some((host) => host.id === allowScopeHostId)}
                           onClick={() =>
                             void addAllowFromAlias(item.alias, allowScopeHostId)
                           }
@@ -608,16 +607,15 @@ export function PrivacyMappingsTab({
                           {allowBusy
                             ? t("保存中…", "Saving…")
                             : t("确认加入例外", "Add to allowlist")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn sm"
+                        </Button>
+                        <Button
+                          size="sm"
                           disabled={allowBusy}
                           onClick={() => setAllowConfirmAlias("")}
                         >
                           {t("取消", "Cancel")}
-                        </button>
-                      </div>
+                        </Button>
+                      </Toolbar>
                     </div>
                   )}
 
@@ -645,30 +643,32 @@ export function PrivacyMappingsTab({
               },
             )}
           </span>
-          <div className="inline-actions">
-            <button
-              type="button"
-              className="btn sm"
+          <Toolbar layout="inline">
+            <Button
+              size="sm"
+              loading={pendingLoad === "previous"}
               disabled={loading || offset === 0}
               onClick={() => {
+                setPendingLoad("previous");
                 clearAllReveals();
                 setOffset((o) => Math.max(0, o - PAGE_SIZE));
               }}
             >
               {t("上一页", "Previous")}
-            </button>
-            <button
-              type="button"
-              className="btn sm"
+            </Button>
+            <Button
+              size="sm"
+              loading={pendingLoad === "next"}
               disabled={loading || !page?.has_more}
               onClick={() => {
+                setPendingLoad("next");
                 clearAllReveals();
                 setOffset((o) => o + PAGE_SIZE);
               }}
             >
               {t("下一页", "Next")}
-            </button>
-          </div>
+            </Button>
+          </Toolbar>
         </div>
       )}
     </div>

@@ -1,10 +1,11 @@
+import { Button } from "../../shared/ui/Controls";
 import { useState } from "react";
 import { desktopCall, errorText, labels } from "../../api";
 import type { protocol_KubeBinding as Binding } from "../../api/desktopContract";
 import { useCoreActions, useCoreDataStore } from "../../app/state/coreStore";
 import { useNavigationStore } from "../../app/state/tabsStore";
 import { ActionMenu } from "../../shared/ui/ActionMenu";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 import { useI18n } from "../../shared/i18n";
 
 export function KubeConnection({ binding: b }: { binding: Binding }) {
@@ -93,13 +94,13 @@ export function KubeConnection({ binding: b }: { binding: Binding }) {
             )}
           </div>
           <div className="dialog-foot">
-            <button className="btn" disabled={busy} onClick={close}>
+            <Button disabled={busy} onClick={close}>
               {view === "remove" ? t("取消", "Cancel") : t("关闭", "Close")}
-            </button>
+            </Button>
             {view === "remove" && (
-              <button className="btn danger" disabled={busy} onClick={() => void unbind()}>
+              <Button variant="danger" disabled={busy} onClick={() => void unbind()}>
                 {t("确认移除", "Confirm removal")}
-              </button>
+              </Button>
             )}
           </div>
         </Modal>

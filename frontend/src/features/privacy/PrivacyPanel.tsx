@@ -1,3 +1,5 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, Checkbox, Input, LinkButton, Segment, SegmentedControl, Select } from "../../shared/ui/Controls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { desktopCall, errorText, type Host } from "../../api";
 import { useDirtyGuard } from "../../app/state/stores/dirtyGuardStore";
@@ -56,7 +58,8 @@ export function PrivacyPanel({
   const generation = useRef(0);
   const [model, setModel] = useState<ModelStatus>();
   const [modelError, setModelError] = useState("");
-  const [installBusy, setInstallBusy] = useState(false);
+  const [installSource, setInstallSource] = useState<"download" | "save" | null>(null);
+  const installBusy = installSource !== null;
   const [autoEnableAfterInstall, setAutoEnableAfterInstall] = useState(false);
   const [modelRefresh, setModelRefresh] = useState(0);
   const autoEnableRef = useRef(false);
@@ -188,10 +191,10 @@ export function PrivacyPanel({
 
   commitSaveRef.current = commitSave;
 
-  const startInstall = (autoEnable = false) => {
+  const startInstall = (autoEnable = false, source: "download" | "save" = "download") => {
     setConfirmReinstall(false);
     setConfirmUnreadySave(false);
-    setInstallBusy(true);
+    setInstallSource(source);
     setModelError("");
     if (autoEnable) setAutoEnableAfterInstall(true);
     void desktopCall("InstallPrivacyModel")
@@ -211,7 +214,7 @@ export function PrivacyPanel({
         setAutoEnableAfterInstall(false);
         setModelError(errorText(e));
       })
-      .finally(() => setInstallBusy(false));
+      .finally(() => setInstallSource(null));
   };
 
   const handleSaveClick = () => {
@@ -223,7 +226,7 @@ export function PrivacyPanel({
         return;
       }
       if (model && model.state !== "unsupported") {
-        startInstall(true);
+        startInstall(true, "save");
         return;
       }
       if (!confirmUnreadySave) {
@@ -286,18 +289,16 @@ export function PrivacyPanel({
                     "Failed to load global privacy settings. Please retry.",
                   )}
             </p>
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="btn"
-                disabled={busy}
+            <Toolbar layout="inline">
+              <Button
+                loading={busy}
                 onClick={() => void load()}
               >
                 {busy
                   ? t("读取设置中…", "Loading settings…")
                   : t("重试读取隐私设置", "Retry loading privacy settings")}
-              </button>
-            </div>
+              </Button>
+            </Toolbar>
           </div>
         </div>
       ) : (
@@ -306,8 +307,7 @@ export function PrivacyPanel({
           <div className="inset-group">
             <div className="inset-row">
               <span className="field-label">{t("脱敏模式", "Redaction mode")}</span>
-              <div
-                className="seg"
+              <SegmentedControl
                 role="radiogroup"
                 aria-label={t("脱敏模式", "Redaction mode")}
               >
@@ -318,18 +318,16 @@ export function PrivacyPanel({
                     ["rules+model", t("规则 + 本地模型", "Rules + Local model")],
                   ] as const
                 ).map(([val, label]) => (
-                  <button
+                  <Segment
                     key={val}
-                    type="button"
                     role="radio"
                     aria-checked={config.mode === val}
-                    className={config.mode === val ? "active" : ""}
                     onClick={() => update({ mode: val })}
                   >
                     {label}
-                  </button>
+                  </Segment>
                 ))}
-              </div>
+              </SegmentedControl>
             </div>
 
             <div className="inset-block">
@@ -338,7 +336,7 @@ export function PrivacyPanel({
                   display: "flex",
                   alignItems: "flex-start",
                   justifyContent: "space-between",
-                  gap: "10px",
+                  gap: "var(--space-10)",
                   flexWrap: "wrap",
                   minWidth: 0,
                 }}
@@ -347,7 +345,7 @@ export function PrivacyPanel({
                   style={{
                     display: "flex",
                     alignItems: "flex-start",
-                    gap: "8px",
+                    gap: "var(--space-8)",
                     flex: "1 1 200px",
                     minWidth: 0,
                     maxWidth: "100%",
@@ -355,20 +353,20 @@ export function PrivacyPanel({
                 >
                   <span
                     className={`sdot ${dotState}`}
-                    style={{ marginTop: "6px" }}
+                    style={{ marginTop: "var(--space-6)" }}
                     aria-hidden="true"
                   />
                   <div
                     style={{
                       display: "flex",
                       flexDirection: "column",
-                      gap: "2px",
+                      gap: "var(--space-2)",
                       minWidth: 0,
                       maxWidth: "100%",
                       overflow: "hidden",
                     }}
                   >
-                    <strong style={{ fontSize: "12.5px" }}>
+                    <strong style={{ fontSize: "var(--text-body)" }}>
                       AstrLink Guard 0.1.3
                     </strong>
                     <span
@@ -428,31 +426,29 @@ export function PrivacyPanel({
                   </div>
                 </div>
 
-                <div className="inline-actions" style={{ flex: "none" }}>
+                <Toolbar layout="inline" style={{ flex: "none" }}>
                   {model && modelReadyOrInstalled ? (
                     <>
-                      <button
-                        type="button"
-                        className="btn sm"
+                      <Button
+                        size="sm"
                         disabled={installBusy}
                         onClick={() => setModelRefresh((v) => v + 1)}
                       >
                         {t("刷新", "Refresh")}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn sm"
+                      </Button>
+                      <Button
+                        size="sm"
                         disabled={installBusy}
                         onClick={() => setConfirmReinstall((v) => !v)}
                       >
                         {t("重新下载", "Redownload")}
-                      </button>
+                      </Button>
                     </>
                   ) : (
                     <>
-                      <button
-                        type="button"
-                        className={`btn sm ${config.mode === "rules+model" ? "primary" : ""}`}
+                      <Button
+                        size="sm" variant={config.mode === "rules+model" ? "primary" : "secondary"}
+                        loading={installSource === "download"}
                         disabled={
                           installBusy ||
                           !model ||
@@ -465,7 +461,7 @@ export function PrivacyPanel({
                           )
                         }
                       >
-                        {installBusy
+                        {installSource === "download"
                           ? t("启动下载中…", "Starting download…")
                           : model?.state === "error"
                             ? t("重新下载并修复", "Redownload & repair")
@@ -475,18 +471,17 @@ export function PrivacyPanel({
                                   "下载并校验本地模型",
                                   "Download & verify local model",
                                 )}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn sm"
+                      </Button>
+                      <Button
+                        size="sm"
                         disabled={installBusy}
                         onClick={() => setModelRefresh((v) => v + 1)}
                       >
                         {t("刷新", "Refresh")}
-                      </button>
+                      </Button>
                     </>
                   )}
-                </div>
+                </Toolbar>
               </div>
 
               {isDownloading && model && (
@@ -502,7 +497,7 @@ export function PrivacyPanel({
               )}
 
               {modelBlocking && !isDownloading && (
-                <div className="msg-warn" role="alert" style={{ marginTop: "6px" }}>
+                <div className="msg-warn" role="alert" style={{ marginTop: "var(--space-6)" }}>
                   <div>
                     {t(
                       "已选择「规则 + 本地模型」，当前本地模型处于「{state}」状态。请先下载模型，下载完成后会自动生效；在模型就绪前，若强制启用会暂停受保护主机的 AI 读取以防敏感信息泄露。",
@@ -515,10 +510,9 @@ export function PrivacyPanel({
                     )}
                   </div>
                   {baseline.mode === "rules+model" && (!confirmSwitchRules ? (
-                    <div className="inline-actions" style={{ marginTop: "6px" }}>
-                      <button
-                        type="button"
-                        className="btn sm"
+                    <Toolbar layout="inline" style={{ marginTop: "var(--space-6)" }}>
+                      <Button
+                        size="sm"
                         disabled={busy || installBusy}
                         onClick={() => setConfirmSwitchRules(true)}
                       >
@@ -526,21 +520,20 @@ export function PrivacyPanel({
                           "先切回内置规则模式…",
                           "Switch to built-in rules first…",
                         )}
-                      </button>
-                    </div>
+                      </Button>
+                    </Toolbar>
                   ) : (
-                    <div style={{ marginTop: "8px", paddingTop: "8px", borderTop: "1px solid var(--warn-bd)" }}>
-                      <div style={{ marginBottom: "6px" }}>
+                    <div style={{ marginTop: "var(--space-8)", paddingTop: "var(--space-8)", borderTop: "1px solid var(--warn-bd)" }}>
+                      <div style={{ marginBottom: "var(--space-6)" }}>
                         <strong>{t("影响范围确认", "Confirm scope change")}</strong>
                         {t(
                           "：切回「内置规则」后将暂不使用本地模型补充识别姓名与地址，保留凭据、网络与常规隐私规则。确认切换并立即保存？",
                           ": Switching to Built-in rules disables local model detection for names and addresses while keeping secrets, network, and standard privacy rules active. Switch and save now?",
                         )}
                       </div>
-                      <div className="inline-actions">
-                        <button
-                          type="button"
-                          className="btn sm primary"
+                      <Toolbar layout="inline">
+                        <Button
+                          variant="primary" size="sm"
                           disabled={busy || termPending}
                           onClick={() => commitSave({ ...draft, mode: "rules" })}
                         >
@@ -548,23 +541,22 @@ export function PrivacyPanel({
                             "确认切换为内置规则并保存",
                             "Switch to built-in rules & save",
                           )}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn sm"
+                        </Button>
+                        <Button
+                          size="sm"
                           disabled={busy}
                           onClick={() => setConfirmSwitchRules(false)}
                         >
                           {t("取消", "Cancel")}
-                        </button>
-                      </div>
+                        </Button>
+                      </Toolbar>
                     </div>
                   ))}
                 </div>
               )}
 
               {autoEnableAfterInstall && isDownloading && (
-                <div className="msg-notice" role="status" style={{ marginTop: "6px" }}>
+                <div className="msg-notice" role="status" style={{ marginTop: "var(--space-6)" }}>
                   {t(
                     "正在下载并校验本地隐私模型，完成后将自动保存并启用「规则 + 本地模型」。",
                     "Downloading and verifying the local privacy model. Rules + Local model will be saved and enabled automatically once ready.",
@@ -579,7 +571,7 @@ export function PrivacyPanel({
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
-                      gap: "8px",
+                      gap: "var(--space-8)",
                       flexWrap: "wrap",
                     }}
                   >
@@ -590,23 +582,21 @@ export function PrivacyPanel({
                         { size: size(model.download_bytes) },
                       )}
                     </span>
-                    <div className="inline-actions">
-                      <button
-                        type="button"
-                        className="btn sm primary"
+                    <Toolbar layout="inline">
+                      <Button
+                        variant="primary" size="sm"
                         disabled={installBusy}
                         onClick={() => startInstall(false)}
                       >
                         {t("确认重新下载", "Confirm redownload")}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn sm"
+                      </Button>
+                      <Button
+                        size="sm"
                         onClick={() => setConfirmReinstall(false)}
                       >
                         {t("取消", "Cancel")}
-                      </button>
-                    </div>
+                      </Button>
+                    </Toolbar>
                   </div>
                 </div>
               )}
@@ -627,7 +617,7 @@ export function PrivacyPanel({
           {/* Scope & Filter Rules */}
           <div
             className={isOff ? "privacy-policy-dimmed" : ""}
-            style={{ display: "flex", flexDirection: "column", gap: "14px", minWidth: 0 }}
+            style={{ display: "flex", flexDirection: "column", gap: "var(--space-14)", minWidth: 0 }}
           >
             {isOff && (
               <p className="footnote">
@@ -641,8 +631,7 @@ export function PrivacyPanel({
             <div className="inset-group">
               <div className="inset-row">
                 <span className="field-label">{t("生效范围", "Scope")}</span>
-                <div
-                  className="seg"
+                <SegmentedControl
                   role="radiogroup"
                   aria-label={t("生效范围", "Scope")}
                 >
@@ -653,18 +642,16 @@ export function PrivacyPanel({
                       ["selected", t("指定主机", "Selected hosts")],
                     ] as const
                   ).map(([val, label]) => (
-                    <button
+                    <Segment
                       key={val}
-                      type="button"
                       role="radio"
                       aria-checked={config.scope === val}
-                      className={config.scope === val ? "active" : ""}
                       onClick={() => update({ scope: val })}
                     >
                       {label}
-                    </button>
+                    </Segment>
                   ))}
-                </div>
+                </SegmentedControl>
               </div>
 
               <div className="inset-block">
@@ -698,24 +685,21 @@ export function PrivacyPanel({
                         )}
                       </span>
                       {hosts.length > 0 && (
-                        <div className="inline-actions">
-                          <button
-                            type="button"
-                            className="link-btn"
+                        <Toolbar layout="inline">
+                          <LinkButton
                             onClick={() =>
                               update({ host_ids: hosts.map((h) => h.id) })
                             }
                           >
                             {t("全选", "Select all")}
-                          </button>
-                          <button
-                            type="button"
-                            className="link-btn subtle"
+                          </LinkButton>
+                          <LinkButton
+                            tone="subtle"
                             onClick={() => update({ host_ids: [] })}
                           >
                             {t("清空", "Clear")}
-                          </button>
-                        </div>
+                          </LinkButton>
+                        </Toolbar>
                       )}
                     </div>
                     {hosts.length === 0 ? (
@@ -730,8 +714,7 @@ export function PrivacyPanel({
                             key={host.id}
                             style={{ marginBottom: 0 }}
                           >
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               checked={config.host_ids.includes(host.id)}
                               onChange={(e) =>
                                 update({
@@ -775,8 +758,7 @@ export function PrivacyPanel({
                   {t("过滤内容与词表", "Protected categories & custom terms")}
                 </span>
                 <label className="checkbox-row" style={{ marginBottom: 0 }}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={config.redact_secrets}
                     onChange={(e) =>
                       update({ redact_secrets: e.target.checked })
@@ -795,8 +777,7 @@ export function PrivacyPanel({
                   </span>
                 </label>
                 <label className="checkbox-row" style={{ marginBottom: 0 }}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={config.redact_network}
                     onChange={(e) =>
                       update({ redact_network: e.target.checked })
@@ -815,8 +796,7 @@ export function PrivacyPanel({
                   </span>
                 </label>
                 <label className="checkbox-row" style={{ marginBottom: 0 }}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={config.redact_pii}
                     onChange={(e) => update({ redact_pii: e.target.checked })}
                   />
@@ -838,8 +818,7 @@ export function PrivacyPanel({
                       <span className="field-label">
                         {t("模型置信度阈值（%）", "Model confidence threshold (%)")}
                       </span>
-                      <input
-                        className="native-input"
+                      <Input
                         type="number"
                         min={50}
                         max={100}
@@ -861,8 +840,7 @@ export function PrivacyPanel({
                   </>
                 )}
                 <label className="checkbox-row" style={{ marginBottom: 0 }}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={config.hide_host_meta}
                     onChange={(e) =>
                       update({ hide_host_meta: e.target.checked })
@@ -904,9 +882,8 @@ export function PrivacyPanel({
                 <label className="field-label" htmlFor="privacy-alias-ttl">
                   {t("代号闲置过期时长", "Alias idle TTL")}
                 </label>
-                <select
+                <Select
                   id="privacy-alias-ttl"
-                  className="native-input"
                   aria-label={t("代号闲置过期时长", "Alias idle TTL")}
                   value={config.alias_ttl_hours || 12}
                   onChange={(e) =>
@@ -929,7 +906,7 @@ export function PrivacyPanel({
                       )}
                     </option>
                   )}
-                </select>
+                </Select>
               </div>
               <div className="inset-block">
                 <p className="footnote">
@@ -958,57 +935,53 @@ export function PrivacyPanel({
 
       {confirmUnreadySave && (
         <div className="msg-warn" role="alert" style={{ marginTop: 0 }}>
-          <p style={{ margin: "0 0 8px" }}>
+          <p style={{ margin: "0 0 var(--space-8)" }}>
             {t(
               "本地模型尚未就绪，现在保存「规则 + 本地模型」会立刻阻断受保护主机的 AI 输出与终端读取。建议先下载模型。",
               "The local model is not ready. Saving Rules + Local model now will immediately block AI output and terminal reads on protected hosts. Download the model first.",
             )}
           </p>
-          <div className="inline-actions">
-            <button
-              type="button"
-              className="btn sm primary"
+          <Toolbar layout="inline">
+            <Button
+              variant="primary" size="sm"
               disabled={busy || termPending}
               onClick={() => commitSave()}
             >
               {t("仍要保存", "Save anyway")}
-            </button>
-            <button
-              type="button"
-              className="btn sm"
+            </Button>
+            <Button
+              size="sm"
               disabled={busy}
               onClick={() => setConfirmUnreadySave(false)}
             >
               {t("取消", "Cancel")}
-            </button>
-          </div>
+            </Button>
+          </Toolbar>
         </div>
       )}
 
       {confirmDiscard && (
         <div className="msg-warn" role="alert" style={{ marginTop: 0 }}>
-          <p style={{ margin: "0 0 8px" }}>
+          <p style={{ margin: "0 0 var(--space-8)" }}>
             {t(
               "你有尚未保存的隐私设置更改，继续将放弃这些修改。",
               "You have unsaved privacy settings changes. Continuing will discard them.",
             )}
           </p>
-          <div className="inline-actions">
-            <button
-              type="button"
-              className="btn sm danger"
+          <Toolbar layout="inline">
+            <Button
+              variant="danger" size="sm"
               onClick={onConfirmDiscard}
             >
               {t("放弃并关闭", "Discard changes")}
-            </button>
-            <button
-              type="button"
-              className="btn sm"
+            </Button>
+            <Button
+              size="sm"
               onClick={onCancelDiscard}
             >
               {t("继续编辑", "Keep editing")}
-            </button>
-          </div>
+            </Button>
+          </Toolbar>
         </div>
       )}
       </div>
@@ -1024,7 +997,7 @@ export function PrivacyPanel({
               {noticeText}
             </span>
           ) : isDirty ? (
-            <span style={{ fontSize: "12px", color: "var(--warn)" }} role="status">
+            <span style={{ fontSize: "var(--text-small)", color: "var(--warn)" }} role="status">
               {t("有未保存更改", "Unsaved changes")}
             </span>
           ) : loaded && config.revision > 0 ? (
@@ -1032,20 +1005,20 @@ export function PrivacyPanel({
           ) : null}
         </div>
         {loaded && (
-          <button
-            type="button"
-            className="btn primary"
+          <Button
+            variant="primary"
+            loading={busy || installSource === "save"}
             disabled={busy || installBusy || termPending || !isDirty || (modelBlocking && model?.state === "unsupported")}
             onClick={handleSaveClick}
           >
-            {busy
+            {busy || installSource === "save"
               ? t("保存中…", "Saving…")
               : modelBlocking && model?.state !== "unsupported"
                 ? isDownloading
                   ? t("下载完成后自动启用", "Auto-enable after download")
                   : t("下载模型并启用", "Download model & enable")
                 : t("保存更改", "Save changes")}
-          </button>
+          </Button>
         )}
       </div>
     </div>

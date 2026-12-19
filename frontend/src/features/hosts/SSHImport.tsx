@@ -1,3 +1,5 @@
+import { FormField } from "../../shared/patterns";
+import { Button, Checkbox, IconButton, Input, LinkButton, SegmentedControl } from "../../shared/ui/Controls";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useState } from "react";
 import { desktopCall, errorText } from "../../api";
@@ -58,7 +60,8 @@ export function SSHImport({ guardScope = "settings", inert }: { guardScope?: str
   const [showGit, setShowGit] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"pick" | "preview" | "apply" | null>(null);
+  const busy = pending !== null;
   const [result, setResult] = useState<core_SSHImportResult[]>([]);
   useDirtyGuard("ssh-import", guardScope, {
     dirty: Boolean(path || selected.length),
@@ -76,7 +79,7 @@ export function SSHImport({ guardScope = "settings", inert }: { guardScope?: str
 
   const load = async (pickFile: boolean) => {
     if (busy) return;
-    setBusy(true);
+    setPending(pickFile ? "pick" : "preview");
     try {
       const target = pickFile ? await desktopCall("PickSSHFile", "config", path) : path;
       if (pickFile && !target) return;
@@ -85,7 +88,7 @@ export function SSHImport({ guardScope = "settings", inert }: { guardScope?: str
     } catch (err) {
       setError(errorText(err));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
@@ -104,7 +107,7 @@ export function SSHImport({ guardScope = "settings", inert }: { guardScope?: str
 
   const apply = async () => {
     if (!preview || busy || !selected.length) return;
-    setBusy(true);
+    setPending("apply");
     setError("");
     try {
       const results = await desktopCall("SSHImportApply", preview.path, preview.digest, selected) ?? [];
@@ -118,16 +121,18 @@ export function SSHImport({ guardScope = "settings", inert }: { guardScope?: str
     } catch (err) {
       setError(errorText(err));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
   return <Tabs.Root className="transfer-pane" defaultValue="import" inert={inert}>
     <div className="transfer-heading">
       <h3 className="settings-page-title" id="transfer-title">{t("导入与导出", "Import & Export")}</h3>
-      <Tabs.List className="seg transfer-tabs" aria-labelledby="transfer-title">
-        <Tabs.Trigger disabled={scopeBusy} value="import">{t("导入主机", "Import hosts")}</Tabs.Trigger>
-        <Tabs.Trigger disabled={scopeBusy} value="export">{t("导出主机", "Export hosts")}</Tabs.Trigger>
+      <Tabs.List asChild aria-labelledby="transfer-title">
+        <SegmentedControl role="tablist" className="transfer-tabs">
+          <Tabs.Trigger disabled={scopeBusy} value="import">{t("导入主机", "Import hosts")}</Tabs.Trigger>
+          <Tabs.Trigger disabled={scopeBusy} value="export">{t("导出主机", "Export hosts")}</Tabs.Trigger>
+        </SegmentedControl>
       </Tabs.List>
     </div>
     <HostTransfer guardScope={guardScope}>
@@ -139,46 +144,45 @@ export function SSHImport({ guardScope = "settings", inert }: { guardScope?: str
             <p className="footnote">{t("首次连接仍需核验指纹。", "Verify the fingerprint on first connection.")}</p>
             <p className="mono footnote">{result.map(item => item.alias).join(t("、", ", "))}</p>
           </div>
-          <button type="button" className="btn plain" disabled={busy} onClick={() => changePath("")}>{t("继续导入", "Import another file")}</button>
+          <Button variant="plain" disabled={busy} onClick={() => changePath("")}>{t("继续导入", "Import another file")}</Button>
         </div> : <>
-          <div className="field">
-            <label htmlFor="ssh-import-path">{t("配置文件", "Config file")}</label>
+          <FormField htmlFor="ssh-import-path" label={t("配置文件", "Config file")}>
             <div className="input-with-btn">
               <div className="ssh-path">
-                <input id="ssh-import-path" className="native-input mono" value={path} disabled={busy}
+                <Input id="ssh-import-path" className="mono" value={path} disabled={busy}
                   onChange={e => changePath(e.target.value)} placeholder="~/.ssh/config" aria-describedby="ssh-path-help" />
-                <button type="button" className="tb-icon" disabled={busy} onClick={() => void load(true)}
+                <IconButton loading={pending === "pick"} disabled={busy} onClick={() => void load(true)}
                   aria-label={t("选择文件…", "Choose file…")} title={t("选择文件并预览", "Choose a file to preview")}>
                   <Icon name="folderOpen" />
-                </button>
+                </IconButton>
               </div>
-              <button type="button" className={preview && visible.length ? "btn" : "btn primary"} disabled={busy} onClick={() => void load(false)}>
-                {busy ? t("处理中…", "Working…") : t("读取并预览", "Load & Preview")}
-              </button>
+              <Button variant={preview && visible.length ? "secondary" : "primary"} loading={pending === "preview"} disabled={busy} onClick={() => void load(false)}>
+                {pending === "preview" ? t("处理中…", "Working…") : t("读取并预览", "Load & Preview")}
+              </Button>
             </div>
             <p className={preview ? "sr-only" : "footnote"} id="ssh-path-help">{t("留空读取 ~/.ssh/config，选择其他文件后自动预览。", "Leave blank for ~/.ssh/config. Choosing a file previews it automatically.")}</p>
-          </div>
+          </FormField>
         </>}
         {preview && <>
           {preview.path !== path && <p className="mono footnote">{preview.path}</p>}
           {preview.warnings?.map((warning, index) => <p className="msg-warn" key={index} role="status">{translateBackendText(warning, locale)}</p>)}
           <div className="ssh-import-actions">
             {gitCount > 0 && (
-              <button type="button" className="link-btn subtle" aria-expanded={showGit} disabled={busy} onClick={toggleGit}>
+              <LinkButton tone="subtle" aria-expanded={showGit} disabled={busy} onClick={toggleGit}>
                 {showGit ? t("收起 Git 服务 ({count})", "Hide Git services ({count})", { count: gitCount }) : t("显示 Git 服务 ({count})", "Show Git services ({count})", { count: gitCount })}
-              </button>
+              </LinkButton>
             )}
             {selectableAliases.length > 1 && (
-              <button type="button" className="link-btn subtle" disabled={busy} onClick={() => setSelected(allSelected ? [] : selectableAliases)}>
+              <LinkButton tone="subtle" disabled={busy} onClick={() => setSelected(allSelected ? [] : selectableAliases)}>
                 {allSelected ? t("取消全选", "Clear selection") : t("全选可用 ({count})", "Select all ({count})", { count: selectableAliases.length })}
-              </button>
+              </LinkButton>
             )}
           </div>
           {!candidates.length && <p className="footnote">{t("未找到可导入的具体主机（通配项仅作为默认参数）。", "No concrete hosts found to import (wildcard blocks apply only as defaults).")}</p>}
           {visible.length > 0 && <div className="ssh-choices" role="group" aria-label={t("选择要导入或同步的主机", "Select hosts to import or sync")}>
             {visible.map(candidate => <div className="inset-block" key={candidate.alias}>
               <label>
-                <input type="checkbox" disabled={busy || !candidate.supported || Boolean(candidate.conflict)} checked={selected.includes(candidate.alias)} onChange={e => setSelected(values => e.target.checked ? [...values, candidate.alias] : values.filter(value => value !== candidate.alias))} />
+                <Checkbox disabled={busy || !candidate.supported || Boolean(candidate.conflict)} checked={selected.includes(candidate.alias)} onChange={e => setSelected(values => e.target.checked ? [...values, candidate.alias] : values.filter(value => value !== candidate.alias))} />
                 <strong>{candidate.alias}</strong> · {candidate.conflict || !candidate.supported
                   ? t("不可导入", "Unavailable")
                   : candidate.existing_id ? t("同步已导入主机", "Update imported host") : t("待导入", "Pending import")}
@@ -189,7 +193,7 @@ export function SSHImport({ guardScope = "settings", inert }: { guardScope?: str
               {previewWarnings(candidate.warnings, locale).map(warning => <p className="footnote" key={warning}>{warning}</p>)}
             </div>)}
           </div>}
-          {visible.length > 0 && <button type="button" className="btn primary" disabled={busy || !selected.length} onClick={() => void apply()}>{t("导入 / 同步所选 {count} 台主机", "Import / Sync {count} Selected", { count: selected.length })}</button>}
+          {visible.length > 0 && <Button variant="primary" loading={pending === "apply"} disabled={busy || !selected.length} onClick={() => void apply()}>{t("导入 / 同步所选 {count} 台主机", "Import / Sync {count} Selected", { count: selected.length })}</Button>}
         </>}
         {preview && result.map(item => <p key={item.alias} className={item.error ? "msg-error" : "msg-notice"}>{item.alias}{t("：", ": ")}{item.error ? translateBackendText(item.error, locale) : t("已保存；首次连接仍需核验指纹", "Saved; fingerprint verification is still required on first connection")}</p>)}
         {error && <p className="msg-error" role="alert">{translateBackendText(error, locale)}</p>}

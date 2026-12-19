@@ -1,10 +1,14 @@
+import { FormField, ValidatedInputField } from "../../shared/patterns";
+import { Segment, SegmentedControl, Select } from "../../shared/ui/Controls";
 import { authMethodLabel } from "../../api";
 import { useI18n } from "../../shared/i18n";
 
 import type { HostFormModel } from "./useHostForm";
 
 type HostConnectionFieldsProps = {
+  showErrors: boolean;
   model: Pick<HostFormModel,
+    | "fieldErrors"
     | "targetName"
     | "setTargetName"
     | "address"
@@ -16,7 +20,6 @@ type HostConnectionFieldsProps = {
     | "setPort"
     | "busy"
     | "setDirty"
-    | "setConfirmDiscard"
     | "jumpHostID"
     | "setJumpHostID"
     | "connectionMode"
@@ -29,7 +32,7 @@ type HostConnectionFieldsProps = {
   >;
 };
 
-export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
+export function HostConnectionFields({ model, showErrors }: HostConnectionFieldsProps) {
   const { t, isEn } = useI18n();
   const {
     targetName,
@@ -43,7 +46,6 @@ export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
     setPort,
     busy,
     setDirty,
-    setConfirmDiscard,
     jumpHostID,
     setJumpHostID,
     connectionMode,
@@ -66,53 +68,42 @@ export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
       </div>
 
       <div className="host-row-name-mode">
-        <div className="field">
-          <label htmlFor="host-name">
-            {viaJump ? t("目标名称", "Target name") : t("主机名称", "Host name")}
-          </label>
-          <input
-            id="host-name"
-            name="name"
-            value={targetName}
-            onChange={(e) => setTargetName(e.target.value)}
-            required
-            maxLength={100}
-            autoFocus
-            placeholder={
-              viaJump
-                ? t("例如：内网数据库 / 应用节点", "e.g. Internal DB / App node")
-                : t("例如：开发测试机", "e.g. Dev server")
-            }
-          />
-        </div>
-        <div className="field">
-          <span className="field-label">{t("连接方式", "Connection mode")}</span>
-          <div
-            className="seg host-mode-seg"
+        <ValidatedInputField
+          id="host-name"
+          label={viaJump ? t("目标名称", "Target name") : t("主机名称", "Host name")}
+          error={model.fieldErrors.name}
+          showError={showErrors}
+          name="name"
+          value={targetName}
+          onChange={(e) => setTargetName(e.target.value)}
+          required
+          autoFocus
+          placeholder={viaJump
+            ? t("例如：内网数据库 / 应用节点", "e.g. Internal DB / App node")
+            : t("例如：开发测试机", "e.g. Dev server")}
+        />
+        <FormField label={t("连接方式", "Connection mode")}>
+          <SegmentedControl
+            compact className="host-mode-seg"
             role="radiogroup"
             aria-label={t("连接方式", "Connection mode")}
           >
-            <button
-              type="button"
+            <Segment
               role="radio"
               aria-checked={connectionMode === "direct"}
-              className={connectionMode === "direct" ? "active" : ""}
               disabled={busy}
               onClick={() => {
                 if (connectionMode === "direct") return;
                 setConnectionMode("direct");
                 setJumpHostID("");
                 setDirty(true);
-                setConfirmDiscard(false);
               }}
             >
               {t("直连", "Direct")}
-            </button>
-            <button
-              type="button"
+            </Segment>
+            <Segment
               role="radio"
               aria-checked={connectionMode === "jump"}
-              className={connectionMode === "jump" ? "active" : ""}
               disabled={
                 busy || isUsedAsJump || jumpCandidates.length === 0
               }
@@ -134,25 +125,21 @@ export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
                   setJumpHostID(jumpCandidates[0].id);
                 }
                 setDirty(true);
-                setConfirmDiscard(false);
               }}
             >
               {t("通过跳板机", "Via jump host")}
-            </button>
-            <button
-              type="button" role="radio" aria-checked={connectionMode === "proxy"}
-              className={connectionMode === "proxy" ? "active" : ""}
+            </Segment>
+            <Segment role="radio" aria-checked={connectionMode === "proxy"}
               disabled={busy || isUsedAsJump}
               onClick={() => {
                 if (connectionMode === "proxy") return;
                 setConnectionMode("proxy");
                 setJumpHostID("");
                 setDirty(true);
-                setConfirmDiscard(false);
               }}
-            >ProxyCommand</button>
-          </div>
-        </div>
+            >ProxyCommand</Segment>
+          </SegmentedControl>
+        </FormField>
       </div>
 
       {isUsedAsJump && (
@@ -178,9 +165,8 @@ export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
             <div className="inset-block">
               <div className="host-jump-picker">
                 <label htmlFor="host-jump-select">{t("前置跳板机", "Jump host")}</label>
-                <select
+                <Select
                   id="host-jump-select"
-                  className="native-input"
                   name="jump_host_id"
                   value={jumpHostID}
                   required
@@ -193,7 +179,7 @@ export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
                       {authMethodLabel(candidate.auth_method)})
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               {selectedJumpHost && (
                 <div className="path-strip" aria-label={t("连接路径", "Connection path")}>
@@ -236,46 +222,42 @@ export function HostConnectionFields({ model }: HostConnectionFieldsProps) {
         )}
 
       <div className="field-row-port">
-        <div className="field">
-          <label htmlFor="host-address">
-            {viaJump ? t("目标内网地址", "Target internal address") : t("SSH 地址", "SSH address")}
-          </label>
-          <input
-            id="host-address"
-            name="address"
-            value={address}
-            onChange={(e) => {
-              setAddress(e.target.value);
-              if (addressPasteNote) setAddressPasteNote("");
-            }}
-            onPaste={(e) => {
-              const pasted = e.clipboardData.getData("text");
-              if (pasted && trySmartAddressPaste(pasted)) {
-                e.preventDefault();
-              }
-            }}
-            required
-            placeholder={
-              viaJump
-                ? t("10.0.1.25 或内网域名", "10.0.1.25 or internal hostname")
-                : t("192.168.1.10 · 支持直接粘贴 ssh 命令", "192.168.1.10 · or paste an ssh command")
+        <ValidatedInputField
+          id="host-address"
+          label={viaJump ? t("目标内网地址", "Target internal address") : t("SSH 地址", "SSH address")}
+          error={model.fieldErrors.address}
+          showError={showErrors}
+          name="address"
+          value={address}
+          onChange={(e) => {
+            setAddress(e.target.value);
+            if (addressPasteNote) setAddressPasteNote("");
+          }}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData("text");
+            if (pasted && trySmartAddressPaste(pasted)) {
+              e.preventDefault();
             }
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="host-port">{t("端口", "Port")}</label>
-          <input
-            id="host-port"
-            className="no-spin host-port-input"
-            name="port"
-            type="number"
-            min="1"
-            max="65535"
-            value={port}
-            onChange={(e) => setPort(e.target.value)}
-            required
-          />
-        </div>
+          }}
+          required
+          placeholder={viaJump
+            ? t("10.0.1.25 或内网域名", "10.0.1.25 or internal hostname")
+            : t("192.168.1.10 · 支持直接粘贴 ssh 命令", "192.168.1.10 · or paste an ssh command")}
+        />
+        <ValidatedInputField
+          id="host-port"
+          label={t("端口", "Port")}
+          error={model.fieldErrors.port}
+          showError={showErrors}
+          className="no-spin host-port-input"
+          name="port"
+          type="number"
+          min="1"
+          max="65535"
+          value={port}
+          onChange={(e) => setPort(e.target.value)}
+          required
+        />
       </div>
       {addressPasteNote && (
         <p className="msg-success host-compact-msg" role="status">

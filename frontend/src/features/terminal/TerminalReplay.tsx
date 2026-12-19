@@ -1,3 +1,5 @@
+import { SearchInput } from "../../shared/patterns";
+import { Button, IconButton, Segment, SegmentedControl } from "../../shared/ui/Controls";
 import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
@@ -14,7 +16,7 @@ import { Icon } from "../../shared/ui/Icon";
 import { useI18n, message, useMessageState, backendMessage } from "../../shared/i18n";
 import { useFeedbackStore, usePreferencesStore } from "../../app/state/coreStore";
 import { useTerminalTheme } from "./useTerminalTheme";
-import { OutputLogNotice } from "../output/OutputLogNotice";
+import { OutputLogNotice } from "../output";
 
 export function TerminalReplay({ session }: { session: TerminalSession }) {
   const [position, setPosition] = useState({ tail: true, version: 0 });
@@ -223,59 +225,43 @@ function ReplayCanvas({
     <>
       {!unavailable && (
         <div className="terminal-replay-bar">
-          <div className="seg" role="group" aria-label={t("回放起点", "Replay start")}>
-            <button
-              type="button"
-              className={!tail ? "active" : ""}
+          <SegmentedControl role="group" aria-label={t("回放起点", "Replay start")}>
+            <Segment
               aria-pressed={!tail}
               onClick={() => onSelectTail(false)}
             >
               {t("从头查看", "From start")}
-            </button>
-            <button
-              type="button"
-              className={tail ? "active" : ""}
+            </Segment>
+            <Segment
               aria-pressed={tail}
               onClick={() => onSelectTail(true)}
             >
               {t("查看末尾", "Latest screen")}
-            </button>
-          </div>
+            </Segment>
+          </SegmentedControl>
           <div className="terminal-replay-tools" aria-label={t("终端历史工具", "Replay tools")}>
-            <div className="sb-filter-box terminal-replay-search">
-              <Icon name="search" className="sm" />
-              <input
-                aria-label={t("搜索已载入终端历史", "Search loaded terminal history")}
-                placeholder={t("搜索已载入内容…", "Search loaded output…")}
-                value={query}
-                onChange={(e) => {
-                  onQueryChange(e.target.value);
-                  setMatch("");
-                  setSearchResult(null);
-                  searchRef.current?.clearDecorations();
-                }}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) { if (e.key === "Escape") e.preventDefault(); e.stopPropagation(); return; }
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    find(e.shiftKey);
-                  } else if (e.key === "Escape" && query) {
-                    e.preventDefault();
-                    clearSearch();
-                  }
-                }}
-              />
-              {query && (
-                <button
-                  type="button"
-                  className="sb-filter-clear"
-                  aria-label={t("清空搜索", "Clear search")}
-                  onClick={clearSearch}
-                >
-                  <Icon name="close" className="sm" />
-                </button>
-              )}
-            </div>
+            <SearchInput className="terminal-replay-search"
+              aria-label={t("搜索已载入终端历史", "Search loaded terminal history")}
+              placeholder={t("搜索已载入内容…", "Search loaded output…")}
+              value={query}
+              onChange={(e) => {
+                onQueryChange(e.target.value);
+                setMatch("");
+                setSearchResult(null);
+                searchRef.current?.clearDecorations();
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) { if (e.key === "Escape") e.preventDefault(); e.stopPropagation(); return; }
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  find(e.shiftKey);
+                } else if (e.key === "Escape" && query) {
+                  e.preventDefault();
+                  clearSearch();
+                }
+              }}
+              clearAction={query ? { label: t("清空搜索", "Clear search"), onClick: clearSearch } : undefined}
+            />
             {query && (
               <>
                 {searchResult && searchResult.count > 0 && (
@@ -283,21 +269,21 @@ function ReplayCanvas({
                     {Math.max(0, searchResult.index) + 1}/{searchResult.count}
                   </span>
                 )}
-                <button type="button" className="tb-icon" onClick={() => find(true)}
+                <IconButton onClick={() => find(true)}
                   aria-label={t("上一个匹配", "Previous match")}
                   title={t("上一个匹配 (Shift+Enter)", "Previous match (Shift+Enter)")}>
                   <Icon name="arrowUp" />
-                </button>
-                <button type="button" className="tb-icon" onClick={() => find(false)}
+                </IconButton>
+                <IconButton onClick={() => find(false)}
                   aria-label={t("查找", "Find")} title={t("下一个匹配 (Enter)", "Next match (Enter)")}>
                   <Icon name="arrowDown" />
-                </button>
+                </IconButton>
               </>
             )}
-            <button type="button" className="tb-icon" onClick={copySelection}
+            <IconButton onClick={copySelection}
               aria-label={t("复制选区", "Copy selection")} title={t("复制选区", "Copy selection")}>
               <Icon name="copy" />
-            </button>
+            </IconButton>
           </div>
         </div>
       )}
@@ -307,14 +293,13 @@ function ReplayCanvas({
       {error && (
         <div className="global-alert error" role="alert">
           <span className="global-alert-text">{error}</span>
-          <button
-            type="button"
-            className="btn sm"
+          <Button
+            size="sm"
             disabled={busy}
             onClick={() => void requestRef.current?.()}
           >
             {t("重试读取", "Retry")}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -352,16 +337,15 @@ function ReplayCanvas({
                   : "")}
           </span>
           {page && (page.has_more || page.log.pending || page.log.state === "recording") && (
-            <button
-              type="button"
-              className="btn sm"
+            <Button
+              size="sm"
               disabled={busy}
               onClick={() => void requestRef.current?.()}
             >
               {page.has_more
                 ? t("加载后续记录", "Load next segment")
                 : t("刷新已保存记录", "Refresh saved output")}
-            </button>
+            </Button>
           )}
           {page?.log.state === "complete" && <OutputLogNotice log={page.log} inline />}
           <span className="terminal-replay-size num" title={t(

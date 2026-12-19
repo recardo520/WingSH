@@ -1,3 +1,5 @@
+import { SearchInput, Toolbar } from "../../shared/patterns";
+import { Button, ButtonBase, LinkButton, Segment, SegmentedControl, Select } from "../../shared/ui/Controls";
 import { jobFeedSummary, jobStatusTone } from "./jobFeedSummary";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -11,7 +13,7 @@ import {
 } from "../../api";
 import { Icon } from "../../shared/ui/Icon";
 import { formatDateLocale, useI18n, type Locale, useMessageState } from "../../shared/i18n";
-import type { SettingsTab } from "../settings/SettingsSheet";
+import type { SettingsTab } from "../../app/state/stores/overlayStore";
 import {
   useCoreActions,
   useCoreDataStore,
@@ -19,10 +21,10 @@ import {
 } from "../../app/state/coreStore";
 import { useNavigationStore, useSessionsStore } from "../../app/state/tabsStore";
 import { dateBucketLabel, groupByDateBucket } from "../../shared/lib/timeGroups";
-import { FileBackups } from "../files/FileBackups";
+import { FileBackups } from "../files";
 import { JobDetailPane } from "./JobDetailPane";
 import { ReportExport } from "./ReportExport";
-import { TerminalHistoryTab } from "../terminal/TerminalHistoryTab";
+import { TerminalHistoryTab } from "../terminal";
 
 const HISTORY_STATES = [
   "pending_approval",
@@ -80,24 +82,20 @@ export function HistoryTab({
   };
 
   const switcher = (
-    <div className="seg history-seg" role="group" aria-label={t("记录类型", "Record type")}>
-      <button
-        type="button"
-        className={kind === "jobs" ? "active" : ""}
+    <SegmentedControl className="history-seg" role="group" aria-label={t("记录类型", "Record type")}>
+      <Segment
         aria-pressed={kind === "jobs"}
         onClick={() => selectKind("jobs")}
       >
         {t("AI 任务", "AI jobs")}
-      </button>
-      <button
-        type="button"
-        className={kind === "terminals" ? "active" : ""}
+      </Segment>
+      <Segment
         aria-pressed={kind === "terminals"}
         onClick={() => selectKind("terminals")}
       >
         {t("交互终端", "Terminals")}
-      </button>
-    </div>
+      </Segment>
+    </SegmentedControl>
   );
 
   return (
@@ -413,9 +411,8 @@ function UnifiedJobsView({
   );
 
   const renderFeedRow = (j: Job) => (
-    <button
+    <ButtonBase
       key={j.job_id}
-      type="button"
       className={`feed-item ${selectedID === j.job_id ? "active" : ""}`}
       onClick={() => {
         setPinnedJobId("");
@@ -425,21 +422,18 @@ function UnifiedJobsView({
       <div className="feed-top">
         <span className="feed-title">{jobName(j)}</span>
         <span className="feed-right">
-          {hostID ? (
+          {hostID && (
             <time className="feed-tag num">{shortTime(j.created_at, locale)}</time>
-          ) : (
-            <span className="feed-tag">
-              {allHostNames.get(j.host_id) ?? j.host_id}
-            </span>
           )}
           <span className={`sdot ${jobStatusTone(j)}`} />
         </span>
       </div>
+      {!hostID && <span className="history-host-name">{allHostNames.get(j.host_id) ?? j.host_id}</span>}
       <div className="feed-sub">
         {jobFeedSummary(j)}
         {j.archived ? t(" · 已归档", " · Archived") : ""}
       </div>
-    </button>
+    </ButtonBase>
   );
 
   return (
@@ -448,13 +442,12 @@ function UnifiedJobsView({
       hidden={!visible}
       aria-label={t("任务与回放", "Jobs & replay")}
     >
-      <div className="history-topbar">
-        <div className="history-topbar-left">
-          <h1 className="page-title">{t("任务与回放", "Jobs & Replay")}</h1>
+      <Toolbar layout="header" className="history-topbar">
+        <Toolbar className="history-topbar-left">
+          <h1 className="sr-only">{t("任务与回放", "Jobs & Replay")}</h1>
           {switcher}
           {returnHost && (
-            <button
-              type="button"
+            <ButtonBase
               className="task-return-pill"
               title={t("返回「{name}」会话终端", "Return to \"{name}\" terminal session", {
                 name: returnHost.name,
@@ -466,25 +459,15 @@ function UnifiedJobsView({
             >
               <Icon name="chevron" className="sm icon-left" />
               <span>{t("返回「{name}」", "Back to \"{name}\"", { name: returnHost.name })}</span>
-            </button>
+            </ButtonBase>
           )}
-          <div className="sb-filter-box history-search-box">
-            <Icon name="search" className="sm" />
-            <input
-              aria-label={t("按关键字搜索任务", "Search jobs by keyword")}
-              placeholder={t("搜索任务名或主机…", "Search job name or host...")}
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="history-topbar-actions">
+        </Toolbar>
+        <Toolbar className="history-topbar-actions">
           <ReportExport jobs={mergedItems} workspaceID={workspaceID} />
           <FileBackups hostID={hostID} />
           {onOpenSettings && (
-            <button
-              type="button"
-              className="btn sm"
+            <Button
+              size="sm"
               onClick={() => onOpenSettings("logs")}
               title={t(
                 "前往通用设置调整输出日志与终端记录的保留天数及容量上限",
@@ -493,24 +476,28 @@ function UnifiedJobsView({
             >
               <Icon name="settings" className="sm" />
               <span>{t("日志保留设置", "Retention settings")}</span>
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="btn sm"
+          <Button
+            size="sm"
             disabled={loading}
             onClick={() => void load()}
           >
             <Icon name="refresh" className="sm" />
             <span>{t("刷新", "Refresh")}</span>
-          </button>
-        </div>
-      </div>
+          </Button>
+        </Toolbar>
+      </Toolbar>
 
-      <div className="history-filterbar">
-        <div className="history-filters">
-          <select
-            className="native-input history-select"
+      <Toolbar layout="split" className="history-filterbar">
+        <SearchInput className="history-search-box"
+          aria-label={t("按关键字搜索任务", "Search jobs by keyword")}
+          placeholder={t("搜索任务名或主机…", "Search job name or host...")}
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+        />
+        <Toolbar className="history-filters">
+          <Select
             aria-label={t("项目范围", "Project scope")}
             title={t("全部项目（含已删除主机）", "All projects (including deleted hosts)")}
             value={workspaceID}
@@ -528,9 +515,8 @@ function UnifiedJobsView({
               </option>
             ))}
             {workspaceID && !activeWs && <option value={workspaceID}>{t("项目已删除", "Deleted project")}</option>}
-          </select>
-          <select
-            className="native-input history-select"
+          </Select>
+          <Select
             aria-label={t("主机筛选", "Filter by host")}
             value={hostID}
             onChange={(e) => {
@@ -547,9 +533,8 @@ function UnifiedJobsView({
                 {h.name}
               </option>
             ))}
-          </select>
-          <select
-            className="native-input history-select"
+          </Select>
+          <Select
             aria-label={t("归档筛选", "Filter by archive status")}
             value={archive}
             onChange={(e) => {
@@ -560,9 +545,8 @@ function UnifiedJobsView({
             <option value="active">{t("未归档", "Active")}</option>
             <option value="archived">{t("已归档", "Archived")}</option>
             <option value="all">{t("全部记录", "All records")}</option>
-          </select>
-          <select
-            className="native-input history-select"
+          </Select>
+          <Select
             aria-label={t("状态筛选", "Filter by status")}
             value={state}
             onChange={(e) => {
@@ -577,12 +561,11 @@ function UnifiedJobsView({
                 {labels[s] ?? s}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
+        </Toolbar>
         {hasActiveFilter && (
-          <button
-            type="button"
-            className="link-btn subtle history-reset-btn"
+          <LinkButton
+            tone="subtle" className="history-reset-btn"
             onClick={() => {
               setKeyword("");
               setWorkspaceID("");
@@ -594,9 +577,9 @@ function UnifiedJobsView({
             }}
           >
             {t("重置筛选", "Reset filters")}
-          </button>
+          </LinkButton>
         )}
-      </div>
+      </Toolbar>
 
       {error && (
         <div className="global-alert error" role="alert">
@@ -612,8 +595,7 @@ function UnifiedJobsView({
         >
           <div className="md-list-scroll">
             {showPinnedFallback && (
-              <button
-                type="button"
+              <ButtonBase
                 className={`feed-item ${selectedID === pinnedJobId ? "active" : ""}`}
                 onClick={() => setSelectedID(pinnedJobId)}
               >
@@ -635,7 +617,7 @@ function UnifiedJobsView({
                     ? jobFeedSummary(selectedJob)
                     : t("当前定位的任务记录", "Pinned job record")}
                 </div>
-              </button>
+              </ButtonBase>
             )}
 
             {activeItems.length > 0 && (
@@ -667,15 +649,14 @@ function UnifiedJobsView({
               <div className="sb-empty">{t("正在读取任务…", "Loading jobs...")}</div>
             )}
             {cursor && (
-              <button
-                type="button"
-                className="btn sm"
-                style={{ margin: "6px" }}
+              <Button
+                size="sm"
+                style={{ margin: "var(--space-6)" }}
                 disabled={loading}
                 onClick={() => void load(cursor)}
               >
                 {t("加载更多历史", "Load more history")}
-              </button>
+              </Button>
             )}
           </div>
         </div>

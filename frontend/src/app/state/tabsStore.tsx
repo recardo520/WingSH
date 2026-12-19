@@ -1,3 +1,4 @@
+import { Button } from "../../shared/ui/Controls";
 import {
   createContext,
   useCallback,
@@ -13,7 +14,7 @@ import {
   readyConnectionsForHost,
   type Host,
 } from "../../api";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 import { tr, useI18n, message } from "../../shared/i18n";
 import {
   useCoreActions,
@@ -124,9 +125,7 @@ function PendingFileCloseModal({
         )}
       </div>
       <div className="dialog-foot">
-        <button
-          type="button"
-          className="btn"
+        <Button
           onClick={() => {
             useSessionsStore
               .getState()
@@ -135,10 +134,9 @@ function PendingFileCloseModal({
           }}
         >
           {t("继续编辑", "Keep editing")}
-        </button>
-        <button
-          type="button"
-          className="btn danger"
+        </Button>
+        <Button
+          variant="danger"
           onClick={() => {
             const { hostId, terminateTerminals } = pendingFileClose;
             const guard = getScopeGuardStatus(`session:${hostId}`);
@@ -158,7 +156,7 @@ function PendingFileCloseModal({
           }}
         >
           {t("放弃草稿并关闭", "Discard draft & close")}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

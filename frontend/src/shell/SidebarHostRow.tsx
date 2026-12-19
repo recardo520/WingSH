@@ -1,6 +1,6 @@
+import { ButtonBase } from "../shared/ui/Controls";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
-  desktopCall,
   connectionForHost,
   connectionLabel,
   terminalControlStatus,
@@ -19,7 +19,7 @@ export function SidebarHostRow({ model, scopeKey, h }: {
     | "snapshot"
     | "openTrustForHost"
     | "openMfaForHost"
-    | "action"
+    | "closeConnection"
     | "getTerminalLabel"
     | "mainView"
     | "openHostTasks"
@@ -46,7 +46,7 @@ export function SidebarHostRow({ model, scopeKey, h }: {
     snapshot,
     openTrustForHost,
     openMfaForHost,
-    action,
+    closeConnection,
     getTerminalLabel,
     mainView,
     openHostTasks,
@@ -88,8 +88,7 @@ export function SidebarHostRow({ model, scopeKey, h }: {
             <div
               className={`srow-wrap ${isActiveHost ? "active" : ""} ${isActiveHostParent ? "parent-active" : ""} ${state !== "ready" && hostTerms.length === 0 ? "offline" : ""}`}
             >
-              <button
-                type="button"
+              <ButtonBase
                 className="srow"
                 title={`${h.name} · ${h.user}@${h.address}:${h.port} · ${connectionLabel(state)}${pending ? t(" · {n} 待审批", " · {n} pending", { n: pending }) : ""}`}
                 onClick={() => {
@@ -134,10 +133,9 @@ export function SidebarHostRow({ model, scopeKey, h }: {
                   )}
                   {h.production && <span className="prod-dot" title={t("生产主机", "Production host")} />}
                 </span>
-              </button>
+              </ButtonBase>
               <span className="srow-controls">
-                <button
-                  type="button"
+                <ButtonBase
                   className="srow-action"
                   aria-label={t("在 {name} 新建终端", "New terminal on {name}", { name: h.name })}
                   title={t("新建终端", "New terminal")}
@@ -147,10 +145,9 @@ export function SidebarHostRow({ model, scopeKey, h }: {
                   }}
                 >
                   <Icon name="terminalPlus" className="sm" />
-                </button>
+                </ButtonBase>
                 {hostTerms.length > 0 && (
-                  <button
-                    type="button"
+                  <ButtonBase
                     className={`srow-fold ${isHostFolded ? "folded" : ""}`}
                     aria-label={
                       isHostFolded
@@ -168,12 +165,12 @@ export function SidebarHostRow({ model, scopeKey, h }: {
                     }}
                   >
                     {isHostFolded && (
-                      <span className="num" style={{ fontSize: "10.5px" }}>
+                      <span className="num" style={{ fontSize: "var(--text-caption)" }}>
                         {hostTerms.length}
                       </span>
                     )}
                     <Icon name="chevronDown" className="sm chev" />
-                  </button>
+                  </ButtonBase>
                 )}
               </span>
               <span
@@ -260,9 +257,7 @@ export function SidebarHostRow({ model, scopeKey, h }: {
                     <ContextMenu.Item
                       className="popover-item danger"
                       onSelect={() => {
-                        void action(`conn:${conn.id}`, () =>
-                          desktopCall("CloseConnection", conn.id),
-                        );
+                        void closeConnection(conn.id);
                       }}
                     >
                       <span>
@@ -286,9 +281,8 @@ export function SidebarHostRow({ model, scopeKey, h }: {
                   mainView === "session" && activeTerminal?.id === term.id;
                 const label = getTerminalLabel(term);
                 return (
-                  <button
+                  <ButtonBase
                     key={term.id}
-                    type="button"
                     className={`srow-sub ${isThisTermActive ? "active" : ""} ${term.state === "closed" ? "offline" : ""}`}
                     title={`${h.name} · ${label} · ${status.description}`}
                     onClick={() => focusTerminal(term.id)}
@@ -306,11 +300,11 @@ export function SidebarHostRow({ model, scopeKey, h }: {
                       </span>
                     )}
                     {term.state === "closed" && (
-                      <span className="srow-meta" style={{ fontSize: "10px" }}>
+                      <span className="srow-meta">
                         {t("已结束", "Ended")}
                       </span>
                     )}
-                  </button>
+                  </ButtonBase>
                 );
               })}
             </div>

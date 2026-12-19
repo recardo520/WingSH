@@ -1,10 +1,11 @@
+import { Button, Checkbox, Input, LinkButton, Select } from "../../shared/ui/Controls";
 import { useRef, useState, type FormEvent } from "react";
 import { desktopCall, errorText } from "../../api";
 import type { core_SecretBundlePreview as Preview, core_SecretBundleSelection as Selection, core_SecretSummary as Entry } from "../../api/desktopContract";
 import { useCoreDataStore } from "../../app/state/coreStore";
 import { useI18n } from "../../shared/i18n";
 import { secretKinds } from "./secretKinds";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 
 type Props = {
   mode: "import" | "export";
@@ -107,20 +108,20 @@ export function SecretTransfer({ mode, workspace, environment, entries, close, d
       <div className="dialog-body">
         {importing ? <>
           <div className="secret-transfer-bar">
-            <button type="button" className="btn sm" disabled={busy} onClick={() => void choose()}>{t("选择 .wingsh 文件", "Choose .wingsh file")}</button>
+            <Button size="sm" disabled={busy} onClick={() => void choose()}>{t("选择 .wingsh 文件", "Choose .wingsh file")}</Button>
             <span>{path.split(/[\\/]/).pop()}</span>
           </div>
           {preview && <>
             <p>{t("来源", "Source")} · {preview.workspace} / {preview.environment}</p>
             <div className="secret-transfer-target">
               <label>{t("目标项目", "Destination project")}
-                <select disabled={busy} required value={project?.id ?? ""} onChange={e => { setTarget(e.target.value); setChoices({}); }}>
+                <Select disabled={busy} required value={project?.id ?? ""} onChange={e => { setTarget(e.target.value); setChoices({}); }}>
                   {!project && <option value="">{t("请选择项目", "Choose project")}</option>}
                   {workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-                </select>
+                </Select>
               </label>
               <label>{t("目标环境", "Destination environment")}
-                <input required disabled={busy} value={env} pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,47}"
+                <Input required disabled={busy} value={env} pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,47}"
                   onChange={e => { setEnv(e.target.value); setChoices({}); }} />
               </label>
             </div>
@@ -129,16 +130,16 @@ export function SecretTransfer({ mode, workspace, environment, entries, close, d
         {ready && <>
           <div className="secret-transfer-bar">
             <strong>{t("已选择 {n} 项", "{n} selected", { n: selected.length })}</strong>
-            <button type="button" className="link-btn" disabled={busy || !rows.some(row => !row.conflict)}
+            <LinkButton disabled={busy || !rows.some(row => !row.conflict)}
               onClick={() => setChoices(Object.fromEntries(rows.map(r => [r.token, r.conflict ? r.checked : !all])))}>
               {rows.some(row => row.conflict)
                 ? all ? t("取消选择无冲突项", "Clear non-conflicts") : t("全选无冲突项", "Select non-conflicts")
                 : all ? t("取消全选", "Clear selection") : t("全选", "Select all")}
-            </button>
+            </LinkButton>
           </div>
           <div className="secret-transfer-list">
             {rows.map(({ item, token, checked, conflict }) => <label key={token}>
-              <input type="checkbox" checked={checked} disabled={busy} aria-label={item.key}
+              <Checkbox checked={checked} disabled={busy} aria-label={item.key}
                 onChange={e => setChoices({ ...choices, [token]: e.target.checked })} />
               <span><strong>{item.key}</strong><small>{item.purpose}</small></span>
               <span>{secretKinds(t)[item.type]}</span>
@@ -148,11 +149,11 @@ export function SecretTransfer({ mode, workspace, environment, entries, close, d
         </>}
         <div className="secret-transfer-target" hidden={!!preview}>
           <label>{importing ? t("解密口令", "Passphrase") : t("加密口令", "Passphrase")}
-            <input ref={password} type="password" required readOnly={busy} autoComplete="new-password"
+            <Input ref={password} type="password" required readOnly={busy} autoComplete="new-password"
               placeholder={importing ? "" : t("至少 8 个字符", "At least 8 characters")} />
           </label>
           {!importing && <label>{t("确认口令", "Confirm passphrase")}
-            <input ref={confirmation} type="password" required readOnly={busy} autoComplete="new-password" />
+            <Input ref={confirmation} type="password" required readOnly={busy} autoComplete="new-password" />
           </label>}
         </div>
         <p className="footnote">{importing
@@ -161,13 +162,13 @@ export function SecretTransfer({ mode, workspace, environment, entries, close, d
         {error && <p role="alert">{error}</p>}
       </div>
       <div className="dialog-foot">
-        {preview && <button type="button" className="link-btn dialog-foot-left" disabled={busy}
-          onClick={() => { setPreview(undefined); setError(""); }}>{t("重新预览", "Review again")}</button>}
-        <button type="button" className="btn" disabled={busy} onClick={close}>{t("取消", "Cancel")}</button>
-        <button className="btn primary" disabled={busy || (ready ? !project || !selected.length : !path)} type="submit">
+        {preview && <LinkButton className="dialog-foot-left" disabled={busy}
+          onClick={() => { setPreview(undefined); setError(""); }}>{t("重新预览", "Review again")}</LinkButton>}
+        <Button disabled={busy} onClick={close}>{t("取消", "Cancel")}</Button>
+        <Button variant="primary" disabled={busy || (ready ? !project || !selected.length : !path)} type="submit">
           {!importing ? t("导出加密文件…", "Export encrypted file…") : !preview ? t("解密预览", "Decrypt preview")
             : overwrites ? t("导入并覆盖 {n} 项", "Import and overwrite {n}", { n: overwrites }) : t("确认导入", "Import selected")}
-        </button>
+        </Button>
       </div>
     </form>
   </Modal>;

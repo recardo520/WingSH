@@ -1,3 +1,5 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, Input } from "../../shared/ui/Controls";
 import { useEffect, useState } from "react";
 import { desktopCall, errorText, type OutputLogPolicy } from "../../api";
 import { useDirtyGuard } from "../../app/state/stores/dirtyGuardStore";
@@ -144,23 +146,21 @@ export function OutputLogSettings() {
           </div>
         )}
         {!policy ? (
-          <div className="inline-actions">
-            <button
-              type="button"
-              className="btn sm"
-              disabled={busy}
+          <Toolbar layout="inline">
+            <Button
+              size="sm"
+              loading={busy}
               onClick={() => void load()}
             >
               {busy ? t("正在读取…", "Loading…") : t("重试读取", "Retry")}
-            </button>
-          </div>
+            </Button>
+          </Toolbar>
         ) : (
           <form onSubmit={(e) => void save(e)}>
             <fieldset disabled={busy}>
               <label>
                 <span>{t("保留天数", "Retention (days)")}</span>
-                <input
-                  className="native-input"
+                <Input
                   type="number"
                   required
                   min={1}
@@ -176,8 +176,7 @@ export function OutputLogSettings() {
               </label>
               <label>
                 <span>{t("总容量（MiB）", "Total storage (MiB)")}</span>
-                <input
-                  className="native-input"
+                <Input
                   type="number"
                   required
                   min={16}
@@ -193,8 +192,7 @@ export function OutputLogSettings() {
               </label>
               <label>
                 <span>{t("单条记录上限（未压缩 MiB）", "Max per record (uncompressed MiB)")}</span>
-                <input
-                  className="native-input"
+                <Input
                   type="number"
                   required
                   min={1}
@@ -208,9 +206,9 @@ export function OutputLogSettings() {
                   }}
                 />
               </label>
-              <button className="btn sm primary" type="submit">
+              <Button variant="primary" size="sm" type="submit" loading={busy}>
                 {busy ? t("正在保存…", "Saving…") : t("保存保留设置", "Save retention settings")}
-              </button>
+              </Button>
             </fieldset>
           </form>
         )}

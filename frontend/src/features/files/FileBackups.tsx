@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SearchInput, Toolbar } from "../../shared/patterns";
+import { Button, Checkbox, Input, LinkButton, Select } from "../../shared/ui/Controls";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   desktopCall,
   errorText,
@@ -9,7 +11,7 @@ import {
   type Job,
 } from "../../api";
 import { Icon } from "../../shared/ui/Icon";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 import { formatDateLocale, message, backendMessage, useMessageState, type DisplayMessage, useI18n } from "../../shared/i18n";
 import { formatBytes } from "../../shared/lib/format";
 import { useCoreActions, useCoreDataStore, usePreferencesStore } from "../../app/state/coreStore";
@@ -166,8 +168,10 @@ export function FileBackupsModal({
     }
   }, [backupQuery, invalidRange, backupMetadataKey, page]);
 
-  useEffect(() => {
+  // Clear stale rows before painting the new filters or page number.
+  useLayoutEffect(() => {
     setItems([]);
+    setTotal(0);
     setUsage(null);
     void load();
     return () => {
@@ -467,8 +471,8 @@ export function FileBackupsModal({
 
         <div className="fb-filter-bar">
           {isGlobal && (
-            <select
-              className="native-input fb-select"
+            <Select
+              className="fb-select"
               aria-label={t("备份项目范围", "Backup project scope")}
               title={t(
                 "按主机当前所属项目分类；无项目归属的备份可在「未归属项目」中查找。",
@@ -495,10 +499,10 @@ export function FileBackupsModal({
               <option value="unassigned">
                 {t("未归属项目（含已删除主机）", "Unassigned (incl. deleted hosts)")}
               </option>
-            </select>
+            </Select>
           )}
-          <select
-            className="native-input fb-select"
+          <Select
+            className="fb-select"
             aria-label={t("备份时间范围", "Backup time range")}
             value={period}
             disabled={selectionBusy}
@@ -512,10 +516,10 @@ export function FileBackupsModal({
             <option value="30">{t("最近 30 天", "Last 30 days")}</option>
             <option value="older">{t("30 天前", "Older than 30 days")}</option>
             <option value="custom">{t("自定义日期", "Custom dates")}</option>
-          </select>
-          <input
+          </Select>
+          <SearchInput
             type="search"
-            className="native-input fb-search"
+            className="fb-search"
             aria-label={t("搜索备份路径或主机", "Search backup path or host")}
             placeholder={
               isGlobal
@@ -523,7 +527,7 @@ export function FileBackupsModal({
                 : t("搜索文件路径…", "Search file path...")
             }
             value={query}
-            disabled={selectionBusy}
+            disabled={isBusy}
             onChange={(event) => {
               setQuery(event.target.value);
               resetSelection();
@@ -531,21 +535,18 @@ export function FileBackupsModal({
           />
           <div className="fb-filter-actions">
             {pending && (
-              <button
-                type="button"
-                className="btn sm"
+              <Button
+                size="sm"
                 onClick={() => {
                   setError("");
                   setCheckVersion((v) => v + 1);
                 }}
               >
                 {t("重新检查结果", "Recheck status")}
-              </button>
+              </Button>
             )}
             {lastJob && (
-              <button
-                type="button"
-                className="link-btn"
+              <LinkButton
                 onClick={() => {
                   openHostTasks(lastJob.hostId, lastJob.jobId, {
                     returnHostId: hostID || undefined,
@@ -554,16 +555,15 @@ export function FileBackupsModal({
                 }}
               >
                 {t("查看任务记录", "View job history")}
-              </button>
+              </LinkButton>
             )}
-            <button
-              type="button"
-              className="btn sm"
-              disabled={loading || isBusy}
+            <Button
+              size="sm"
+              loading={loading} disabled={isBusy}
               onClick={() => void load()}
             >
               {loading ? t("加载中…", "Loading...") : t("刷新备份列表", "Refresh")}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -571,9 +571,9 @@ export function FileBackupsModal({
           <div className="fb-date-row">
             <label className="fb-date-field">
               <span>{t("开始日期", "Start date")}</span>
-              <input
+              <Input
                 type="date"
-                className="native-input fb-date-input"
+                className="fb-date-input"
                 aria-label={t("备份开始日期", "Backup start date")}
                 value={fromDate}
                 disabled={selectionBusy}
@@ -588,9 +588,9 @@ export function FileBackupsModal({
             </span>
             <label className="fb-date-field">
               <span>{t("结束日期", "End date")}</span>
-              <input
+              <Input
                 type="date"
-                className="native-input fb-date-input"
+                className="fb-date-input"
                 aria-label={t("备份结束日期", "Backup end date")}
                 value={toDate}
                 disabled={selectionBusy}
@@ -620,26 +620,24 @@ export function FileBackupsModal({
                   { count: selected.size },
                 )}
               </p>
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="btn sm danger"
+              <Toolbar layout="inline">
+                <Button
+                  variant="danger" size="sm"
                   disabled={selectionBusy || selected.size === 0}
                   onClick={() => void remove([...selected])}
                 >
                   {t("确认清理 {count} 条备份", "Purge {count} backup(s)", {
                     count: selected.size,
                   })}
-                </button>
-                <button
-                  type="button"
-                  className="btn sm"
+                </Button>
+                <Button
+                  size="sm"
                   disabled={selectionBusy}
                   onClick={() => setConfirmBatch(false)}
                 >
                   {t("取消批量清理", "Cancel batch purge")}
-                </button>
-              </div>
+                </Button>
+              </Toolbar>
             </div>
           )}
           {(notice || error) && (
@@ -705,8 +703,7 @@ export function FileBackupsModal({
                   >
                     <div className="fb-row">
                       <label className="fb-check-cell">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           aria-label={t("选择备份 {path} {id}", "Select backup {path} {id}", {
                             path: displayPath,
                             id: changeId,
@@ -793,9 +790,8 @@ export function FileBackupsModal({
 
                       <div className="fb-row-actions">
                         {!item.spec.project_secret && !isDeletedHost && !isConfirmRollback && (
-                          <button
-                            type="button"
-                            className="btn sm"
+                          <Button
+                            size="sm"
                             disabled={disabled || selectionBusy || !targetConnId}
                             title={
                               targetConnId
@@ -815,12 +811,11 @@ export function FileBackupsModal({
                             }}
                           >
                             {t("回滚此变更", "Rollback")}
-                          </button>
+                          </Button>
                         )}
                         {!isConfirmDelete && (
-                          <button
-                            type="button"
-                            className="btn sm danger"
+                          <Button
+                            variant="plain-danger" size="sm"
                             disabled={selectionBusy}
                             onClick={() => {
                               setConfirmDeleteID(changeId);
@@ -829,7 +824,7 @@ export function FileBackupsModal({
                             }}
                           >
                             {t("清理备份…", "Purge...")}
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -843,24 +838,22 @@ export function FileBackupsModal({
                             { path: displayPath },
                           )}
                         </p>
-                        <div className="inline-actions">
-                          <button
-                            type="button"
-                            className="btn sm danger"
+                        <Toolbar layout="inline">
+                          <Button
+                            variant="danger" size="sm"
                             disabled={disabled || selectionBusy || !targetConnId}
                             onClick={() => void rollback(item)}
                           >
                             {t("确认回滚此文件", "Confirm rollback")}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn sm"
+                          </Button>
+                          <Button
+                            size="sm"
                             disabled={isBusy}
                             onClick={() => setConfirmRollbackID("")}
                           >
                             {t("取消回滚", "Cancel rollback")}
-                          </button>
-                        </div>
+                          </Button>
+                        </Toolbar>
                       </div>
                     )}
 
@@ -872,24 +865,22 @@ export function FileBackupsModal({
                             "Once purged, you will no longer be able to view the diff or roll back this file. Permanently delete this backup?",
                           )}
                         </p>
-                        <div className="inline-actions">
-                          <button
-                            type="button"
-                            className="btn sm danger"
+                        <Toolbar layout="inline">
+                          <Button
+                            variant="danger" size="sm"
                             disabled={selectionBusy}
                             onClick={() => void remove([changeId])}
                           >
                             {t("确认永久清理此备份", "Confirm permanent purge")}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn sm"
+                          </Button>
+                          <Button
+                            size="sm"
                             disabled={isBusy}
                             onClick={() => setConfirmDeleteID("")}
                           >
                             {t("取消清理", "Cancel")}
-                          </button>
-                        </div>
+                          </Button>
+                        </Toolbar>
                       </div>
                     )}
                   </div>
@@ -903,8 +894,7 @@ export function FileBackupsModal({
       <div className="dialog-foot fb-foot">
         <div className="fb-foot-left">
           <label className="fb-select-all">
-            <input
-              type="checkbox"
+            <Checkbox
               aria-label={t("全选筛选结果", "Select all filtered backups")}
               disabled={selectionBusy || invalidRange || total === 0}
               checked={
@@ -927,9 +917,8 @@ export function FileBackupsModal({
           <span className="footnote num">
             {t("已选 {count} 条", "{count} selected", { count: selected.size })}
           </span>
-          {!confirmBatch && <button
-            type="button"
-            className="btn sm danger"
+          {!confirmBatch && <Button
+            size="sm" variant="danger"
             disabled={selectionBusy || selected.size === 0}
             onClick={() => {
               setNotice("");
@@ -939,39 +928,37 @@ export function FileBackupsModal({
             }}
           >
             {t("批量清理所选备份", "Purge selected")}
-          </button>}
+          </Button>}
         </div>
 
         <div className="fb-foot-right">
           {total > pageSize && (
             <div className="fb-pager">
-              <button
-                type="button"
-                className="btn sm"
+              <Button
+                size="sm"
                 disabled={selectionBusy || currentPage === 0}
                 onClick={() => setPage(currentPage - 1)}
               >
                 {t("上一页", "Previous")}
-              </button>
+              </Button>
               <span className="footnote num">
                 {t("第 {current} / {total} 页", "Page {current} / {total}", {
                   current: currentPage + 1,
                   total: Math.ceil(total / pageSize),
                 })}
               </span>
-              <button
-                type="button"
-                className="btn sm"
+              <Button
+                size="sm"
                 disabled={selectionBusy || (currentPage + 1) * pageSize >= total}
                 onClick={() => setPage(currentPage + 1)}
               >
                 {t("下一页", "Next")}
-              </button>
+              </Button>
             </div>
           )}
-          <button type="button" className="btn" disabled={busy} onClick={onClose}>
+          <Button disabled={busy} onClick={onClose}>
             {t("关闭", "Close")}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>
@@ -984,9 +971,9 @@ export function FileBackups({ hostID = "" }: { hostID?: string }) {
 
   return (
     <>
-      <button type="button" className="btn sm" onClick={() => setOpen(true)}>
+      <Button size="sm" onClick={() => setOpen(true)}>
         {t("管理文件备份", "File backups")}
-      </button>
+      </Button>
       {open && <FileBackupsModal hostID={hostID} onClose={() => setOpen(false)} />}
     </>
   );

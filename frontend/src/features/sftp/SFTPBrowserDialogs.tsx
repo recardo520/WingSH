@@ -1,6 +1,8 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, Checkbox, Input } from "../../shared/ui/Controls";
 import { message, useI18n } from "../../shared/i18n";
-import { Modal } from "../../shared/ui/Modal";
-import { FileBackupsModal } from "../files/FileBackups";
+import { Modal } from "../../shared/patterns/Modal";
+import { FileBackupsModal } from "../files";
 import { SFTPConflictModal } from "./SFTPConflictModal";
 import { SFTPSafeEditModal } from "./SFTPSafeEditModal";
 
@@ -80,8 +82,8 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
             <div className="dialog-body">
               <label className="sftp-field-label">
                 <span>{t("远端文件绝对路径", "Remote absolute file path")}</span>
-                <input
-                  className="native-input mono"
+                <Input
+                  className="mono"
                   value={nameInput}
                   autoFocus
                   required
@@ -101,14 +103,14 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
               {modalError && <p className="msg-error" role="alert">{modalError}</p>}
             </div>
             <div className="dialog-foot">
-              <div className="inline-actions">
-                <button type="button" className="btn" onClick={() => setModal(null)}>
+              <Toolbar layout="inline">
+                <Button onClick={() => setModal(null)}>
                   {t("取消", "Cancel")}
-                </button>
-                <button type="submit" className="btn primary" disabled={disabled || !connectionID}>
+                </Button>
+                <Button type="submit" variant="primary" disabled={disabled || !connectionID}>
                   {t("打开文件", "Open file")}
-                </button>
-              </div>
+                </Button>
+              </Toolbar>
             </div>
           </form>
         </Modal>
@@ -174,8 +176,7 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
               </p>
               <label className="sftp-field-label">
                 <span>{t("文件夹名称", "Folder name")}</span>
-                <input
-                  className="native-input"
+                <Input
                   value={nameInput}
                   autoFocus
                   disabled={modalBusy}
@@ -190,19 +191,17 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
               )}
             </div>
             <div className="dialog-foot">
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="btn"
+              <Toolbar layout="inline">
+                <Button
                   disabled={modalBusy}
                   onClick={() => setModal(null)}
                 >
                   {t("取消", "Cancel")}
-                </button>
-                <button type="submit" className="btn primary" disabled={modalBusy}>
+                </Button>
+                <Button type="submit" variant="primary" disabled={modalBusy}>
                   {t("创建", "Create")}
-                </button>
-              </div>
+                </Button>
+              </Toolbar>
             </div>
           </form>
         </Modal>
@@ -228,8 +227,7 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
               </p>
               <label className="sftp-field-label">
                 <span>{t("新名称", "New name")}</span>
-                <input
-                  className="native-input"
+                <Input
                   value={nameInput}
                   autoFocus
                   disabled={modalBusy}
@@ -243,19 +241,17 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
               )}
             </div>
             <div className="dialog-foot">
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="btn"
+              <Toolbar layout="inline">
+                <Button
                   disabled={modalBusy}
                   onClick={() => setModal(null)}
                 >
                   {t("取消", "Cancel")}
-                </button>
-                <button type="submit" className="btn primary" disabled={modalBusy}>
+                </Button>
+                <Button type="submit" variant="primary" disabled={modalBusy}>
                   {t("确定重命名", "Rename")}
-                </button>
-              </div>
+                </Button>
+              </Toolbar>
             </div>
           </form>
         </Modal>
@@ -284,8 +280,8 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
               </p>
               <label className="sftp-field-label">
                 <span>{t("八进制权限（0000–0777）", "Octal permissions (0000–0777)")}</span>
-                <input
-                  className="native-input mono"
+                <Input
+                  className="mono"
                   value={modeInput}
                   autoFocus
                   disabled={modalBusy}
@@ -293,18 +289,17 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
                   onChange={(e) => setModeInput(e.target.value)}
                 />
               </label>
-              <div className="inline-actions" style={{ marginTop: "6px" }}>
+              <Toolbar layout="inline" style={{ marginTop: "var(--space-6)" }}>
                 {["0600", "0644", "0755"].map((preset) => (
-                  <button
+                  <Button
                     key={preset}
-                    type="button"
-                    className="btn sm mono"
+                    size="sm" className="mono"
                     onClick={() => setModeInput(preset)}
                   >
                     {preset}
-                  </button>
+                  </Button>
                 ))}
-              </div>
+              </Toolbar>
               {modalError && (
                 <p className="msg-error" role="alert">
                   {modalError}
@@ -312,19 +307,17 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
               )}
             </div>
             <div className="dialog-foot">
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="btn"
+              <Toolbar layout="inline">
+                <Button
                   disabled={modalBusy}
                   onClick={() => setModal(null)}
                 >
                   {t("取消", "Cancel")}
-                </button>
-                <button type="submit" className="btn primary" disabled={modalBusy}>
+                </Button>
+                <Button type="submit" variant="primary" disabled={modalBusy}>
                   {t("应用权限", "Apply")}
-                </button>
-              </div>
+                </Button>
+              </Toolbar>
             </div>
           </form>
         </Modal>
@@ -355,8 +348,7 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
             {modal.entry.type === "dir" && (
               <>
                 <label className="sftp-checkbox-row">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={recursiveDelete}
                     disabled={modalBusy}
                     onChange={(e) => setRecursiveDelete(e.target.checked)}
@@ -398,24 +390,21 @@ export function SFTPBrowserDialogs({ model }: SFTPBrowserDialogsProps) {
             )}
           </div>
           <div className="dialog-foot">
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="btn"
+            <Toolbar layout="inline">
+              <Button
                 disabled={modalBusy}
                 onClick={() => setModal(null)}
               >
                 {t("取消", "Cancel")}
-              </button>
-              <button
-                type="button"
-                className="btn danger"
+              </Button>
+              <Button
+                variant="danger"
                 disabled={modalBusy}
                 onClick={() => void submitDelete(modal.entry)}
               >
                 {t("确认删除", "Delete")}
-              </button>
-            </div>
+              </Button>
+            </Toolbar>
           </div>
         </Modal>
       )}

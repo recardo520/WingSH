@@ -1,5 +1,6 @@
+import { ButtonBase } from "../shared/ui/Controls";
 import { useNavigationStore } from "../app/state/tabsStore";
-import { jobFeedSummary, jobStatusTone } from "../features/jobs/jobFeedSummary";
+import { jobFeedSummary, jobStatusTone } from "../features/jobs";
 import { jobName } from "../api";
 import { dateBucketLabel } from "../shared/lib/timeGroups";
 import { useI18n } from "../shared/i18n";
@@ -36,9 +37,8 @@ export function SidebarActivity({ model }: { model: Pick<SidebarTreeModel,
             const isActive =
               mainView === "history" && selectedTaskJobId === j.job_id;
             return (
-              <button
+              <ButtonBase
                 key={j.job_id}
-                type="button"
                 className={`feed-item ${isActive ? "active" : ""}`}
                 onClick={() => {
                   if (j.state === "pending_approval") {
@@ -59,7 +59,7 @@ export function SidebarActivity({ model }: { model: Pick<SidebarTreeModel,
                   {h ? `${h.name} · ` : ""}
                   {jobFeedSummary(j)}
                 </div>
-              </button>
+              </ButtonBase>
             );
           })}
         </div>

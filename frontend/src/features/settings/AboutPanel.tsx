@@ -1,3 +1,4 @@
+import { Button, Select } from "../../shared/ui/Controls";
 import { useRef, useState } from "react";
 import { openExternalURL } from "../../api";
 import { useUpdateStore } from "../../app/state/stores/updateStore";
@@ -21,10 +22,9 @@ function ProjectLinks({ repo }: { repo: string }) {
       {links.map(({ path, icon, label }) => {
         const url = `https://github.com/${repo}${path}` as const;
         return (
-          <button
+          <Button
             key={path}
-            type="button"
-            className="btn sm plain"
+            variant="plain" size="sm"
             title={url}
             onClick={async () => {
               setFailedURL("");
@@ -37,7 +37,7 @@ function ProjectLinks({ repo }: { repo: string }) {
           >
             <Icon name={icon} className={icon === "star" ? "about-star" : ""} />
             {label}
-          </button>
+          </Button>
         );
       })}
       {failedURL && (
@@ -131,14 +131,14 @@ export function AboutPanel() {
         </div>
       </div>
       <div className="sys-pane-foot">
-        <button type="button" className="btn" autoFocus disabled={!!busy} onClick={() => {
+        <Button autoFocus disabled={!!busy} onClick={() => {
           restoreInstallFocus.current = true;
           setConfirm("");
-        }}>{t("取消", "Cancel")}</button>
-        <button type="button" className="btn primary" disabled={!!busy} onClick={() => {
+        }}>{t("取消", "Cancel")}</Button>
+        <Button variant="primary" disabled={!!busy} onClick={() => {
           setConfirm("");
           void s.install();
-        }}>{restart ? t("立即更新并重启", "Update and Restart") : t("退出并打开安装包", "Quit and Open Package")}</button>
+        }}>{restart ? t("立即更新并重启", "Update and Restart") : t("退出并打开安装包", "Quit and Open Package")}</Button>
       </div>
     </div>;
   }
@@ -167,10 +167,9 @@ export function AboutPanel() {
                     : <>GitHub Releases · {s.repo}</>}
               </div>
             </div>
-            <button
-              type="button"
-              className={s.repo && !info?.version ? "btn primary sm" : "btn sm"}
-              disabled={!s.repo || !!busy}
+            <Button
+              variant={s.repo && !info?.version ? "primary" : "secondary"} size="sm"
+              loading={checking} disabled={!s.repo || !!busy}
               onClick={() => {
                 setConfirm("");
                 void s.check();
@@ -178,7 +177,7 @@ export function AboutPanel() {
             >
               <Icon name="refresh" className={checking ? "sm update-checking" : "sm"} />
               {t("检查更新", "Check for Updates")}
-            </button>
+            </Button>
           </div>
           <div className="inset-row">
             <div className="inset-row-text">
@@ -235,8 +234,7 @@ export function AboutPanel() {
                 <div className="inset-row">
                   <div className="inset-row-text">
                     {(info.packages?.length ?? 0) > 1 ? (
-                      <select
-                        className="native-input"
+                      <Select
                         aria-label={t("安装包", "Package")}
                         disabled={!!busy}
                         value={selected}
@@ -248,7 +246,7 @@ export function AboutPanel() {
                         {info.packages?.map((a) => (
                           <option key={a.name}>{a.name}</option>
                         ))}
-                      </select>
+                      </Select>
                     ) : (
                       asset.name
                     )}
@@ -275,14 +273,13 @@ export function AboutPanel() {
                     )}
                   </div>
                   {busy === "download" ? (
-                    <button type="button" className="btn sm" onClick={s.cancel}>
+                    <Button size="sm" onClick={s.cancel}>
                       {t("取消下载", "Cancel Download")}
-                    </button>
+                    </Button>
                   ) : ready ? (
-                    <button
-                      type="button"
-                      className="btn primary sm"
-                      disabled={!!busy}
+                    <Button
+                      variant="primary" size="sm"
+                      loading={busy === "install"} disabled={!!busy}
                       ref={(button) => {
                         if (button && restoreInstallFocus.current) {
                           restoreInstallFocus.current = false;
@@ -292,11 +289,11 @@ export function AboutPanel() {
                       onClick={() => setConfirm(selected)}
                     >
                       {busy === "install" ? t("正在准备更新…", "Preparing update…") : t("安装更新", "Install Update")}
-                    </button>
+                    </Button>
                   ) : (
-                    <button type="button" className="btn primary sm" disabled={!!busy} onClick={() => void s.download()}>
+                    <Button variant="primary" size="sm" disabled={!!busy} onClick={() => void s.download()}>
                       {t("下载更新", "Download Update")}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {info.damaged && !ready && (
@@ -313,33 +310,30 @@ export function AboutPanel() {
                             ? t("已跳过此版本", "Version skipped")
                             : t("明天再提醒", "Reminder set for tomorrow")}
                         </span>
-                        <button
-                          type="button"
-                          className="btn plain sm"
+                        <Button
+                          variant="plain" size="sm"
                           disabled={!!busy}
                           onClick={() => s.save({ skipped: "", later: "", until: 0 })}
                         >
                           {t("恢复提醒", "Restore Reminders")}
-                        </button>
+                        </Button>
                       </>
                     ) : (
                       <>
-                        <button
-                          type="button"
-                          className="btn plain sm"
+                        <Button
+                          variant="plain" size="sm"
                           disabled={!!busy}
                           onClick={() => s.save({ skipped: info.version })}
                         >
                           {t("跳过此版本", "Skip This Version")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn plain sm"
+                        </Button>
+                        <Button
+                          variant="plain" size="sm"
                           disabled={!!busy}
                           onClick={() => s.save({ later: info.version, until: Date.now() + 86400000 })}
                         >
                           {t("稍后提醒", "Remind Me Later")}
-                        </button>
+                        </Button>
                       </>
                     )}
                   </div>

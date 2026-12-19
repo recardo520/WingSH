@@ -1,8 +1,14 @@
-import { useState } from "react";
+import { FormField, SearchInput } from "../../shared/patterns";
+import { Button, ButtonBase, Checkbox, IconButton, Input, LinkButton } from "../../shared/ui/Controls";
+import { useRef, useState, type FormEvent } from "react";
 import { desktopCall, errorText, type Host, type Workspace } from "../../api";
-import { translateBackendText, useI18n, useMessageState, message } from "../../shared/i18n";
+import type { CoreActionsContextValue } from "../../app/state/coreStore";
+import { useFeedbackStore } from "../../app/state/stores/feedbackStore";
+import { message, translateBackendText, useI18n } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
-import { Modal } from "../../shared/ui/Modal";
+import { EditorConfirmation, Modal, useEditorConfirmation } from "../../shared/patterns/Modal";
+
+type Confirmation = "delete" | "revoke" | "discard";
 
 export function WorkspaceSheet({
   workspaces,
@@ -18,385 +24,281 @@ export function WorkspaceSheet({
   initialMode?: "new" | "edit";
   initialWorkspaceId?: string;
   close: () => void;
-  refresh: () => Promise<unknown>;
+  refresh: CoreActionsContextValue["refresh"];
+  onSelectWorkspace?: (workspaceId: string) => void;
+}) {
+  const { t } = useI18n();
+  // Only the generic "Manage workspaces" command needs a target picker.
+  const [id, setID] = useState(() => {
+    if (initialMode === "new") return "";
+    if (initialWorkspaceId) return initialWorkspaceId;
+    return workspaces.length > 1 ? null : workspaces[0]?.id ?? "";
+  });
+  if (id === null && workspaces.length) {
+    return (
+      <Modal title={t("管理项目", "Manage workspaces")} close={close}>
+        <div className="dialog-body workspace-choices">
+          {workspaces.map((ws) => (
+            <ButtonBase key={ws.id} onClick={() => setID(ws.id)}>
+              <Icon name="folder" />
+              <span>{ws.name}</span>
+              <span className="muted">{t("{count} 台主机", "{count} hosts", { count: ws.host_ids.length })}</span>
+            </ButtonBase>
+          ))}
+        </div>
+      </Modal>
+    );
+  }
+
+  const workspace = workspaces.find((ws) => ws.id === id);
+  if (id && !workspace) {
+    return (
+      <Modal title={t("编辑项目", "Edit workspace")} close={close} size="sm">
+        <div className="dialog-body" role="alert">{t("此项目已不存在。", "This workspace no longer exists.")}</div>
+      </Modal>
+    );
+  }
+  return (
+    <WorkspaceEditor key={id} workspace={workspace} hosts={hosts} close={close}
+      refresh={refresh} onSelectWorkspace={onSelectWorkspace} />
+  );
+}
+
+function WorkspaceEditor({ workspace, hosts, close, refresh, onSelectWorkspace }: {
+  workspace?: Workspace;
+  hosts: Host[];
+  close: () => void;
+  refresh: CoreActionsContextValue["refresh"];
   onSelectWorkspace?: (workspaceId: string) => void;
 }) {
   const { t, locale } = useI18n();
-  const initialWs =
-    initialMode === "new"
-      ? undefined
-      : (workspaces.find((w) => w.id === initialWorkspaceId) ?? workspaces[0]);
+  const pushToast = useFeedbackStore((s) => s.pushToast);
+  const [name, setName] = useState(workspace?.name ?? "");
+  const [path, setPath] = useState(workspace?.local_path ?? "");
+  const [hostIDs, setHostIDs] = useState(workspace?.host_ids ?? []);
+  const [pending, setPending] = useState<"save" | "pick" | "delete" | "revoke" | null>(null);
+  const { confirm, ask, cancel } = useEditorConfirmation<Confirmation>();
+  const [error, setError] = useState("");
+  const [revoked, setRevoked] = useState(false);
+  const [search, setSearch] = useState<string | null>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const searchField = useRef<HTMLInputElement>(null);
+  const selected = new Set(hostIDs);
+  const query = search?.trim().toLowerCase();
+  const matches = query
+    ? hosts.filter((h) => (h.name + " " + h.user + "@" + h.address).toLowerCase().includes(query))
+    : hosts;
+  const busy = pending !== null;
+  const dirty = name !== (workspace?.name ?? "") || path !== (workspace?.local_path ?? "") ||
+    hostIDs.length !== (workspace?.host_ids.length ?? 0) || !!workspace?.host_ids.some((id) => !selected.has(id));
+  const canSave = !busy && !confirm && dirty && !!name.trim();
 
-  const [id, setID] = useState(initialWs?.id ?? "");
-  const [name, setName] = useState(initialWs?.name ?? "");
-  const [path, setPath] = useState(initialWs?.local_path ?? "");
-  const [hostIDs, setHostIDs] = useState<string[]>(initialWs?.host_ids ?? []);
-  const [busy, setBusy] = useState(false);
-  const [picking, setPicking] = useState(false);
-  const [error, setError] = useMessageState();
-  const [notice, setNotice] = useMessageState();
-  const [deleting, setDeleting] = useState(false);
-  const [discardAction, setDiscardAction] = useState<
-    null | { type: "close" } | { type: "switch"; workspace?: Workspace }
-  >(null);
+  function hideSearch() {
+    setSearch(null);
+    searchButton.current?.focus();
+  }
 
-  const baseline = workspaces.find((w) => w.id === id);
-  const isDirty = baseline
-    ? baseline.name !== name ||
-      (baseline.local_path ?? "") !== path ||
-      baseline.host_ids.length !== hostIDs.length ||
-      baseline.host_ids.some((hid) => !hostIDs.includes(hid))
-    : Boolean(name.trim() || path.trim() || hostIDs.length > 0);
+  function requestClose() {
+    if (busy || confirm) return;
+    if (dirty) ask("discard");
+    else close();
+  }
 
-  const requestClose = () => {
-    if (busy || picking) return;
-    if (discardAction || deleting) {
-      setDiscardAction(null);
-      setDeleting(false);
-      return;
-    }
-    if (isDirty) {
-      setDiscardAction({ type: "close" });
-      return;
-    }
-    close();
-  };
-
-  const edit = (w?: Workspace) => {
-    setID(w?.id ?? "");
-    setName(w?.name ?? "");
-    setPath(w?.local_path ?? "");
-    setHostIDs(w?.host_ids ?? []);
-    setError("");
-    setNotice("");
-    setDeleting(false);
-    setDiscardAction(null);
-  };
-
-  const requestEdit = (w?: Workspace) => {
-    const nextID = w?.id ?? "";
-    if (nextID === id) return;
-    if (isDirty) {
-      setDiscardAction({ type: "switch", workspace: w });
-      setDeleting(false);
-      return;
-    }
-    edit(w);
-  };
-
-  const pick = async () => {
-    setPicking(true);
+  async function pickDirectory() {
+    if (busy) return;
+    setPending("pick");
     setError("");
     try {
       const chosen = await desktopCall("PickDirectory", path);
-      if (chosen) {
-        setNotice("");
-        setPath(chosen);
-        setDiscardAction(null);
-      }
+      if (chosen) setPath(chosen);
     } catch (err) {
       setError(errorText(err));
     } finally {
-      setPicking(false);
+      setPending(null);
     }
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!canSave) return;
+    setPending("save");
+    setError("");
+    try {
+      const saved = await desktopCall("SaveWorkspace", {
+        id: workspace?.id ?? "", name, local_path: path, host_ids: hostIDs,
+      });
+      // Keep navigation blocked until the saved workspace is visible in the snapshot.
+      const snapshot = await refresh();
+      if (snapshot?.workspaces?.some((item) => item.id === saved.id)) {
+        if (!workspace) onSelectWorkspace?.(saved.id);
+        pushToast(workspace ? message("项目已更新", "Workspace updated") : message("项目已创建", "Workspace created"));
+      } else {
+        pushToast(message("项目已保存，但列表尚未更新，请刷新后查看。", "Workspace saved. Refresh the list to see your changes."), "warn");
+      }
+      close();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function confirmAction() {
+    if (!confirm || busy) return;
+    if (confirm === "discard") return close();
+    if (!workspace || (confirm === "revoke" && dirty)) return;
+    setPending(confirm);
+    setError("");
+    try {
+      if (confirm === "delete") {
+        await desktopCall("DeleteWorkspace", workspace.id);
+        close();
+        pushToast(message("项目已删除，SSH 主机已保留", "Workspace deleted. SSH hosts were kept."));
+      } else {
+        await desktopCall("RevokeWorkspaceAccess", workspace.id);
+        setRevoked(true);
+      }
+      await refresh();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      cancel();
+      setPending(null);
+    }
+  }
+
+  const prompts = {
+    delete: {
+      title: t("删除项目？", "Delete workspace?"),
+      detail: t("将删除项目「{name}」及其主机关联和 Kubernetes 绑定。SSH 主机和远端集群会保留。此操作无法撤销。",
+        "Deleting “{name}” removes its host links and Kubernetes bindings. SSH hosts and remote clusters are kept. This cannot be undone.",
+        { name: workspace?.name ?? "" }),
+      action: t("确认删除", "Confirm Delete"),
+    },
+    revoke: {
+      title: t("撤销 AI 会话授权？", "Revoke AI session access?"),
+      detail: t("现有 AI 会话将失去对「{name}」的访问权限。再次访问时需要重新申请。", "Existing AI sessions will lose access to “{name}” and must request access again.", { name: workspace?.name ?? "" }),
+      action: t("确认撤销", "Confirm revocation"),
+    },
+    discard: {
+      title: t("放弃未保存的修改？", "Discard unsaved changes?"),
+      detail: t("关闭后，未保存的项目名称、目录和主机关联都会丢失。", "Closing will discard unsaved changes to the name, directory and host links."),
+      action: t("放弃修改", "Discard changes"),
+    },
   };
 
-  const modalTitle =
-    !id && workspaces.length === 0
-      ? t("新建项目", "New Workspace")
-      : id
-        ? t("项目 · {name}", "Workspace · {name}", { name: baseline?.name ?? name })
-        : t("新建项目", "New Workspace");
-
   return (
-    <Modal title={modalTitle} close={requestClose} busy={busy || picking} size="md">
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (busy || picking || deleting || discardAction || !name.trim()) return;
-          setBusy(true);
-          setError("");
-          setNotice("");
-          setDiscardAction(null);
-          const wasNew = !id;
-          try {
-            const saved = await desktopCall("SaveWorkspace", {
-              id,
-              name,
-              local_path: path,
-              host_ids: hostIDs,
-            });
-            setID(saved.id);
-            setName(saved.name);
-            setPath(saved.local_path ?? "");
-            setHostIDs(saved.host_ids ?? []);
-            setDeleting(false);
-            setNotice(
-              wasNew
-                ? message("项目已创建", "Workspace created")
-                : message("项目已更新", "Workspace updated"),
-            );
-            await refresh();
-            if (wasNew && onSelectWorkspace) {
-              onSelectWorkspace(saved.id);
-            }
-          } catch (err) {
-            setError(errorText(err));
-          } finally {
-            setBusy(false);
-          }
+    <Modal title={workspace ? t("编辑项目", "Edit workspace") : t("新建项目", "New Workspace")}
+        close={() => {
+          if (confirm) cancel();
+          else if (searchField.current && document.activeElement === searchField.current) hideSearch();
+          else requestClose();
         }}
-      >
-        <div className="dialog-body workspace-body" inert={deleting || !!discardAction} onChange={() => setNotice("")}>
-          {workspaces.length > 0 && (
-            <div className="workspace-picker">
-              <Icon name="folder" />
-              <select className="native-input" value={id} disabled={busy || picking}
-                aria-label={t("选择要编辑的项目", "Select workspace to edit")}
-                onChange={event => requestEdit(workspaces.find(w => w.id === event.target.value))}>
-                {!id && <option value="">{t("新建项目", "New Workspace")}</option>}
-                {workspaces.map(w => <option key={w.id} value={w.id}>
-                  {t("{name}（{count} 台主机）", "{name} ({count} hosts)", { name: w.name, count: w.host_ids.length })}
-                </option>)}
-              </select>
-              {id && <button type="button" className="btn" disabled={busy || picking} onClick={() => requestEdit()}>
-                <Icon name="plus" className="sm" />{t("新建项目", "New Workspace")}
-              </button>}
-            </div>
-          )}
-
-          <div className="field">
-            <label htmlFor="workspace-name">{t("项目名称", "Workspace name")}</label>
-            <input
-              id="workspace-name"
-              required
-              autoFocus={!id}
-              maxLength={100}
-              value={name}
-              disabled={busy || picking}
-              onChange={(e) => {
-                setName(e.target.value);
-                setDiscardAction(null);
-              }}
-              placeholder={t("例如：官网后端 / 数据平台", "e.g. Web Backend / Data Platform")}
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="workspace-local-path">
-              {t(
-                "本地项目目录（AI 自动匹配此项目）",
-                "Local project directory (AI matches this workspace automatically)",
+        busy={busy} className="workspace-sheet">
+        <form onSubmit={save} inert={!!confirm}>
+          <div className="dialog-body workspace-body">
+            <FormField htmlFor="workspace-name" label={t("项目名称", "Workspace name")}>
+              <Input id="workspace-name" required maxLength={100} value={name} disabled={busy}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t("例如：官网后端 / 数据平台", "e.g. Web Backend / Data Platform")} />
+            </FormField>
+            <FormField htmlFor="workspace-local-path" label={<>{t("本地项目目录", "Local project directory")} <span className="muted">{t("可选", "Optional")}</span></>}>
+              <div className="input-with-btn">
+                <div className="workspace-path">
+                  <Icon name="folder" />
+                  <Input id="workspace-local-path" value={path} disabled={busy}
+                    aria-describedby="workspace-path-help" onChange={(e) => setPath(e.target.value)}
+                    placeholder={t("未绑定目录", "No directory linked")} />
+                </div>
+                <Button disabled={busy} loading={pending === "pick"} onClick={pickDirectory}>
+                  {pending === "pick" ? t("选择中…", "Choosing…") : t("选择目录…", "Choose folder…")}
+                </Button>
+              </div>
+              <p className="footnote" id="workspace-path-help">
+                {t("绑定后，AI 会根据当前工作目录自动匹配项目。", "AI uses the working directory to match this workspace automatically.")}
+              </p>
+            </FormField>
+            <div className="workspace-links">
+              <div className="workspace-links-head">
+                <h3 id="workspace-host-title">{t("关联主机", "Linked hosts")}</h3>
+                <span className="footnote num" aria-live="polite">
+                  {t("已选 {count} / {total}", "{count} / {total} selected", { count: selected.size, total: hosts.length })}
+                </span>
+                {hosts.length > 0 && (
+                  <IconButton ref={searchButton} aria-expanded={search !== null}
+                    aria-label={search === null ? t("搜索主机", "Search hosts") : t("收起搜索", "Close search")}
+                    onClick={() => search === null ? setSearch("") : hideSearch()}>
+                    <Icon name={search === null ? "search" : "close"} />
+                  </IconButton>
+                )}
+              </div>
+              {search !== null && (
+                <SearchInput ref={searchField} autoFocus type="search" value={search}
+                  aria-label={t("搜索主机", "Search hosts")}
+                  placeholder={t("搜索主机名、用户名或地址", "Search by host, user or address")}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
               )}
-            </label>
-            <div className="input-with-btn">
-              <input
-                id="workspace-local-path"
-                value={path}
-                disabled={busy || picking}
-                onChange={(e) => {
-                  setPath(e.target.value);
-                  setDiscardAction(null);
-                }}
-                placeholder={t("不绑定目录时留空", "Leave blank if not bound to a folder")}
-              />
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || picking}
-                onClick={() => void pick()}
-              >
-                {picking ? t("选择中…", "Choosing…") : t("选择目录…", "Choose folder…")}
-              </button>
-            </div>
-          </div>
-
-          <div className="workspace-links">
-            <strong>
-              {t("关联主机（已选 {count}）", "Linked hosts ({count} selected)", {
-                count: hostIDs.length,
-              })}
-            </strong>
-            <div className="workspace-hosts">
-              {hosts.length === 0 && (
-                <p className="footnote">
-                  {t("暂无主机，可先创建项目后再添加主机。", "No hosts yet. You can create the workspace first and add hosts later.")}
-                </p>
-              )}
-              {hosts.map((h) => (
-                <label
-                  className="checkbox-row"
-                  key={h.id}
-                >
-                  <input
-                    type="checkbox"
-                    disabled={busy || picking}
-                    checked={hostIDs.includes(h.id)}
-                    onChange={(e) => {
-                      setDiscardAction(null);
-                      setHostIDs((ids) =>
-                        e.target.checked
-                          ? [...ids, h.id]
-                          : ids.filter((item) => item !== h.id),
-                      );
-                    }}
-                  />
-                  <span>
-                    {h.name}
-                    <span className="mono muted">
-                      {h.user}@{h.address}
+              <div className="workspace-hosts" role="group" aria-labelledby="workspace-host-title">
+                {!hosts.length ? (
+                  <p className="footnote">{t("暂无主机，可先创建项目后再添加主机。", "No hosts yet. You can add hosts later.")}</p>
+                ) : !matches.length ? (
+                  <div className="workspace-empty">
+                    <span role="status">{t("没有匹配的主机", "No matching hosts")}</span>
+                    <LinkButton onClick={() => { setSearch(""); searchField.current?.focus(); }}>
+                      {t("清除搜索", "Clear search")}
+                    </LinkButton>
+                  </div>
+                ) : matches.map((h) => (
+                  <label className="checkbox-row" key={h.id}>
+                    <Checkbox checked={selected.has(h.id)} disabled={busy}
+                      onChange={(e) => setHostIDs(e.target.checked ? [...hostIDs, h.id] : hostIDs.filter((id) => id !== h.id))} />
+                    <Icon name="server" />
+                    <span className="workspace-host-name">{h.name}
+                      {h.production && <span className="lib-production">{t("生产", "Prod")}</span>}
                     </span>
-                  </span>
-                </label>
-              ))}
+                    <span className="mono">{h.user}@{h.address}</span>
+                  </label>
+                ))}
+              </div>
+              {hosts.length > 0 && <p className="footnote">{t("同一台主机可以关联多个项目。", "A host can belong to multiple workspaces.")}</p>}
             </div>
-          </div>
-
-          <p className="footnote">
-            {t(
-              "绑定本地目录后，AI 自动进入匹配项目，按主机策略操作关联主机。主机可关联多个项目。",
-              "Link a local folder so AI automatically enters the matching workspace and operates its hosts under their execution policies. Hosts can belong to multiple workspaces.",
+            {workspace && (
+              <div className="workspace-access">
+                <Icon name="shield" />
+                <div>
+                  <h3>{t("AI 会话授权", "AI session access")}</h3>
+                  <p className="footnote" id="workspace-access-help" role="status">
+                    {dirty ? t("有未保存的修改，保存后可撤销授权。", "Save your changes before revoking access.")
+                      : revoked ? t("已撤销此项目现有的 AI 会话授权，再次访问时需要重新申请。", "Existing AI sessions revoked. They must request access again.")
+                      : t("撤销后，现有会话需要重新申请访问权限。", "After revocation, existing sessions must request access again.")}
+                  </p>
+                </div>
+                <Button disabled={busy || dirty}
+                  aria-describedby="workspace-access-help" onClick={() => ask("revoke")}>
+                  {t("撤销授权", "Revoke access")}
+                </Button>
+              </div>
             )}
-          </p>
-
-          {id && (
-            <button type="button" className="link-btn subtle workspace-revoke" disabled={busy || picking || isDirty} onClick={async () => {
-              setBusy(true);
-              setError("");
-              setNotice("");
-              try {
-                await desktopCall("RevokeWorkspaceAccess", id);
-                await refresh();
-                setNotice(message("已撤销此项目现有的 AI 会话授权；这些会话后续访问需要重新授权。", "Existing AI sessions revoked for this workspace. Those sessions require authorization to access it again."));
-              } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
-            }}>
-              {t("撤销此项目的 AI 会话授权", "Revoke AI session access")}
-            </button>
-          )}
-
-          {notice && !deleting && !discardAction && (
-            <p className="msg-success" role="status">
-              {notice}
-            </p>
-          )}
-          {error && (
-            <p className="msg-error" role="alert">
-              {translateBackendText(error, locale)}
-            </p>
-          )}
-        </div>
-
-        {discardAction && (
-          <div className="dialog-pinned-notice" role="alert">
-            <span>
-              {discardAction.type === "close"
-                ? t("当前项目有未保存修改，确定放弃并关闭？", "You have unsaved workspace changes. Discard and close?")
-                : t("当前项目有未保存修改，确定放弃并切换？", "You have unsaved workspace changes. Discard and switch?")}
-            </span>
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => setDiscardAction(null)}
-              >
-                {t("继续编辑", "Keep editing")}
-              </button>
-              <button
-                type="button"
-                className="btn sm danger"
-                onClick={() => {
-                  if (discardAction.type === "close") close();
-                  else edit(discardAction.workspace);
-                }}
-              >
-                {discardAction.type === "close"
-                  ? t("放弃修改", "Discard changes")
-                  : t("放弃并切换", "Discard & switch")}
-              </button>
-            </div>
           </div>
-        )}
-
-        {deleting && (
-          <div className="dialog-pinned-notice" role="alert">
-            <span>
-              {t(
-                "仅删除项目及关联关系；保留所有主机、连接、任务和终端。再次点击确认删除。",
-                "Only deletes the workspace and its host links; all hosts, connections, tasks, and terminals are preserved. Click again to confirm.",
-              )}
-            </span>
+          {error && <p className="msg-error workspace-error" role="alert">{translateBackendText(error, locale)}</p>}
+          <div className="dialog-foot workspace-foot">
+            {workspace && (
+              <Button variant="plain-danger" className="workspace-delete" disabled={busy} onClick={() => ask("delete")}>
+                <Icon name="trash" />{t("删除项目", "Delete Workspace")}
+              </Button>
+            )}
+            <Button disabled={busy} onClick={requestClose}>{t("取消", "Cancel")}</Button>
+            <Button type="submit" variant="primary" loading={pending === "save"} disabled={!canSave}>
+              {pending === "save" ? t("保存中…", "Saving…") : workspace ? t("保存修改", "Save Changes") : t("创建项目", "Create Workspace")}
+            </Button>
           </div>
+        </form>
+        {confirm && (
+          <EditorConfirmation {...prompts[confirm]} busy={busy}
+            cancelLabel={confirm === "discard" ? t("继续编辑", "Keep editing") : t("取消", "Cancel")}
+            disabled={confirm === "revoke" && dirty} onCancel={cancel} onConfirm={confirmAction} />
         )}
-
-        {!discardAction && <div className="dialog-foot workspace-foot">
-          {id && (
-            <div className="dialog-foot-left">
-              <button
-                type="button"
-                className="btn danger"
-                disabled={busy || picking}
-                onClick={async () => {
-                  if (!deleting) {
-                    setError("");
-                    setDiscardAction(null);
-                    setDeleting(true);
-                    return;
-                  }
-                  setBusy(true);
-                  setError("");
-                  try {
-                    await desktopCall("DeleteWorkspace", id);
-                    edit();
-                    await refresh();
-                    setNotice(
-                      message(
-                        "项目已删除，主机和会话均保留",
-                        "Workspace deleted; hosts and sessions were preserved",
-                      ),
-                    );
-                  } catch (err) {
-                    setDeleting(false);
-                    setError(errorText(err));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                {deleting ? t("确认删除", "Confirm Delete") : t("删除项目", "Delete Workspace")}
-              </button>
-              {deleting && (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy}
-                  onClick={() => setDeleting(false)}
-                >
-                  {t("取消删除", "Cancel")}
-                </button>
-              )}
-            </div>
-          )}
-          {!deleting && <button
-            type="button"
-            className="btn"
-            disabled={busy || picking}
-            onClick={requestClose}
-          >
-            {t("关闭", "Close")}
-          </button>}
-          {!deleting && <button
-            type="submit"
-            className="btn primary"
-            disabled={busy || picking || !name.trim()}
-          >
-            {busy
-              ? t("保存中…", "Saving…")
-              : id
-                ? t("保存修改", "Save Changes")
-                : t("创建项目", "Create Workspace")}
-          </button>}
-        </div>}
-      </form>
     </Modal>
   );
 }

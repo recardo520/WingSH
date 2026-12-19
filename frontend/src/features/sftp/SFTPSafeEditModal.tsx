@@ -1,8 +1,10 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, Textarea } from "../../shared/ui/Controls";
 import { useEffect, useRef, useState } from "react";
 import { desktopCall, errorText, stateLabel, terminal, type Job } from "../../api";
-import { UnifiedDiffView } from "../files/FileDiff";
+import { UnifiedDiffView } from "../files";
 import { Icon } from "../../shared/ui/Icon";
-import { Modal } from "../../shared/ui/Modal";
+import { Modal } from "../../shared/patterns/Modal";
 import { backendMessage, useI18n, message, useMessageState } from "../../shared/i18n";
 import { useCoreActions } from "../../app/state/coreStore";
 import { useDirtyGuard } from "../../app/state/stores/dirtyGuardStore";
@@ -208,9 +210,9 @@ export function SFTPSafeEditModal({
           <>
             <label className="sftp-field-label">
               <span>{t("文件内容", "File content")}</span>
-              <textarea
+              <Textarea
                 aria-label={t("安全编辑文件内容", "Safe edit file content")}
-                className="native-input mono sftp-safe-edit-textarea"
+                className="mono sftp-safe-edit-textarea"
                 rows={14}
                 value={text}
                 disabled={isBusy}
@@ -223,7 +225,7 @@ export function SFTPSafeEditModal({
 
             {dirty && (
               <div aria-label={t("安全编辑修改对比", "Safe edit diff")}>
-                <div className="footnote" style={{ marginBottom: "4px" }}>
+                <div className="footnote" style={{ marginBottom: "var(--space-4)" }}>
                   {t(
                     "修改对比",
                     "Diff preview",
@@ -243,25 +245,23 @@ export function SFTPSafeEditModal({
                 "You have unsaved changes. Discard draft and close?",
               )}
             </span>
-            <div className="inline-actions" style={{ marginTop: "8px" }}>
-              <button
-                type="button"
-                className="btn sm"
+            <Toolbar layout="inline" style={{ marginTop: "var(--space-8)" }}>
+              <Button
+                size="sm"
                 onClick={() => setConfirmDiscard(false)}
               >
                 {t("继续编辑", "Keep editing")}
-              </button>
-              <button
-                type="button"
-                className="btn sm danger"
+              </Button>
+              <Button
+                variant="danger" size="sm"
                 onClick={() => {
                   discardDraft();
                   onClose();
                 }}
               >
                 {t("放弃草稿并关闭", "Discard & close")}
-              </button>
-            </div>
+              </Button>
+            </Toolbar>
           </div>
         )}
 
@@ -276,10 +276,9 @@ export function SFTPSafeEditModal({
             <div>{error}</div>
             {connectionID &&
               /冲突|哈希|变化|CONFLICT|HASH|CHANGED|MISMATCH/i.test(error) && (
-                <div className="inline-actions" style={{ marginTop: "6px" }}>
-                  <button
-                    type="button"
-                    className="btn sm"
+                <Toolbar layout="inline" style={{ marginTop: "var(--space-6)" }}>
+                  <Button
+                    size="sm"
                     disabled={isBusy}
                     onClick={() => void loadRemote()}
                   >
@@ -287,8 +286,8 @@ export function SFTPSafeEditModal({
                       "放弃本地修改并重新读取远端最新版本",
                       "Discard local changes and reload latest remote version",
                     )}
-                  </button>
-                </div>
+                  </Button>
+                </Toolbar>
               )}
           </div>
         )}
@@ -297,45 +296,40 @@ export function SFTPSafeEditModal({
       <div className="dialog-foot">
         <div className="dialog-foot-left">
           {pending && (
-            <button
-              type="button"
-              className="btn sm"
+            <Button
+              size="sm"
               onClick={() => {
                 setError("");
                 setCheckVersion((v) => v + 1);
               }}
             >
               {t("重新检查结果", "Recheck result")}
-            </button>
+            </Button>
           )}
           {dirty && !isBusy && (
-            <button
-              type="button"
-              className="btn sm"
+            <Button
+              size="sm"
               onClick={() => setText(original)}
             >
               {t("还原修改", "Revert changes")}
-            </button>
+            </Button>
           )}
         </div>
-        <div className="inline-actions">
-          <button
-            type="button"
-            className="btn"
+        <Toolbar layout="inline">
+          <Button
             disabled={isBusy}
             onClick={requestClose}
           >
             {t("关闭", "Close")}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={isBusy || !dirty || !hash}
+          </Button>
+          <Button
+            variant="primary"
+            loading={busy || Boolean(pending)} disabled={loading || !dirty || !hash}
             onClick={() => void handleSave()}
           >
-            {pending ? t("保存中…", "Saving…") : t("安全保存到服务器", "Safe save to server")}
-          </button>
-        </div>
+            {busy || pending ? t("保存中…", "Saving…") : t("安全保存到服务器", "Safe save to server")}
+          </Button>
+        </Toolbar>
       </div>
     </Modal>
   );

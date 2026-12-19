@@ -1,0 +1,77 @@
+/* Native macOS Inspector Sections */
+.insp-sec {
+  padding: var(--space-16) var(--space-16);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+.insp-sec:last-child {
+  border-bottom: 0;
+}
+.insp-label {
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
+  color: var(--ink-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.insp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+.insp-row strong {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+.insp-address { padding: var(--space-4) var(--space-6) var(--space-4) var(--space-10); background: var(--bg-field); border-radius: var(--r-sm); }
+.insp-address code { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-size: var(--text-small); user-select: text; }
+.insp-route > :first-child { flex: none; }
+.insp-route > :last-child { text-align: right; overflow-wrap: anywhere; }
+.insp-credential-warning { color: var(--danger); }
+.insp-connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+.insp-connections {
+  margin: 0;
+}
+.insp-connections-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.insp-connection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-10);
+  padding: var(--space-8) 0;
+}
+.insp-connection + .insp-connection {
+  border-top: 1px solid var(--line);
+}
+.insp-connection:first-child { padding-top: 0; }
+.insp-connection:last-child { padding-bottom: 0; }
+.insp-connection-details {
+  min-width: 0;
+}
+.insp-connection-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+  font-size: var(--text-small);
+}
+.insp-connection-heading strong { font-weight: var(--weight-medium); }
+.insp-connection .msg-error {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}

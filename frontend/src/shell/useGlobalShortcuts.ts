@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { connectionForHost, isMac } from "../api";
-import { hasOpenModal } from "../shared/ui/Modal";
+import { hasOpenModal } from "../shared/patterns/Modal";
 import { useCoreDataStore } from "../app/state/coreStore";
 import { useNavigationStore } from "../app/state/stores/navigationStore";
 import { useOverlayStore } from "../app/state/stores/overlayStore";

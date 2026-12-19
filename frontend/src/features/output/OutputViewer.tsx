@@ -587,7 +587,7 @@ export const OutputViewer = memo(function OutputViewer({
           <div
             ref={rowsHostRef}
             className="output-rows"
-            style={{ transform: `translateY(${offsetTop}px)` }}
+            style={{ top: offsetTop }}
           >
             {rows}
           </div>

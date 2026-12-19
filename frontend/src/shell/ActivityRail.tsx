@@ -1,9 +1,10 @@
+import { ButtonBase } from "../shared/ui/Controls";
 import { showUpdate, useUpdateSchedule, useUpdateStore } from "../app/state/stores/updateStore";
 import { Icon } from "../shared/ui/Icon";
 import appIconUrl from "../shared/assets/wingsh-icon.svg";
 import { isMac } from "../api";
 import { useI18n } from "../shared/i18n";
-import type { SettingsTab } from "../features/settings/SettingsSheet";
+import type { SettingsTab } from "../app/state/stores/overlayStore";
 import { useCoreDataStore } from "../app/state/coreStore";
 import { useNavigationStore, useSessionsStore } from "../app/state/tabsStore";
 
@@ -41,20 +42,18 @@ export function ActivityRail({
   return (
     <aside className="activity-rail" aria-label={t("主导航栏", "Primary navigation")}>
       <div className="rail-top">
-        <button
-          type="button"
+        <ButtonBase
           className="rail-mark"
           aria-label={t("WingSH · 连接库", "WingSH · Connection Library")}
           title={t("WingSH · 返回连接库", "WingSH · Go to Connection Library")}
           onClick={openLibrary}
         >
           <img className="rail-mark-icon" src={appIconUrl} width={24} height={24} alt="" aria-hidden="true" />
-        </button>
+        </ButtonBase>
       </div>
 
       <nav className="rail-nav" aria-label={t("视图切换", "Views")}>
-        <button
-          type="button"
+        <ButtonBase
           className={`rail-btn ${mainView === "session" ? "active" : ""}`}
           aria-label={t("会话", "Sessions")}
           aria-pressed={mainView === "session"}
@@ -67,10 +66,9 @@ export function ActivityRail({
           }}
         >
           <Icon name="terminal" /><span className="rail-label">{t("会话", "Sessions")}</span>
-        </button>
+        </ButtonBase>
 
-        <button
-          type="button"
+        <ButtonBase
           className={`rail-btn ${mainView === "library" ? "active" : ""}`}
           data-tour="hosts-nav"
           aria-label={t("连接库", "Connections")}
@@ -79,10 +77,9 @@ export function ActivityRail({
           onClick={openLibrary}
         >
           <Icon name="grid" /><span className="rail-label">{t("连接", "Library")}</span>
-        </button>
+        </ButtonBase>
 
-        <button
-          type="button"
+        <ButtonBase
           className={`rail-btn ${mainView === "history" ? "active" : ""}`}
           data-tour="history-nav"
           aria-label={t("任务与回放", "Jobs & Replay")}
@@ -91,10 +88,9 @@ export function ActivityRail({
           onClick={openHistory}
         >
           <Icon name="clock" /><span className="rail-label">{t("任务", "Jobs")}</span>
-        </button>
+        </ButtonBase>
 
-        <button
-          type="button"
+        <ButtonBase
           className={`rail-btn ${mainView === "privacy" ? "active" : ""}`}
           data-tour="privacy-nav"
           aria-label={t("隐私防护", "Privacy Shield")}
@@ -106,9 +102,8 @@ export function ActivityRail({
           {privacyActive && (
             <span className="rail-dot live" aria-hidden="true" />
           )}
-        </button>
-        <button
-          type="button"
+        </ButtonBase>
+        <ButtonBase
           className={`rail-btn ${mainView === "ai-setup" ? "active" : ""}`}
           data-tour="ai-nav"
           aria-label={t("AI 接入", "AI Setup")}
@@ -117,12 +112,11 @@ export function ActivityRail({
           onClick={openAISetup}
         >
           <Icon name="link" /><span className="rail-label">{t("AI 接入", "AI Setup")}</span>
-        </button>
+        </ButtonBase>
       </nav>
 
       <div className="rail-foot">
-        <button
-          type="button"
+        <ButtonBase
           className="rail-btn"
           aria-label={t("设置", "Settings")}
           title={updateAvailable ? t("有可用更新", "Update available") : t("设置 ({key})", "Settings ({key})", { key: isMac ? "⌘," : "Ctrl+," })}
@@ -130,7 +124,7 @@ export function ActivityRail({
         >
           {updateAvailable && <span className="rail-dot live" aria-hidden="true" />}
           <Icon name="settings" /><span className="rail-label">{t("设置", "Settings")}</span>
-        </button>
+        </ButtonBase>
       </div>
     </aside>
   );

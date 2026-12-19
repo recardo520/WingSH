@@ -1,3 +1,4 @@
+import { LinkButton } from "../../shared/ui/Controls";
 import { memo, useMemo, type ReactNode } from "react";
 import { type Detail } from "../../api";
 import { translateRiskMessage, useI18n } from "../../shared/i18n";
@@ -160,7 +161,7 @@ export function EnvironmentList({
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "7px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-8)" }}>
       {sorted.map((entry) => {
         const sep = entry.indexOf("=");
         const name = sep === -1 ? entry : entry.slice(0, sep);
@@ -168,12 +169,12 @@ export function EnvironmentList({
         const isOverride = Boolean(overrides?.includes(name));
         const visible = shown.has(name);
         return (
-          <div className="insp-row" key={name} style={{ fontSize: "12px" }}>
+          <div className="insp-row" key={name} style={{ fontSize: "var(--text-small)" }}>
             <span
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: "6px",
+                gap: "var(--space-6)",
                 minWidth: 0,
               }}
             >
@@ -184,7 +185,7 @@ export function EnvironmentList({
                 {name}
               </code>
               {isOverride && (
-                <span style={{ fontSize: "10.5px", color: "var(--warn)" }}>
+                <span style={{ fontSize: "var(--text-small)", color: "var(--warn)" }}>
                   {t("覆盖", "Override")}
                 </span>
               )}
@@ -193,7 +194,7 @@ export function EnvironmentList({
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: "8px",
+                gap: "var(--space-8)",
                 flex: "none",
               }}
             >
@@ -208,15 +209,13 @@ export function EnvironmentList({
               >
                 {visible ? value : "••••••"}
               </code>
-              <button
-                type="button"
-                className="link-btn"
-                style={{ fontSize: "11.5px" }}
+              <LinkButton
+                style={{ fontSize: "var(--text-small)" }}
                 aria-pressed={visible}
                 onClick={() => toggle(name)}
               >
                 {visible ? t("遮盖", "Hide") : t("显示", "Show")}
-              </button>
+              </LinkButton>
             </span>
           </div>
         );

@@ -17,7 +17,7 @@ import {
 } from "../../api";
 import { type ViewTab } from "./ExecutionTabs";
 import { tr, useLocale, useMessageState, message } from "../../shared/i18n";
-import { MAX_OUTPUT_CHARS, OutputBuffer, safeCutForward } from "../output/outputBuffer";
+import { MAX_OUTPUT_CHARS, OutputBuffer, safeCutForward } from "../output";
 import {
   useCoreActions,
   useCoreDataStore,
@@ -25,6 +25,9 @@ import {
 } from "../../app/state/coreStore";
 
 import { describeOutputStrip, canChangeHistory, canResolveManually } from "./jobDetailPresentation";
+type ExecutionAction = "approve" | "reject" | "cancel";
+type HistoryAction = "archive" | "purge" | "resolve" | "note";
+
 export interface JobDetailProps {
   jobID: string;
   job?: Job;
@@ -87,7 +90,11 @@ export function useJobDetail({
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolveNote, setResolveNote] = useState("");
   const [confirmPurge, setConfirmPurge] = useState(false);
-  const [historyBusy, setHistoryBusy] = useState(false);
+  const [execution, setExecution] = useState<{ jobID: string; kind: ExecutionAction } | null>(null);
+  const [history, setHistory] = useState<{ jobID: string; kind: HistoryAction } | null>(null);
+  const executionAction = execution?.jobID === jobID ? execution.kind : null;
+  const historyAction = history?.jobID === jobID ? history.kind : null;
+  const historyBusy = history !== null;
   const [historyError, setHistoryError] = useMessageState();
 
   const outputBufferRef = useRef<OutputBuffer | null>(null);
@@ -409,6 +416,20 @@ export function useJobDetail({
       ? tab === "script"
       : reviewedScripts.has(`${jobID}:${detail?.job.execution_digest}`));
 
+  const runExecutionAction = async (kind: ExecutionAction, send: () => Promise<unknown>) => {
+    const key = `job:${jobID}`;
+    if (!jobID || useFeedbackStore.getState().busyKeys.has(key)) return;
+    const request = { jobID, kind };
+    setExecution(request);
+    try {
+      await action(key, send);
+    } finally {
+      // Another job may have been selected and acted on during the refresh.
+      setExecution(active => active === request ? null : active);
+    }
+  };
+
+  const cancelJob = () => runExecutionAction("cancel", () => desktopCall("Cancel", jobID));
   const approve = (allow: boolean) => {
     if (
       !detail ||
@@ -419,10 +440,10 @@ export function useJobDetail({
       return;
     }
     setReviewedScripts(new Set());
-    void action(`job:${jobID}`, async () => {
+    void runExecutionAction(allow ? "approve" : "reject", async () => {
       await desktopCall("Approve", jobID, detail.job.execution_digest, allow);
       recordApproval(jobSummary(detail.job, hostMap.get(detail.job.host_id)), allow ? "allow" : "reject");
-      if (allow) setTab("output");
+      if (allow && loadedDetailRef.current?.job.job_id === jobID) setTab("output");
       pushToast(
         allow
           ? message("已批准执行任务", "Job approved & running")
@@ -434,7 +455,7 @@ export function useJobDetail({
 
   const mutateHistory = async (purge: boolean) => {
     if (!currentJob || historyBusy) return;
-    setHistoryBusy(true);
+    setHistory({ jobID, kind: purge ? "purge" : "archive" });
     setHistoryError("");
     try {
       await desktopCall("ChangeHistory", currentJob.job_id, !currentJob.archived, purge);
@@ -451,13 +472,13 @@ export function useJobDetail({
     } catch (err) {
       setHistoryError(errorText(err));
     } finally {
-      setHistoryBusy(false);
+      setHistory(null);
     }
   };
 
   const resolveManually = async (noteOverride?: string) => {
     if (!currentJob || historyBusy) return;
-    setHistoryBusy(true);
+    setHistory({ jobID, kind: noteOverride === undefined ? "note" : "resolve" });
     setHistoryError("");
     try {
       const note = (noteOverride !== undefined ? noteOverride : resolveNote).trim();
@@ -477,7 +498,7 @@ export function useJobDetail({
     } catch (err) {
       setHistoryError(errorText(err));
     } finally {
-      setHistoryBusy(false);
+      setHistory(null);
     }
   };
 
@@ -501,7 +522,8 @@ export function useJobDetail({
     visible,
     onOpenHostTerminal,
     hostMap,
-    action,
+    cancelJob,
+    executionAction,
     copyText,
     tab,
     setTab,
@@ -536,7 +558,7 @@ export function useJobDetail({
     setResolveNote,
     confirmPurge,
     setConfirmPurge,
-    historyBusy,
+    historyAction,
     historyError,
     outputBufferRef,
     detail,

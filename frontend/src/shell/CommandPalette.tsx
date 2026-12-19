@@ -1,5 +1,6 @@
+import { ButtonBase, Input } from "../shared/ui/Controls";
 import { useApprovalQueue } from "../app/state/approvalQueue";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   connectionForHost,
@@ -10,7 +11,7 @@ import {
   type TerminalView,
 } from "../api";
 import { Icon, type IconName } from "../shared/ui/Icon";
-import { ModalBannerContext } from "../shared/ui/Modal";
+import { ModalBannerContext } from "../shared/patterns/Modal";
 import { useI18n } from "../shared/i18n";
 import {
   formatTerminalLabel,
@@ -81,6 +82,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const modalBanner = useContext(ModalBannerContext);
 
@@ -303,7 +305,7 @@ export function CommandPalette({
         keywords: "管理 项目 工作区 workspace 分组",
         run: () => {
           close();
-          onOpenWorkspaces("edit", activeWorkspaceId || undefined);
+          onOpenWorkspaces("edit");
         },
       },
     );
@@ -595,8 +597,13 @@ export function CommandPalette({
           {modalBanner}
       <div className="pal-input-row">
         <Icon name="search" />
-        <input
+        <Input appearance="embedded"
           ref={inputRef}
+          role="combobox"
+          aria-expanded="true"
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={items.length ? listId + "-" + clampedIndex : undefined}
           aria-label={t("搜索主机、待审批事项或命令", "Search hosts, pending approvals, or commands")}
           placeholder={t("跳转到主机、待审批事项或执行操作…", "Jump to a host, approval, or run a command…")}
           value={query}
@@ -623,7 +630,7 @@ export function CommandPalette({
         <kbd>Esc</kbd>
       </div>
 
-      <div className="pal-list" ref={listRef} role="listbox">
+      <div className="pal-list" id={listId} ref={listRef} role="listbox" aria-label={t("搜索结果", "Search results")}>
         {items.length ? (
           items.map((item, idx) => {
             const showGroup = idx === 0 || items[idx - 1].group !== item.group;
@@ -631,13 +638,15 @@ export function CommandPalette({
             return (
               <div key={item.id}>
                 {showGroup && <div className="pal-group">{item.group}</div>}
-                <button
-                  type="button"
+                <ButtonBase
                   role="option"
+                  tabIndex={-1}
+                  id={listId + "-" + idx}
                   aria-selected={active}
                   data-palette-index={idx}
                   className={`pal-item ${active ? "active" : ""}`}
-                  onMouseEnter={() => setActiveIndex(idx)}
+                  onMouseMove={() => setActiveIndex(idx)}
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={item.run}
                 >
                   <Icon name={item.icon} />
@@ -648,25 +657,24 @@ export function CommandPalette({
                   {item.badge && (
                     <span
                       style={{
-                        fontSize: "11px",
+                        fontSize: "var(--text-small)",
                         flex: "none",
-                        color:
-                          item.badgeTone === "live"
+                        color: active
+                          ? "var(--ink-selected)"
+                          : item.badgeTone === "live"
                             ? "var(--live)"
-                            : item.badgeTone === "warn"
-                              ? "var(--warn)"
-                              : "var(--ink-3)",
+                            : item.badgeTone === "warn" ? "var(--warn)" : "var(--ink-3)",
                       }}
                     >
                       {item.badge}
                     </span>
                   )}
-                </button>
+                </ButtonBase>
               </div>
             );
           })
         ) : (
-          <div style={{ padding: "24px", textAlign: "center", color: "var(--ink-3)" }}>
+          <div style={{ padding: "var(--space-24)", textAlign: "center", color: "var(--ink-3)" }}>
             {t("没有匹配的主机、任务或操作", "No matching hosts, jobs, or commands")}
           </div>
         )}

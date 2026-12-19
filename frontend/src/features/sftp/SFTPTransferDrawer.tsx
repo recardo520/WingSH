@@ -1,3 +1,5 @@
+import { Toolbar } from "../../shared/patterns";
+import { Button, ButtonBase, LinkButton } from "../../shared/ui/Controls";
 import { useMemo, useState } from "react";
 import { adaptSFTPTransfer, desktopCall, errorText, type SFTPTransferView } from "../../api";
 import { renderMessage, translateBackendText, backendMessage, message, useI18n } from "../../shared/i18n";
@@ -115,8 +117,7 @@ export function SFTPTransferDrawer({
       aria-label={t("SFTP 传输队列", "SFTP file transfers")}
     >
       <div className="sftp-drawer-head">
-        <button
-          type="button"
+        <ButtonBase
           className="sftp-drawer-toggle"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
@@ -131,11 +132,10 @@ export function SFTPTransferDrawer({
             {summary.failed > 0 && <span className="sftp-count-failed">{t("{count} 失败", "{count} failed", { count: summary.failed })}</span>}
             {summary.done > 0 && <span>{t("{count} 已结束", "{count} finished", { count: summary.done })}</span>}
           </span>
-        </button>
-        <div className="inline-actions">
-          <button
-            type="button"
-            className="btn sm"
+        </ButtonBase>
+        <Toolbar layout="inline">
+          <Button
+            size="sm"
             title={t("刷新传输状态与目录", "Refresh transfer status and directory")}
             onClick={() => {
               void reconcile(hostID);
@@ -143,17 +143,16 @@ export function SFTPTransferDrawer({
             }}
           >
             {t("刷新状态", "Refresh status")}
-          </button>
+          </Button>
           {(summary.done > 0 || summary.failed > 0) && (
-            <button
-              type="button"
-              className="btn sm"
+            <Button
+              size="sm"
               onClick={() => void clearFinished()}
             >
               {t("清理已结束", "Clear finished")}
-            </button>
+            </Button>
           )}
-        </div>
+        </Toolbar>
       </div>
 
       {syncError && (
@@ -259,9 +258,8 @@ export function SFTPTransferDrawer({
                         </span>
                       )}
                       {detailCount > 0 && (
-                        <button
-                          type="button"
-                          className="link-btn subtle"
+                        <LinkButton
+                          tone={partialDirectoryFailure ? "danger" : "subtle"}
                           aria-expanded={detailsOpen}
                           onClick={() => setExpandedDetails((prev) => ({ ...prev, [xfer.id]: !prev[xfer.id] }))}
                         >
@@ -269,7 +267,7 @@ export function SFTPTransferDrawer({
                           {detailsOpen
                             ? t("收起明细", "Hide details")
                             : t("查看跳过与失败明细 ({count})", "View skipped & failed details ({count})", { count: detailCount })}
-                        </button>
+                        </LinkButton>
                       )}
                     </div>
                   )}
@@ -293,42 +291,38 @@ export function SFTPTransferDrawer({
 
                 <div className="sftp-xfer-actions" role="group" aria-label={t("{file} 传输操作", "Transfer actions for {file}", { file: xfer.file_name })}>
                   {(xfer.state === "failed" || xfer.state === "canceled") && (
-                    <button
-                      type="button"
-                      className="btn sm"
+                    <Button
+                      size="sm"
                       disabled={busyId === xfer.id}
                       onClick={() => void retryTransfer(xfer)}
                     >
                       {t("重试", "Retry")}
-                    </button>
+                    </Button>
                   )}
                   {xfer.state === "awaiting_conflict" && (
-                    <button
-                      type="button"
-                      className="btn sm primary"
+                    <Button
+                      variant="primary" size="sm"
                       onClick={() => onSelectConflict(xfer)}
                     >
                       {t("处理冲突", "Resolve")}
-                    </button>
+                    </Button>
                   )}
                   {isActive && xfer.state !== "canceling" && (
-                    <button
-                      type="button"
-                      className="btn sm"
+                    <Button
+                      size="sm"
                       disabled={busyId === xfer.id}
                       onClick={() => void cancelTransfer(xfer)}
                     >
                       {t("取消", "Cancel")}
-                    </button>
+                    </Button>
                   )}
                   {xfer.state === "completed" && xfer.direction === "download" && (
-                    <button
-                      type="button"
-                      className="btn sm"
+                    <Button
+                      size="sm"
                       onClick={() => void revealLocal(xfer.local_path)}
                     >
                       {t("显示文件", "Reveal")}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>

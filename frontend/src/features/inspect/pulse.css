@@ -1,0 +1,59 @@
+.host-pulse {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 320px;
+  max-width: 100%;
+  min-width: 0;
+  padding-inline-start: var(--space-14);
+  border-inline-start: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--text-small);
+}
+.host-pulse:lang(en) { width: 350px; }
+.pulse-metric {
+  --meter: var(--ink-2);
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  padding-bottom: var(--space-3);
+  white-space: nowrap;
+}
+.pulse-metric.warn { --meter: var(--warn); }
+.pulse-metric.danger { --meter: var(--danger); }
+.pulse-value { min-width: 6ch; text-align: right; color: var(--ink); font-weight: var(--weight-medium); }
+.pulse-metric:is(.warn, .danger) .pulse-value { color: var(--meter); }
+.pulse-track {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  border-radius: var(--r-xxs);
+  background: var(--line);
+}
+.pulse-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--meter);
+  transition: width var(--motion-panel) var(--ease);
+}
+.pulse-message {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pulse-message[role="alert"] { color: var(--danger); }
+.pulse-refresh { flex: none; }
+@container host-session (max-width: 800px) {
+  .host-pulse, .host-pulse:lang(en) {
+    order: 1;
+    width: 100%;
+    padding-inline-start: var(--space-6);
+    border: 0;
+  }
+}
+@container host-session (max-width: 370px) {
+  .host-pulse { gap: var(--space-6); padding: 0; flex-wrap: wrap; }
+  .pulse-metric { gap: var(--space-3); }
+}

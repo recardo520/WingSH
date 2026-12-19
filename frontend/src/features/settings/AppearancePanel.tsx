@@ -1,3 +1,4 @@
+import { Radio } from "../../shared/ui/Controls";
 import { usePreferencesStore } from "../../app/state/stores/preferencesStore";
 import { useI18n } from "../../shared/i18n";
 import { getTheme, themes } from "../../shared/theme/registry";
@@ -24,7 +25,7 @@ export function AppearancePanel() {
             ["dark", t("深色", "Dark")],
           ] as const).map(([value, label]) => (
             <label key={value}>
-              <input type="radio" name="theme" value={value} checked={mode === value} onChange={() => setMode(value)} />
+              <Radio name="theme" value={value} checked={mode === value} onChange={() => setMode(value)} />
               {label}
             </label>
           ))}
@@ -42,7 +43,7 @@ export function AppearancePanel() {
             const palette = theme[resolved];
             return (
               <label className="settings-option" key={theme.id}>
-                <input type="radio" name="themeId" value={theme.id} checked={themeId === theme.id} onChange={() => setTheme(theme.id)} />
+                <Radio name="themeId" value={theme.id} checked={themeId === theme.id} onChange={() => setTheme(theme.id)} />
                 <span className="theme-swatch" aria-hidden="true" style={{ background: palette.canvas }}>
                   <span style={{ background: palette.tabwell }} />
                   <span style={{ background: palette.primary }} />

@@ -7,8 +7,8 @@
   z-index: 90;
   min-width: 216px;
   max-width: 310px;
-  padding: 6px;
-  border-radius: 10px;
+  padding: var(--space-6);
+  border-radius: var(--r-md);
   border: 1px solid var(--line-strong);
   background: var(--bg-popover);
   box-shadow: var(--specular), var(--shadow-popover);
@@ -17,25 +17,23 @@
 }
 .popover-menu.radix-popover-surface {
   position: static;
-  transform-origin: var(--radix-popper-transform-origin, center);
-  animation: menu-in var(--motion-quick) var(--ease);
 }
-@keyframes menu-in {
-  from { opacity: 0; transform: scale(.975); }
+.popover-menu.radix-popover-surface[data-state="open"] {
+  animation: ui-fade-in var(--motion-quick) var(--ease);
 }
 .popover-head {
-  padding: 5px 10px 6px;
+  padding: var(--space-6) var(--space-10) var(--space-6);
   font-size: var(--text-small);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   color: var(--ink-3);
 }
 .popover-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-10);
   width: 100%;
-  padding: 6px 10px;
+  padding: var(--space-6) var(--space-10);
   border: 0;
   border-radius: var(--r-sm);
   background: transparent;
@@ -53,15 +51,17 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.popover-item:hover:not(:disabled, [data-disabled]),
+/* Radix moves the highlight on arrow keys even when the pointer stays on another item. */
+.popover-menu:not(:has([data-highlighted])) .popover-item:hover:not(:disabled, [data-disabled]),
 .popover-item[data-highlighted]:not([data-disabled]) {
   background: var(--bg-sel);
   color: var(--ink);
+  --ink-3: var(--ink-selected);
 }
 .popover-item.danger {
   color: var(--danger);
 }
-.popover-item.danger:hover:not(:disabled, [data-disabled]),
+.popover-menu:not(:has([data-highlighted])) .popover-item.danger:hover:not(:disabled, [data-disabled]),
 .popover-item.danger[data-highlighted]:not([data-disabled]) {
   background: var(--danger-soft);
 }
@@ -73,7 +73,7 @@
 .popover-sep {
   height: 1px;
   background: var(--line);
-  margin: 4px 2px;
+  margin: var(--space-4) var(--space-2);
 }
 
 .toast-stack {
@@ -84,7 +84,7 @@
   z-index: 140;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -93,22 +93,19 @@
 .toast-item {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 9px 12px;
+  gap: var(--space-10);
+  padding: var(--space-10) var(--space-12);
   border-radius: var(--r-md);
   border: 1px solid var(--line-strong);
   background: var(--bg-popover);
   box-shadow: var(--specular), var(--shadow-toast);
-  animation: toast-in var(--motion-panel) var(--ease),
+  animation: ui-fade-in var(--motion-panel) var(--ease),
     toast-out var(--motion-quick) ease-in calc(var(--toast-duration) - var(--motion-quick)) forwards;
-  font-size: 12px;
+  font-size: var(--text-body);
   color: var(--ink);
 }
-@keyframes toast-in {
-  from { opacity: 0; transform: translateY(6px); }
-}
 @keyframes toast-out {
-  to { opacity: 0; transform: translateY(3px); }
+  to { opacity: 0; }
 }
 .toast-dot {
   width: 6px;
@@ -124,15 +121,4 @@
   background: var(--danger);
 }
 
-@media (max-width: 1024px) {
-  .md-split {
-    grid-template-columns: 224px minmax(0, 1fr);
-  }
-}
-@media (max-width: 900px) {
-  .privacy-preview-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .toast-item { overflow-wrap: anywhere; }
-body:has(.sftp-panel-wrap:not([hidden]) .sftp-drawer-list) .toast-stack { bottom: calc(min(224px, 35vh) + 72px); }

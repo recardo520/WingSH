@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "dev:ui": "vite --host 127.0.0.1 --open /components.html",
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/unit/*.test.mjs",
     "contracts:generate": "cd .. && go test ./internal/desktop -run TestDesktopContract -update-desktop-contract",
@@ -34,6 +35,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "playwright": "1.62.1",
+    "postcss": "8.5.33",
     "typescript": "7.0.2",
     "vite": "8.3.8"
   }

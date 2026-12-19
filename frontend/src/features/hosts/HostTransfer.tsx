@@ -1,3 +1,5 @@
+import { FormField } from "../../shared/patterns";
+import { Button, Checkbox, IconButton, Input, LinkButton, Radio, Select } from "../../shared/ui/Controls";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Icon } from "../../shared/ui/Icon";
 import { type ReactNode, useId, useRef, useState } from "react";
@@ -99,10 +101,10 @@ function HostChoices({ hosts, selected, onChange, label }: {
   return <div className="host-transfer-list">
     <div className="transfer-row">
       <strong>{label}</strong>
-      <button type="button" className="link-btn subtle" disabled={!hosts.length} onClick={() => onChange(allSelected ? [] : hosts.map(host => host.id))}>
+      <LinkButton tone="subtle" disabled={!hosts.length} onClick={() => onChange(allSelected ? [] : hosts.map(host => host.id))}>
         {allSelected ? t("取消全选", "Clear selection") : t("全选", "Select all")}
         {t("（已选 {count}）", " ({count} selected)", { count: selected.length })}
-      </button>
+      </LinkButton>
     </div>
     <div className="host-transfer-choices" role="group" aria-label={label}>
       {hosts.map(host => {
@@ -112,7 +114,7 @@ function HostChoices({ hosts, selected, onChange, label }: {
         const jump = host.jump_host_id && hosts.find(item => item.id === host.jump_host_id);
         return <div className="host-transfer-choice" key={host.id}>
           <label>
-            <input type="checkbox" checked={selected.includes(host.id)} onChange={event => onChange(event.target.checked ? [...selected, host.id] : selected.filter(id => id !== host.id))} />
+            <Checkbox checked={selected.includes(host.id)} onChange={event => onChange(event.target.checked ? [...selected, host.id] : selected.filter(id => id !== host.id))} />
             <span><strong>{host.name}</strong><span className="mono footnote">{host.user}@{host.address}:{host.port}</span></span>
             <span className="footnote">{auth}{host.jump_host_id ? t(" · 经 {jump}", " · via {jump}", { jump: jump ? jump.name : host.jump_host_id }) : ""}</span>
           </label>
@@ -122,6 +124,8 @@ function HostChoices({ hosts, selected, onChange, label }: {
     </div>
   </div>;
 }
+
+type TransferAction = "export" | "pick" | "preview" | "refresh" | "import";
 
 export function HostTransfer({ guardScope, children }: { guardScope: string; children: ReactNode }) {
   const [source, setSource] = useState<"bundle" | "ssh">("bundle");
@@ -150,7 +154,8 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [importError, setImportError] = useState("");
   const [refreshError, setRefreshError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<TransferAction | null>(null);
+  const busy = pending !== null;
   const busyRef = useRef(false);
   const exportable = hosts.filter(host => !host.proxy_version);
   const selectedExportIDs = exportIDs.filter(hostID => exportable.some(host => host.id === hostID));
@@ -171,15 +176,15 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
     setExportResult(null);
     setExportError("");
   };
-  const begin = () => {
+  const begin = (action: TransferAction) => {
     if (busyRef.current) return false;
     busyRef.current = true;
-    setBusy(true);
+    setPending(action);
     return true;
   };
   const finish = () => {
     busyRef.current = false;
-    setBusy(false);
+    setPending(null);
   };
 
   useDirtyGuard(`host-transfer-${id}`, guardScope, {
@@ -198,7 +203,7 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
   });
 
   const exportBundle = async () => {
-    if (!selectedExportIDs.length || selectedExportIDs.length > 1000 || !exportPasswordValid || confirmation !== exportPassword || !begin()) return;
+    if (!selectedExportIDs.length || selectedExportIDs.length > 1000 || !exportPasswordValid || confirmation !== exportPassword || !begin("export")) return;
     setExportError("");
     try {
       const result = await desktopCall("ExportHostBundle", selectedExportIDs, exportPassword);
@@ -224,7 +229,7 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
   };
 
   const chooseFile = async () => {
-    if (!begin()) return;
+    if (!begin("pick")) return;
     try {
       const chosen = await desktopCall("PickSSHFile", "host_bundle", path);
       if (!chosen) return;
@@ -237,7 +242,7 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
   };
 
   const loadPreview = async () => {
-    if (!path.trim() || !importPasswordValid || !begin()) return;
+    if (!path.trim() || !importPasswordValid || !begin("preview")) return;
     resetImport();
     try {
       const data = await desktopCall("PreviewHostBundle", path, password);
@@ -260,7 +265,7 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
   };
 
   const retryRefresh = async () => {
-    if (!begin()) return;
+    if (!begin("refresh")) return;
     try {
       await refreshHosts();
     } finally {
@@ -269,7 +274,7 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
   };
 
   const applyImport = async () => {
-    if (!preview || !importIDs.length || !importPasswordValid || !begin()) return;
+    if (!preview || !importIDs.length || !importPasswordValid || !begin("import")) return;
     setImportError("");
     setRefreshError("");
     try {
@@ -290,9 +295,9 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
   };
 
   const fileLimit = t("每个文件最多 1,000 台主机（含跳板机），上限 32 MiB。", "Up to 1,000 hosts including jump hosts, 32 MiB per file.");
-  const picker = <button ref={pickerRef} type="button" className="btn" onClick={() => void chooseFile()}>
+  const picker = <Button ref={pickerRef} loading={pending === "pick"} onClick={() => void chooseFile()}>
     <Icon name="folderOpen" />{path ? t("更换文件…", "Change file…") : t("选择文件…", "Choose file…")}
-  </button>;
+  </Button>;
 
   return <>
     <Tabs.Content value="import" className="transfer-body ops-form host-transfer transfer-import" aria-busy={scopeBusy}>
@@ -301,14 +306,14 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
         <label className="settings-option">
           <Icon name="lock" />
           <Icon name="check" className="option-check" />
-          <input type="radio" name="import-source" checked={source === "bundle"} onChange={() => setSource("bundle")} />
+          <Radio name="import-source" checked={source === "bundle"} onChange={() => setSource("bundle")} />
           <span>{t("WingSH 加密文件", "WingSH encrypted file")}</span>
           <small>{t("导入 .wingsh 中的主机和凭据", "Import hosts and credentials from a .wingsh file")}</small>
         </label>
         <label className="settings-option">
           <Icon name="terminal" />
           <Icon name="check" className="option-check" />
-          <input type="radio" name="import-source" checked={source === "ssh"} onChange={() => setSource("ssh")} />
+          <Radio name="import-source" checked={source === "ssh"} onChange={() => setSource("ssh")} />
           <span>{t("SSH 配置文件", "SSH config file")}</span>
           <small>{t("从 ~/.ssh/config 导入或同步主机", "Import or sync hosts from ~/.ssh/config")}</small>
         </label>
@@ -326,27 +331,26 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
             {refreshError && <div className="transfer-recovery" role="alert">
               <Icon name="info" />
               <div>{bundleErrorText(refreshError, locale)} {t("无需再次导入。", "No need to import again.")}</div>
-              <button type="button" className="btn" onClick={() => void retryRefresh()}>
+              <Button loading={pending === "refresh"} onClick={() => void retryRefresh()}>
                 <Icon name="refresh" />{t("刷新主机列表", "Refresh host list")}
-              </button>
+              </Button>
             </div>}
-            <button type="button" className="btn plain" onClick={resetImport}>{t("继续导入", "Import another file")}</button>
+            <Button variant="plain" onClick={resetImport}>{t("继续导入", "Import another file")}</Button>
           </div> : preview ? <div className="host-transfer-preview">
             <div className="transfer-row">
-              <button type="button" className="link-btn" onClick={resetImport}><Icon name="arrowLeft" />{t("修改文件或口令", "Edit file or passphrase")}</button>
+              <LinkButton onClick={resetImport}><Icon name="arrowLeft" />{t("修改文件或口令", "Edit file or passphrase")}</LinkButton>
               {picker}
             </div>
             <p className="footnote">{t("共 {count} 台主机。所需跳板机即使未勾选也会自动导入。", "{count} hosts. Required jump hosts are imported even if unchecked.", { count: preview.hosts?.length ?? 0 })}</p>
             <HostChoices hosts={preview.hosts ?? []} selected={importIDs} onChange={setImportIDs} label={t("选择导入主机", "Select hosts to import")} />
             <div className="transfer-destination">
-              <div className="field">
-                <label htmlFor={`${id}-workspace`}>{t("目标项目", "Target project")}</label>
-                <select id={`${id}-workspace`} className="native-input" value={targetWorkspaceID} onChange={event => setWorkspaceID(event.target.value)}>
+              <FormField htmlFor={`${id}-workspace`} label={t("目标项目", "Target project")}>
+                <Select id={`${id}-workspace`} value={targetWorkspaceID} onChange={event => setWorkspaceID(event.target.value)}>
                   <option value="">{t("不分配项目", "Unassigned")}</option>
                   {workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
-                </select>
-              </div>
-              <button type="button" className="btn primary" disabled={!importIDs.length} onClick={() => void applyImport()}>{t("导入所选 {count} 台主机", "Import {count} selected hosts", { count: importIDs.length })}</button>
+                </Select>
+              </FormField>
+              <Button variant="primary" disabled={!importIDs.length} loading={pending === "import"} onClick={() => void applyImport()}>{t("导入所选 {count} 台主机", "Import {count} selected hosts", { count: importIDs.length })}</Button>
             </div>
           </div> : <div className="transfer-source">
             <div className="bundle-file">
@@ -358,21 +362,20 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
                 <p className="footnote">{fileLimit}</p>
               </div>
               {picker}
-              {path && <button type="button" className="tb-icon"
+              {path && <IconButton
                 aria-label={t("移除所选文件", "Remove selected file")}
                 title={t("移除所选文件", "Remove selected file")}
                 onClick={() => { changeFile(""); pickerRef.current?.focus(); }}>
                 <Icon name="close" />
-              </button>}
+              </IconButton>}
             </div>
-            <div className="field">
-              <label htmlFor={`${id}-password`}>{t("解密口令", "Decryption passphrase")}</label>
-              <input id={`${id}-password`} className="native-input" type="password" autoComplete="off" disabled={!path} aria-invalid={importPasswordTooLong} value={password} placeholder={t("输入导出时设置的口令", "Enter the passphrase used for export")} onChange={event => { setPassword(event.target.value); resetImport(); }} />
+            <FormField htmlFor={`${id}-password`} label={t("解密口令", "Decryption passphrase")}>
+              <Input id={`${id}-password`} type="password" autoComplete="off" disabled={!path} aria-invalid={importPasswordTooLong} value={password} placeholder={t("输入导出时设置的口令", "Enter the passphrase used for export")} onChange={event => { setPassword(event.target.value); resetImport(); }} />
               {importPasswordTooLong && <p className="msg-warn">{passwordLimitMessage}</p>}
-            </div>
+            </FormField>
             <div className="transfer-next">
               <p className="footnote"><Icon name="shield" />{t("预览时隐藏凭据。仅新增主机，不覆盖、不自动连接。", "Preview hides credentials. Import adds hosts without overwriting existing ones or connecting automatically.")}</p>
-              <button type="button" className="btn primary" disabled={!path.trim() || !importPasswordValid} onClick={() => void loadPreview()}>{t("解密并预览", "Decrypt & Preview")}</button>
+              <Button variant="primary" disabled={!path.trim() || !importPasswordValid} loading={pending === "preview"} onClick={() => void loadPreview()}>{t("解密并预览", "Decrypt & Preview")}</Button>
             </div>
           </div>}
           {importError && <p className="msg-error" role="alert">{bundleErrorText(importError, locale)}</p>}
@@ -390,7 +393,7 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
             <p className="mono footnote">{exportResult.path}</p>
             {exportResult.warnings?.map((warning, index) => <p className="transfer-warning" key={index}>{bundleText(warning, locale)}</p>)}
           </div>
-          <button type="button" className="btn plain" onClick={resetExport}>{t("继续导出", "Export another file")}</button>
+          <Button variant="plain" onClick={resetExport}>{t("继续导出", "Export another file")}</Button>
         </div> : !hosts.length ? <p className="footnote">{t("暂无可导出的主机。", "No hosts to export.")}</p> : <div className="transfer-export">
           <div>
             <p className="transfer-security"><Icon name="lock" />{t("加密的 .wingsh 文件包含已保存的凭据和会话密码。", "Encrypted .wingsh files include saved credentials and session passwords.")}</p>
@@ -403,10 +406,10 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
           <HostChoices hosts={exportable} selected={selectedExportIDs} onChange={ids => { setExportIDs(ids); resetExport(); }} label={t("选择导出主机", "Select hosts to export")} />
           <div className="host-transfer-passwords">
             <label htmlFor={`${id}-export-password`}>{t("加密口令（至少 8 位）", "Passphrase (at least 8 characters)")}
-              <input id={`${id}-export-password`} className="native-input" type="password" autoComplete="new-password" minLength={8} aria-invalid={Boolean(exportPassword && !exportPasswordValid)} value={exportPassword} onChange={event => { setExportPassword(event.target.value); resetExport(); }} />
+              <Input id={`${id}-export-password`} type="password" autoComplete="new-password" minLength={8} aria-invalid={Boolean(exportPassword && !exportPasswordValid)} value={exportPassword} onChange={event => { setExportPassword(event.target.value); resetExport(); }} />
             </label>
             <label htmlFor={`${id}-confirmation`}>{t("确认口令", "Confirm passphrase")}
-              <input id={`${id}-confirmation`} className="native-input" type="password" autoComplete="new-password" value={confirmation} aria-invalid={Boolean(confirmation && confirmation !== exportPassword)} onChange={event => { setConfirmation(event.target.value); resetExport(); }} />
+              <Input id={`${id}-confirmation`} type="password" autoComplete="new-password" value={confirmation} aria-invalid={Boolean(confirmation && confirmation !== exportPassword)} onChange={event => { setConfirmation(event.target.value); resetExport(); }} />
             </label>
           </div>
           <p className="footnote">{t("请妥善保管口令，忘记后无法恢复文件中的凭据。", "Keep the passphrase safe; credentials in the file cannot be recovered if it is lost.")}</p>
@@ -414,7 +417,7 @@ export function HostTransfer({ guardScope, children }: { guardScope: string; chi
           {exportPasswordTooLong && <p className="msg-warn">{passwordLimitMessage}</p>}
           {confirmation && confirmation !== exportPassword && <p className="msg-warn">{t("两次口令不一致。", "Passphrases do not match.")}</p>}
           {selectedExportIDs.length > 1000 && <p className="msg-warn">{t("所选主机超过 1000 台，请减少选择。", "More than 1000 hosts selected. Reduce the selection.")}</p>}
-          <button type="button" className="btn primary" disabled={!selectedExportIDs.length || selectedExportIDs.length > 1000 || !exportPasswordValid || confirmation !== exportPassword} onClick={() => void exportBundle()}>{t("导出加密文件…", "Export encrypted file…")}</button>
+          <Button variant="primary" disabled={!selectedExportIDs.length || selectedExportIDs.length > 1000 || !exportPasswordValid || confirmation !== exportPassword} loading={pending === "export"} onClick={() => void exportBundle()}>{t("导出加密文件…", "Export encrypted file…")}</Button>
         </div>}
         {exportError && <p className="msg-error" role="alert">{bundleErrorText(exportError, locale)}</p>}
       </fieldset>

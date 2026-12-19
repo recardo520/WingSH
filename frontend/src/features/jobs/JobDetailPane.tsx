@@ -1,16 +1,17 @@
+import { Button, IconButton, LinkButton } from "../../shared/ui/Controls";
 import { useCoreActions, useCoreDataStore } from "../../app/state/coreStore";
 import { useNavigationStore } from "../../app/state/stores/navigationStore";
-import { SFTPSafeEditModal } from "../sftp/SFTPSafeEditModal";
-import { FileBackupsModal } from "../files/FileBackups";
+import { SFTPSafeEditModal } from "../sftp";
+import { FileBackupsModal } from "../files";
 import { StateLabel } from "./StateLabel";
 import { formatBytes } from "../../shared/lib/format";
 import { fullDateTime, uploadPhaseLabel } from "./jobDetailPresentation";
 import { memo, useState } from "react";
 import { readyConnectionsForHost, isMac, terminal as isTerminalState } from "../../api";
 import { useI18n, message, translateBackendText } from "../../shared/i18n";
-import { EmptyState } from "../../shared/ui/EmptyState";
+import { EmptyState } from "../../shared/patterns/EmptyState";
 import { Icon } from "../../shared/ui/Icon";
-import { OPEN_MODAL_SELECTOR } from "../../shared/ui/Modal";
+import { OPEN_MODAL_SELECTOR } from "../../shared/patterns/Modal";
 import { ViewTabs } from "./ExecutionTabs";
 
 import { useJobDetail, type JobDetailProps } from "./useJobDetail";
@@ -60,8 +61,8 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
       <section className="md-detail-pane" aria-label={t("任务详情", "Job details")}>
         <EmptyState icon="clock" title={t("选择一条任务查看详情", "Select a job to view details")}>
           {t(
-            "点击左侧任务查看输出和执行详情。",
-            "Select a job on the left to view its output and execution details.",
+            "从左侧选择任务，查看执行输出或处理待审批请求。",
+            "Choose a job on the left to view output or review a pending request.",
           )}
         </EmptyState>
       </section>
@@ -119,24 +120,24 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
         </div>
         {currentJob.error && <div className="job-result-error" role="status">
           <span title={currentJob.error.code}>{translateBackendText(currentJob.error.message, locale)}</span>
-          {host && snapshot?.connections.some((c) => c.host_id === host.id && c.state === "awaiting_user_action") && <button type="button" className="btn sm" onClick={() => {
+          {host && snapshot?.connections.some((c) => c.host_id === host.id && c.state === "awaiting_user_action") && <Button size="sm" onClick={() => {
             const conn = snapshot.connections.find((c) => c.host_id === host.id && c.state === "awaiting_user_action");
             if (snapshot.trust.some((item) => item.connection_id === conn?.id)) openTrustForHost(host.id);
             else if (snapshot.authentication?.some((item) => item.connection_id === conn?.id)) openMfaForHost(host.id);
             else void connectHost(host, { autoOpenTerminal: false });
-          }}>{t("完成连接认证", "Complete authentication")}</button>}
-          {currentJob.error.code === "FILE_CONFLICT" && currentJob.file_apply && !currentJob.file_apply.upload_id && !currentJob.file_apply.project_secret && host && <button type="button" className="btn sm" onClick={() => {
+          }}>{t("完成连接认证", "Complete authentication")}</Button>}
+          {currentJob.error.code === "FILE_CONFLICT" && currentJob.file_apply && !currentJob.file_apply.upload_id && !currentJob.file_apply.project_secret && host && <Button size="sm" onClick={() => {
             if (readyConnection) setFileJobId(jobID);
             else void connectHost(host, { autoOpenTerminal: false });
-          }}>{readyConnection ? t("读取当前文件", "Read current file") : t("连接以核对文件", "Connect to check file")}</button>}
+          }}>{readyConnection ? t("读取当前文件", "Read current file") : t("连接以核对文件", "Connect to check file")}</Button>}
         </div>}
         {currentJob.file_apply && <div className="job-result-line">
           <code className="job-result-path" title={currentJob.file_apply.path}>{currentJob.file_apply.project_secret ? t("项目保险库", "Project Vault") : currentJob.file_apply.path}</code>
           {currentJob.file_apply.upload_id ? <span className="mono">{formatBytes(currentJob.file_apply.size)}</span> : <>
             {(pendingApproval || (tab !== "script" && (tab !== "output" || !model.outputStrip))) && (
-              <button type="button" className="link-btn" onClick={() => setTab("script")}>{t("查看变更", "View changes")}</button>
+              <LinkButton onClick={() => setTab("script")}>{t("查看变更", "View changes")}</LinkButton>
             )}
-            {!currentJob.file_apply.project_secret && <button type="button" className="link-btn" onClick={() => setBackupJobId(jobID)}>{t("备份与回滚", "Backups & rollback")}</button>}
+            {!currentJob.file_apply.project_secret && <LinkButton onClick={() => setBackupJobId(jobID)}>{t("备份与回滚", "Backups & rollback")}</LinkButton>}
           </>}
         </div>}
         {currentJob.file_apply?.upload_id && <div className="job-result-line" role="status" aria-label={t("上传进度", "Upload progress")}>
@@ -164,19 +165,17 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
         <div className="task-detail-tools">
           {tab === "output" && (
             <>
-              <button
-                type="button"
-                className={`tb-icon ${wrap ? "active" : ""}`}
+              <IconButton
+                className={wrap ? "active" : ""}
                 aria-label={t("自动换行", "Word wrap")}
                 aria-pressed={wrap}
                 title={t("自动换行", "Word wrap")}
                 onClick={() => setWrap((w) => !w)}
               >
                 <Icon name="wrap" />
-              </button>
-              <button
-                type="button"
-                className={`tb-icon ${outputSearchOpen ? "active" : ""}`}
+              </IconButton>
+              <IconButton
+                className={outputSearchOpen ? "active" : ""}
                 aria-label={t("搜索历史输出", "Search output history")}
                 aria-pressed={outputSearchOpen}
                 title={t(
@@ -187,11 +186,10 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
                 onClick={() => setOutputSearchOpen((v) => !v)}
               >
                 <Icon name="search" className="sm" />
-              </button>
+              </IconButton>
               {!isTerminalState(currentJob?.state ?? "") && (
-                <button
-                  type="button"
-                  className={`tb-icon ${following ? "active" : ""}`}
+                <IconButton
+                  className={following ? "active" : ""}
                   aria-label={t("跟随最新输出", "Follow latest output")}
                   aria-pressed={following}
                   title={t("跟随最新输出", "Follow latest output")}
@@ -204,14 +202,12 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
                   }
                 >
                   <Icon name="arrowDown" />
-                </button>
+                </IconButton>
               )}
             </>
           )}
           {tab !== "info" && detail && (
-            <button
-              type="button"
-              className="tb-icon"
+            <IconButton
               disabled={tab === "script" ? !detail.script : !outputHasData}
               aria-label={
                 tab === "script"
@@ -241,12 +237,11 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
               }
             >
               <Icon name="copy" />
-            </button>
+            </IconButton>
           )}
           {host && onOpenHostTerminal && (
-            <button
-              type="button"
-              className="btn sm task-open-term-btn"
+            <Button
+              size="sm" className="task-open-term-btn"
               aria-label={t("打开终端", "Open terminal")}
               title={t("切换到「{name}」会话终端", "Switch to \"{name}\" terminal session", {
                 name: host.name,
@@ -255,7 +250,7 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
             >
               <Icon name="terminal" className="sm" />
               <span className="btn-label">{t("打开终端", "Open terminal")}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -263,14 +258,13 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
       {detailError && (
         <div className="global-alert error" role="alert">
           <span className="global-alert-text">{detailError}</span>
-          {detailErrorCode === "REDACTION_MODEL_UNAVAILABLE" && <button type="button" className="btn sm" onClick={() => useNavigationStore.getState().openJobPrivacy(currentJob?.host_id ?? host?.id ?? "", jobID)}>{t("检查隐私模型", "Check privacy model")}</button>}
-          <button
-            type="button"
-            className="btn sm"
+          {detailErrorCode === "REDACTION_MODEL_UNAVAILABLE" && <Button size="sm" onClick={() => useNavigationStore.getState().openJobPrivacy(currentJob?.host_id ?? host?.id ?? "", jobID)}>{t("检查隐私模型", "Check privacy model")}</Button>}
+          <Button
+            size="sm"
             onClick={() => setReloadOutput((n) => n + 1)}
           >
             {t("重试读取", "Retry")}
-          </button>
+          </Button>
         </div>
       )}
 

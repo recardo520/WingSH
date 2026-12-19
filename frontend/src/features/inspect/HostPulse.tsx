@@ -1,3 +1,4 @@
+import { IconButton } from "../../shared/ui/Controls";
 import {
   formatDateLocale,
   tr,
@@ -218,16 +219,15 @@ export function HostPulse({ connectionID, visible }: { connectionID: string; vis
       )) : (
         <span className="pulse-message" role={error ? "alert" : "status"} title={status}>{status}</span>
       )}
-      <button
-        type="button"
-        className="tb-icon pulse-refresh"
+      <IconButton
+        className="pulse-refresh"
         aria-label={t("采样 CPU / 内存 / 根分区", "Sample CPU / Memory / Root disk")}
         title={[t("立即刷新，每 10 秒自动更新", "Refresh now, updates every 10 seconds"), updated].filter(Boolean).join(" · ")}
         disabled={busy}
         onClick={refresh}
       >
         <Icon name="refresh" className="sm" />
-      </button>
+      </IconButton>
     </div>
   );
 }

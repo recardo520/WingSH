@@ -1,0 +1,18 @@
+#root { overflow: auto; }
+.preview { max-width: 1000px; margin: auto; padding: clamp(12px, 4vw, 40px); }
+.preview h1 { font-size: var(--text-display); margin: 0; }
+.preview h2 { font-size: var(--text-title); margin: 0; }
+.preview > section {
+  display: grid;
+  gap: var(--space-16);
+  margin-top: var(--space-20);
+  padding: var(--space-16);
+  background: var(--bg-sheet);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+}
+.preview select { width: auto; }
+.preview-fields { display: grid; gap: var(--space-12); grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); }
+.preview .field { margin: 0; }
+.preview .swatch { display: block; width: 42px; height: 22px; border-radius: var(--r-xs); border: 1px solid var(--line); }
+.preview td { overflow-wrap: anywhere; }
