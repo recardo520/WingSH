@@ -173,4 +173,3 @@ export function SecretTransfer({ mode, workspace, environment, entries, close, d
     </form>
   </Modal>;
 }
-
