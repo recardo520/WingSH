@@ -127,7 +127,12 @@ func TestProxyImportIsInertAndPrivate(t *testing.T) {
 
 func TestProxyReviewBoundToBinaryAndTarget(t *testing.T) {
 	c := securityCore(t)
-	name := filepath.Join(t.TempDir(), "proxy.exe")
+	// Windows temp paths can contain a short name with ~, which proxy templates reject.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(dir, "proxy.exe")
 	if err := os.WriteFile(name, []byte("fixture-v1"), 0700); err != nil {
 		t.Fatal(err)
 	}
