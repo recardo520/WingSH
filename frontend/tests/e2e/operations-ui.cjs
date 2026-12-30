@@ -322,7 +322,7 @@ const settleLayout=async page=>{
      assert.equal(await gemini.isChecked(),false,'collapsed row remained selected');
      await gemini.check();
      // Restoring the page also starts collapsed, despite retained store selections.
-     await probe.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
+     await probe.getByRole('button',{name:en?'Library':'连接库',exact:true}).click();
      await probe.getByRole('button',{name:en?'AI Setup':'AI 接入',exact:true}).click();
      await install.click();
      await ai.getByRole('status').filter({hasText:en?'Skills installed for all detected tools':'已检测工具均已安装'}).waitFor();
@@ -616,7 +616,7 @@ const settleLayout=async page=>{
      await probe.goto('http://127.0.0.1:5199');
      const en=locale==='en';
      const openStatus=async name=>{
-       await probe.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
+       await probe.getByRole('button',{name:en?'Library':'连接库',exact:true}).click();
        await probe.getByRole('button',{name:en?'More actions for '+name:name+' 更多操作',exact:true}).click();
        await probe.locator('.popover-menu').getByRole('button',{name:en?'Server Status':'服务器状态',exact:true}).click();
      };
@@ -657,7 +657,7 @@ const settleLayout=async page=>{
      });
      await probe.waitForFunction(n=>window.operationsFixture.calls.filter(c=>c.method==='Pulse').length>n,appHidden);
      await view.getByRole('button',{name:en?'Sample CPU / Memory / Root disk':'采样 CPU / 内存 / 根分区',exact:true}).waitFor({state:'visible'});
-     await probe.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
+     await probe.getByRole('button',{name:en?'Library':'连接库',exact:true}).click();
      const hiddenCount=await pulseCount();
      await probe.clock.fastForward(30_000);
      assert.equal(await pulseCount(),hiddenCount);
@@ -683,7 +683,7 @@ const settleLayout=async page=>{
      await aiPage.getByRole('heading',{name:aiName,exact:true}).waitFor();
      assert.equal(await probe.getByRole('button',{name:aiName,exact:true}).getAttribute('aria-pressed'),'true');
      assert.equal(await probe.evaluate(()=>window.operationsFixture.calls.filter(c=>['InstallCLI','InstallSkill'].includes(c.method)).length),0,'restoring setup installed components without a click');
-     await probe.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
+     await probe.getByRole('button',{name:en?'Library':'连接库',exact:true}).click();
      await probe.getByRole('button',{name:en?'Open command palette':'打开全局快速切换',exact:true}).click();
      const palette=probe.getByRole('dialog',{name:en?'Command palette':'全局快速切换',exact:true});
      const options=palette.getByRole('option');

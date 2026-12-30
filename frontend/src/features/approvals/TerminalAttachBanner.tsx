@@ -1,6 +1,7 @@
 import { Toolbar } from "../../shared/patterns";
 import { Button } from "../../shared/ui/Controls";
-import { useEffect, useState } from "react";
+import { RequestCountdown, RequestGroup } from "./RequestGroup";
+import { useState } from "react";
 import {
   desktopCall,
   errorText,
@@ -8,7 +9,7 @@ import {
 } from "../../api";
 import { Icon } from "../../shared/ui/Icon";
 import { AICaller } from "../jobs";
-import { tr, useI18n, message } from "../../shared/i18n";
+import { useI18n, message } from "../../shared/i18n";
 import {
   useCoreActions,
   useCoreDataStore,
@@ -17,14 +18,6 @@ import {
 import { useSessionsStore } from "../../app/state/tabsStore";
 
 type Decision = "allow" | "reject";
-
-function formatLeft(expiresAt: string, nowMs: number) {
-  const target = Date.parse(expiresAt);
-  if (Number.isNaN(target) || target <= 0) return "";
-  const sec = Math.max(0, Math.ceil((target - nowMs) / 1000));
-  if (sec <= 0) return tr("即将超时", "Expiring");
-  return `${sec}s`;
-}
 
 export function TerminalAttachBanner() {
   const { t } = useI18n();
@@ -40,18 +33,10 @@ export function TerminalAttachBanner() {
   const pushToast = useFeedbackStore((s) => s.pushToast);
   const [pending, setPending] = useState<{ id: string; decision: Decision } | null>(null);
   const [errById, setErrById] = useState<Record<string, string>>({});
-  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const requests = (pendingTerminalRequests ?? []).filter(
     (r) => r.state === "pending",
   );
-
-  useEffect(() => {
-    if (!requests.length) return;
-    setNowMs(Date.now());
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [requests.length]);
 
   if (!requests.length) return null;
 
@@ -96,12 +81,15 @@ export function TerminalAttachBanner() {
   };
 
   return (
-    <div className="global-alerts" aria-label={t("AI 终端接管请求", "AI terminal takeover requests")}>
+    <RequestGroup
+      count={requests.length}
+      hasError={requests.some((req) => Boolean(errById[req.request_id]))}
+      label={t("AI 终端接管请求", "AI terminal takeover requests")}
+    >
       {requests.map((req) => {
         const host = hostMap.get(req.host_id);
         const hostName = host?.name ?? req.host_id;
         const num = req.terminal_number || getTerminalNumber(req.terminal_id);
-        const left = formatLeft(req.expires_at, nowMs);
         const decision = pending?.id === req.request_id ? pending.decision : null;
         const itemErr = errById[req.request_id];
 
@@ -109,21 +97,22 @@ export function TerminalAttachBanner() {
           <div
             key={req.request_id}
             className="global-alert warn"
-            role="alert"
+            role="group"
+            aria-label={t("{host} 终端 #{num}", "{host} terminal #{num}", { host: hostName, num })}
             style={{ flexWrap: "wrap", rowGap: "var(--space-6)" }}
           >
             <Icon name="terminal" className="sm" />
-            <span className="global-alert-text" style={{ minWidth: "220px" }}>
+            <span className="global-alert-text" role={requests.length === 1 ? "alert" : undefined} style={{ minWidth: "220px" }}>
               <strong><AICaller caller={req.caller} /></strong> {t("请求接管 ", "requested control of ")}
               <strong>
                 {t("{host} 终端 #{num}", "{host} terminal #{num}", { host: hostName, num })}
               </strong>
               {host?.production && (
-                <span style={{ color: "var(--danger)", marginLeft: "var(--space-6)", fontWeight: "var(--weight-strong)" }}>
+                <strong className="request-production">
                   {t("生产主机", "Production")}
-                </span>
+                </strong>
               )}
-              {left ? t(" · 剩余 {left}", " · {left} left", { left }) : ""}
+              <RequestCountdown expiresAt={req.expires_at} />
               <span className="muted" style={{ marginLeft: "var(--space-6)", fontSize: "var(--text-small)" }}>
                 {t(
                   "仅限当前终端，随时可点「我来处理」或「收回并锁定」",
@@ -152,13 +141,13 @@ export function TerminalAttachBanner() {
               </Button>
             </Toolbar>
             {itemErr && (
-              <div className="msg-error" style={{ width: "100%", margin: "var(--space-2) 0 0" }}>
+              <div role="alert" className="msg-error" style={{ width: "100%", margin: "var(--space-2) 0 0" }}>
                 {itemErr}
               </div>
             )}
           </div>
         );
       })}
-    </div>
+    </RequestGroup>
   );
 }

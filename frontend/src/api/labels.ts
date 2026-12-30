@@ -1,4 +1,4 @@
-import type { AuthMethod } from "./types/hosts";
+import type { AuthMethod, Host } from "./types/hosts";
 import type { Job } from "./types/jobs";
 import type { TerminalView } from "./types/terminal";
 
@@ -257,6 +257,15 @@ const labelsEn: Record<string, string> = {
 
 export function stateLabel(state: string, locale: "zh-CN" | "en"): string {
   return (locale === "en" ? labelsEn[state] : labelsZh[state]) ?? state;
+}
+
+export function hostPolicyLabel(host: Host, locale: "zh-CN" | "en"): string {
+  const policy = stateLabel(host.policy, locale);
+  const count = host.inspect_allow?.length ?? 0;
+  if (host.policy !== "confirm" || !count) return policy;
+  return locale === "en"
+    ? `${policy} · ${count} read-only ${count === 1 ? "exemption" : "exemptions"}`
+    : `${policy} · ${count} 项只读免审`;
 }
 
 export const labels: Record<string, string> = new Proxy(labelsZh, {

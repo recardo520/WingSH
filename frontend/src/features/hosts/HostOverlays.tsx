@@ -8,8 +8,10 @@ import { Button } from "../../shared/ui/Controls";
 import { Icon } from "../../shared/ui/Icon";
 import { ModalBannerContext } from "../../shared/patterns/Modal";
 import { ConnectFlowSheet } from "./ConnectFlowSheet";
-import { HostFormSheet } from "./HostFormSheet";
+import { lazyView } from "../../shared/patterns/lazyView";
 import { WorkspaceSheet } from "./WorkspaceSheet";
+
+const HostFormSheet = lazyView(() => import("./HostFormSheet").then(m => m.HostFormSheet));
 
 /**
  * Single source of truth for the deferred authentication relay banner shown

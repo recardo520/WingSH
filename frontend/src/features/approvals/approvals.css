@@ -238,3 +238,8 @@
   color: var(--warn);
   white-space: nowrap;
 }
+
+.request-production {
+  margin-left: var(--space-6);
+  color: var(--danger);
+}

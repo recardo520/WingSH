@@ -139,6 +139,10 @@ server.on('exit', code => { serverFailure = new Error('Fixture server exited: ' 
       await page.route('**/tests/fixtures/privacy-runtime.ts*', route => route.fulfill({ contentType: 'application/javascript', body: runtime }));
       await page.goto(url);
       const connectionLibrary=page.locator('.page-wrap.host-library');
+      await connectionLibrary.locator('.lib-row-select').filter({hasText:'Password host'}).dblclick();
+      const sessionTab=page.locator('.tabs-scroll').getByRole('tab',{name:/Password host/});
+      await sessionTab.waitFor();
+      await page.getByRole('button',{name:en?'Library':'连接库',exact:true}).click();
       await connectionLibrary.getByRole('button', { name: en ? 'Add connection' : '添加连接', exact: true }).first().click();
       await page.getByRole('button',{name:en?'Kubernetes cluster':'Kubernetes 集群'}).click();
       const sheet=page.locator('.kube-sheet');
@@ -224,9 +228,16 @@ server.on('exit', code => { serverFailure = new Error('Fixture server exited: ' 
       assert.deepEqual(binding.namespaces,['shop']);
       await kube.locator('.kube-session').waitFor({state:'hidden'});
       await page.locator('.sb-cluster[aria-current=page]').waitFor();
+      const clusterTab=page.locator('.tabs-scroll').getByRole('tab',{name:/fixture-context/});
+      await clusterTab.focus();
+      for (const [key, expected] of [['ArrowRight',sessionTab],['End',clusterTab],['Home',sessionTab],['ArrowLeft',clusterTab]]) {
+        await page.keyboard.press(key);
+        assert.equal(await page.locator('.tabs-scroll [role=tab][tabindex="0"]').count(),1);
+        assert.ok(await expected.evaluate(el=>el.tabIndex===0 && el.getAttribute('aria-selected')==='true' && document.activeElement===el));
+      }
       await page.getByRole('button',{name:en?'Close cluster tab':'关闭集群标签'}).click();
       await kube.waitFor({state:'hidden'});
-      await page.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
+      await page.getByRole('button',{name:en?'Library':'连接库',exact:true}).click();
       await connectionLibrary.getByRole('button',{name:'SSH (1)',exact:true}).click();
       assert.equal(await connectionLibrary.getByText('fixture-context',{exact:true}).count(),0);
       await connectionLibrary.getByRole('button',{name:'Kubernetes (1)',exact:true}).click();
@@ -239,7 +250,7 @@ server.on('exit', code => { serverFailure = new Error('Fixture server exited: ' 
       await search.fill('shop');
       await connectionLibrary.getByRole('button',{name:en?'Open cluster':'打开集群'}).click();
       await kube.waitFor();
-      await page.getByRole('button',{name:en?'Connections':'连接库',exact:true}).click();
+      await page.getByRole('button',{name:en?'Library':'连接库',exact:true}).click();
       await search.fill('');
       await connectionLibrary.locator('.seg button').first().click();
       await connectionLibrary.getByText('Password host',{exact:true}).waitFor();

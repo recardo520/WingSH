@@ -157,7 +157,7 @@ async function verify(preview, app, url) {
   assert.equal(await overview.getAttribute("aria-selected"), "true");
   await app.evaluate(() => localStorage.setItem("wingsh.language", "en"));
   await app.reload();
-  await button(app, "Connections").click();
+  await button(app, "Library").click();
   const row = app.locator(".lib-row").filter({ hasText: "Disconnected" }).first();
   const status = row.getByText("Disconnected", { exact: true });
   assert.ok(await status.evaluate(el => {

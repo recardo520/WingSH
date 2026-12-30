@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import {
   authMethodLabel,
   connectionForHost,
+  hostPolicyLabel,
   labels,
   type Host,
 } from "../../api";
@@ -45,7 +46,7 @@ export function HostLibraryTab({
   onOpenWorkspaces: (mode: "new" | "edit", workspaceId?: string) => void;
   onOpenSettings: (tab?: SettingsTab) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const snapshot = useCoreDataStore((s) => s.snapshot);
   const hostMap = useCoreDataStore((s) => s.hostMap);
   const activeWorkspace = useActiveWorkspace();
@@ -336,7 +337,7 @@ export function HostLibraryTab({
                     <div className="lib-auth">{authMethodLabel(h.auth_method)}</div>
                   </div>
                   <div data-tour={isSel ? "host-policy" : undefined} className="lib-policy">
-                    {labels[h.policy]}
+                    {hostPolicyLabel(h, locale)}
                   </div>
                   <div
                     className="lib-actions"

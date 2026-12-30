@@ -71,9 +71,9 @@ export function ActivityRail({
         <ButtonBase
           className={`rail-btn ${mainView === "library" ? "active" : ""}`}
           data-tour="hosts-nav"
-          aria-label={t("连接库", "Connections")}
+          aria-label={t("连接库", "Library")}
           aria-pressed={mainView === "library"}
-          title={t("连接库", "Connections")}
+          title={t("连接库", "Library")}
           onClick={openLibrary}
         >
           <Icon name="grid" /><span className="rail-label">{t("连接", "Library")}</span>

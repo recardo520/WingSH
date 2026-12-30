@@ -13,7 +13,7 @@ import {
   type Host,
   type TerminalView,
 } from "../api";
-import { useActiveTabScroll } from "./useActiveTabScroll";
+import { navigateTabs, useActiveTabScroll, useTabStrip } from "./useActiveTabScroll";
 import { EmptyState } from "../shared/patterns/EmptyState";
 import { Icon } from "../shared/ui/Icon";
 import { useI18n } from "../shared/i18n";
@@ -182,6 +182,10 @@ export const HostSessionView = memo(function HostSessionView({
 
   const isTerminalMode = session.view === "terminal";
   const isFilesMode = session.view === "files";
+  const { tabId, tabList } = useTabStrip(
+    hostTerminals.length + 1,
+    t("{name} 会话视图", "{name} session views", { name: host.name }),
+  );
   const terminalTabs = useActiveTabScroll(visible && isTerminalMode ? activeTerm?.id : undefined);
 
   const sftpActiveCount = useSFTPTransferStore(
@@ -198,30 +202,10 @@ export const HostSessionView = memo(function HostSessionView({
       hidden={!visible}
     >
       <div className="session-strip">
-        <div
-          className="session-subtabs"
-          role="tablist"
-          aria-label={t("{name} 会话视图", "{name} session views", { name: host.name })}
-          onKeyDown={(e) => {
-            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-            const target = e.target as HTMLElement | null;
-            if (target?.tagName === "INPUT") return;
-            const tabs = Array.from(
-              e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'),
-            );
-            const cur = tabs.indexOf(target?.closest('[role="tab"]') as HTMLElement);
-            if (cur < 0 || tabs.length < 2) return;
-            e.preventDefault();
-            const next =
-              e.key === "ArrowRight"
-                ? (cur + 1) % tabs.length
-                : (cur - 1 + tabs.length) % tabs.length;
-            tabs[next]?.focus();
-            tabs[next]?.click();
-          }}
-        >
+        <div className="session-subtabs" onKeyDown={navigateTabs}>
+          <div className="sr-only" {...tabList} />
           <div className="session-term-tabs" ref={terminalTabs}>
-          {hostTerminals.map((term) => {
+          {hostTerminals.map((term, index) => {
             const num = getTerminalNumber(term.id);
             const selected = isTerminalMode && activeTerm?.id === term.id;
             const isAiInput = term.state === "ready" && term.input_owner === "ai";
@@ -245,41 +229,57 @@ export const HostSessionView = memo(function HostSessionView({
             const isEditing = editingTerminalId === term.id;
 
             return (
-              <div
-                key={term.id}
-                role="tab"
-                tabIndex={selected ? 0 : -1}
-                aria-selected={selected}
-                className={`stab ${selected ? "active" : ""} ${isAiInput ? "ai-active" : ""} ${isClosed ? "closed" : ""}`}
-                title={`${label} · ${term.state === "ready" ? (isAiInput ? t("AI 正在协作操作", "AI collaborating") : isHumanAssisting ? t("人工协助中（点击「让 AI 继续」交还）", "Human assisting (click \"Resume AI\" to hand back)") : isLocked ? t("已禁止 AI 接入（不可读屏与接管）", "AI blocked (cannot read screen or take over)") : isConfirmOpen ? t("已开放给 AI 直接接管", "Open for direct AI takeover") : host.policy === "auto" ? t("人工控制（AI 可直接接管）", "Human controlled (AI may take over directly)") : t("人工控制", "Human controlled")) : connectionLabel(term.state)} · ${t("双击重命名", "Double-click to rename")}`}
-                onClick={() => {
-                  if (!isEditing) focusTerminal(term.id);
-                }}
-                onDoubleClick={(e) => {
-                  if ((e.target as HTMLElement | null)?.closest(".stab-close")) return;
-                  e.preventDefault();
-                  focusTerminal(term.id);
-                  startRename(term);
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === "Enter" || e.key === " ") {
+              <div key={term.id} className="stab-wrap">
+                <ButtonBase
+                  id={tabId(index)}
+                  role="tab"
+                  aria-keyshortcuts={term.state === "closing" ? "F2" : "F2 Delete"}
+                  tabIndex={selected ? 0 : -1}
+                  aria-selected={selected}
+                  className={`stab ${selected ? "active" : ""} ${isAiInput ? "ai-active" : ""} ${isClosed ? "closed" : ""}`}
+                  title={`${label} · ${term.state === "ready" ? (isAiInput ? t("AI 正在协作操作", "AI collaborating") : isHumanAssisting ? t("人工协助中（点击「让 AI 继续」交还）", "Human assisting (click \"Resume AI\" to hand back)") : isLocked ? t("已禁止 AI 接入（不可读屏与接管）", "AI blocked (cannot read screen or take over)") : isConfirmOpen ? t("已开放给 AI 直接接管", "Open for direct AI takeover") : host.policy === "auto" ? t("人工控制（AI 可直接接管）", "Human controlled (AI may take over directly)") : t("人工控制", "Human controlled")) : connectionLabel(term.state)} · ${t("双击重命名", "Double-click to rename")}`}
+                  onClick={() => {
+                    if (!isEditing) focusTerminal(term.id);
+                  }}
+                  onDoubleClick={(e) => {
                     e.preventDefault();
                     focusTerminal(term.id);
-                  } else if (e.key === "F2") {
-                    e.preventDefault();
                     startRename(term);
-                  }
-                }}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                    requestCloseTerminal(term.id);
-                  }
-                }}
-              >
-                <span className={`sdot ${dotState}`} />
-                {isEditing ? (
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Delete" && term.state !== "closing") {
+                      requestCloseTerminal(term.id);
+                    } else if (e.key === "F2") {
+                      e.preventDefault();
+                      startRename(term);
+                    }
+                  }}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) {
+                      e.preventDefault();
+                      requestCloseTerminal(term.id);
+                    }
+                  }}
+                >
+                  <span className={`sdot ${dotState}`} />
+                  <span className="stab-label">{label}</span>
+                  {isAiInput && !selected && (
+                    <span className="stab-pill warn">
+                      {term.control_mode ? t("AI 协作", "AI active") : t("AI 输入", "AI input")}
+                    </span>
+                  )}
+                  {isHumanAssisting && !selected && (
+                    <span className="stab-pill accent">{t("人工协助", "Assisting")}</span>
+                  )}
+                  {isLocked && <span className="stab-pill muted">{t("已禁止 AI", "AI blocked")}</span>}
+                  {isConfirmOpen && (
+                    <span className="stab-pill accent">{t("已开放 AI", "AI open")}</span>
+                  )}
+                  {term.state === "closed" && (
+                    <span className="stab-pill muted">{t("已结束", "Ended")}</span>
+                  )}
+                </ButtonBase>
+                {isEditing && (
                   <Input appearance="compact"
                     ref={renameInputRef}
                     type="text"
@@ -311,37 +311,18 @@ export const HostSessionView = memo(function HostSessionView({
                       }
                     }}
                   />
-                ) : (
-                  <span className="stab-label">{label}</span>
-                )}
-                {isAiInput && !selected && (
-                  <span className="stab-pill warn">
-                    {term.control_mode ? t("AI 协作", "AI active") : t("AI 输入", "AI input")}
-                  </span>
-                )}
-                {isHumanAssisting && !selected && (
-                  <span className="stab-pill accent">{t("人工协助", "Assisting")}</span>
-                )}
-                {isLocked && <span className="stab-pill muted">{t("已禁止 AI", "AI blocked")}</span>}
-                {isConfirmOpen && (
-                  <span className="stab-pill accent">{t("已开放 AI", "AI open")}</span>
-                )}
-                {term.state === "closed" && (
-                  <span className="stab-pill muted">{t("已结束", "Ended")}</span>
                 )}
                 {term.state !== "closing" && (
                   <ButtonBase
                     className="stab-close"
+                    tabIndex={-1}
                     aria-label={
                       isClosed
                         ? t("移除 {label}", "Remove {label}", { label })
                         : t("关闭 {label}", "Close {label}", { label })
                     }
                     title={isClosed ? t("移除已结束终端", "Remove ended terminal") : t("关闭终端", "Close terminal")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      requestCloseTerminal(term.id);
-                    }}
+                    onClick={() => requestCloseTerminal(term.id)}
                   >
                     <Icon name="close" className="sm" />
                   </ButtonBase>
@@ -370,6 +351,8 @@ export const HostSessionView = memo(function HostSessionView({
 
             <ButtonBase
               role="tab"
+              id={tabId(hostTerminals.length)}
+              tabIndex={isFilesMode || !activeTerm ? 0 : -1}
               aria-selected={isFilesMode}
               className={`stab ${isFilesMode ? "active" : ""}`}
               onClick={() => setSessionView(host.id, "files")}

@@ -279,7 +279,7 @@ export function StatusFooter() {
               <Popover.Trigger asChild>
                 <ButtonBase
                   className={`sf-btn mono num ${openPop === "font" ? "active" : ""}`}
-                  aria-label={t("调整终端字号（当前 {size}px）", "Adjust terminal font size (currently {size}px)", { size: termFontSize })}
+                  aria-label={t("{size}px，调整终端字号", "{size}px, adjust terminal font size", { size: termFontSize })}
                   title={t("点击调整终端字号", "Adjust terminal font size")}
                 >
                   {termFontSize}px

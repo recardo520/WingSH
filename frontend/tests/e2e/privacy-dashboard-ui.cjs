@@ -337,9 +337,10 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.goto('http://127.0.0.1:5198');
 
     // 1. Bottom footer privacy popover
-    const footerBtn = page.getByRole('button', { name: '隐私防护速览', exact: true });
+    const footerBtn = page.getByRole('button', { name: /^隐私：.* · 隐私防护速览$/ });
     await footerBtn.waitFor();
     assert.match(await footerBtn.textContent(), /已替换 128/);
+    assert.equal(await footerBtn.getAttribute('aria-label'), '隐私：已开启 · 已替换 128 · 隐私防护速览');
     await footerBtn.click();
     const pop = page.getByRole('dialog', { name: '隐私防护速览', exact: true });
     await pop.waitFor();

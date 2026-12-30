@@ -545,6 +545,58 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       await scenario.goto('http://127.0.0.1:5199');
       return scenario;
     };
+    // A burst of requests must leave the workspace usable at the minimum desktop size.
+    const queuePage = await scenarioPage(runtime, () => localStorage.setItem('wingsh.language', 'en'));
+    await queuePage.setViewportSize({ width: 860, height: 600 });
+    await queuePage.locator('.lib-table').waitFor();
+    await queuePage.evaluate(() => {
+      const f = window.workflowFixture;
+      for (let i = 2; i <= 8; i++) {
+        const id = 'h' + i;
+        f.hosts.push({
+          ...f.hosts[0], id, name: 'Server ' + i, production: i === 8, policy: i === 8 ? 'auto' : 'confirm',
+          inspect_allow: i === 2 ? ['disk','memory','service','pulse','logs','processes','containers'] : [],
+        });
+        f.pendingRequests.push({ ...f.pendingRequests[0], request_id: 'creq_' + i, host_id: id });
+      }
+      f.pendingTerminalRequests.push({ ...f.pendingTerminalRequests[0], request_id: 'treq_2' });
+      f.emit();
+    });
+    const queue = queuePage.getByLabel('AI on-demand connection requests');
+    const takeover = queuePage.getByLabel('AI terminal takeover requests');
+    await queue.getByText(/requests · 8/).waitFor();
+    const policy = name => queuePage.locator('.lib-row').filter({ hasText: name }).locator('.lib-policy');
+    assert.equal(await policy('Server 2').innerText(), 'Ask by default · 7 read-only exemptions');
+    assert.equal(await policy('Server 3').innerText(), 'Ask by default');
+    assert.equal(await queue.getByRole('button', { name: 'Connect once' }).count(), 0);
+    await queue.getByRole('button', { name: 'View all' }).click();
+    await takeover.getByRole('button', { name: 'View all' }).click();
+    const last = queue.locator('.global-alert').filter({ hasText: 'Server 8' });
+    assert.match(await last.innerText(), /Production.*Auto-run/s);
+    assert.match(await queue.locator('.global-alert').filter({ hasText: 'Server 2' }).innerText(), /7 read-only exemptions/);
+    assert.ok(await queuePage.locator('.stage-row').evaluate(el => el.clientHeight >= 300));
+    assert.ok(await queuePage.locator('.workspace-alerts').evaluate(el => el.scrollHeight > el.clientHeight));
+    await last.getByRole('button', { name: 'Connect once' }).click();
+    await queue.getByText(/requests · 7/).waitFor();
+    await takeover.getByRole('button', { name: 'Reject' }).last().click();
+    await takeover.getByRole('button', { name: 'Allow takeover' }).waitFor();
+    assert.deepEqual(await queuePage.evaluate(() => window.workflowFixture.calls
+      .filter(c => ['RespondConnectRequest','RespondTerminalRequest'].includes(c.method)).map(c => c.args)),
+      [['creq_8', 'connect_once'], ['treq_2', 'reject']]);
+    await queue.getByRole('button', { name: 'Collapse' }).click();
+    await queuePage.evaluate(() => {
+      window.workflowFixture.pendingRequests.splice(1);
+      window.workflowFixture.emit();
+    });
+    await queue.getByRole('button', { name: 'Connect once' }).waitFor();
+    await queuePage.getByRole('button', { name: 'Show sidebar', exact: true }).focus();
+    await queuePage.keyboard.press('Tab');
+    assert.equal(await queuePage.locator('.tabs-scroll [role=tab]:focus').count(), 1);
+    await queuePage.keyboard.press('Enter');
+    await queuePage.locator('.host-session-wrap:visible').waitFor();
+    assert.equal(await queuePage.getByRole('button', { name: 'Close & terminate' }).count(), 0);
+    await queuePage.close();
+
     // UI locations restore without reconnecting, replaying commands, or changing AI grants.
     const alias = 'sx-host-oedvlxxq4ycj';
     const contextRuntime = runtime
@@ -974,7 +1026,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     );
     scenario = await scenarioPage(multiTermRuntime);
     await scenario.locator('.sb-host-terms').getByRole('button', { name: /终端 #5/ }).click();
-    const sessionTabs = scenario.getByRole('tablist', { name: '确认策略主机 会话视图', exact: true });
+    const sessionTabs = scenario.locator('.host-session-wrap:not([hidden]) .session-subtabs');
+    await sessionTabs.getByRole('tablist', { name: '确认策略主机 会话视图', exact: true }).waitFor();
     await sessionTabs.getByRole('tab', { name: /终端 #5/ }).waitFor();
     assert.equal(await sessionTabs.getByRole('tab', { name: /终端 #5/ }).getAttribute('aria-selected'), 'true');
     const nextTermShortcut = process.platform === 'darwin' ? 'Meta+Alt+ArrowRight' : 'Alt+Shift+]';
@@ -986,11 +1039,14 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await sessionTabs.getByRole('tab', { name: /终端 #5/ }).focus();
     for (const [key, name] of [
       ['ArrowRight', /终端 #6/], ['ArrowLeft', /终端 #5/],
+      ['End', /^文件$/], ['Home', /终端 #5/],
       ['ArrowRight', /终端 #6/], ['ArrowLeft', /终端 #5/],
     ]) {
       await scenario.keyboard.press(key);
       await scenario.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const selected = sessionTabs.getByRole('tab', { name });
+      assert.equal(await sessionTabs.locator('[role=tab][tabindex="0"]').count(), 1);
+      assert.equal(await selected.getAttribute('tabindex'), '0');
       assert.equal(await selected.getAttribute('aria-selected'), 'true');
       assert.equal(await selected.evaluate(el => document.activeElement === el), true, 'terminal stole keyboard focus from the selected tab');
     }
@@ -1046,7 +1102,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       await selected.waitFor();
       await scenario.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       assert.ok(await selected.evaluate(tab => {
-        const area = tab.parentElement.getBoundingClientRect();
+        const area = tab.closest('.session-term-tabs, .tabs-scroll').getBoundingClientRect();
         const rect = tab.getBoundingClientRect();
         return rect.left >= area.left - 1 && rect.right <= area.right + 1;
       }), 'the active tab scrolled out of view');
@@ -1071,7 +1127,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       }
       f.emit();
     });
-    const hostTabs = scenario.getByRole('tablist', { name: '已打开连接' });
+    const hostTabs = scenario.locator('.tabs-scroll');
+    await scenario.getByRole('tablist', { name: '已打开连接' }).waitFor();
     const addHostTab = scenario.getByRole('button', { name: '打开会话', exact: true });
     await hostTabs.getByRole('tab', { name: /项目主机-4/ }).waitFor();
     await scenario.keyboard.press(process.platform === 'darwin' ? 'Meta+4' : 'Alt+4');
@@ -1173,11 +1230,11 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       localStorage.setItem('wingsh.terminalNames', JSON.stringify({ t1: '主终端', t2: '二页活跃终端' }));
     });
     await scenario.locator('.sb-host-terms').getByRole('button', { name: /二页活跃终端 #6/ }).click();
-    const partialTabs = scenario.getByRole('tablist', { name: '确认策略主机 会话视图', exact: true });
+    const partialTabs = scenario.locator('.host-session-wrap:not([hidden]) .session-subtabs');
     const term6Tab = partialTabs.getByRole('tab', { name: /二页活跃终端 #6/ });
     await term6Tab.waitFor();
     assert.equal(await term6Tab.getAttribute('aria-selected'), 'true');
-    await term6Tab.getByRole('button', { name: /关闭/ }).click();
+    await partialTabs.getByRole('button', { name: '关闭 二页活跃终端 #6', exact: true }).click();
     const closeAlert = scenario.getByRole('alert').filter({ hasText: '关闭活跃终端「确认策略主机 #6」将终止远端 Shell？' });
     await closeAlert.waitFor();
     const termCallsBefore = await scenario.evaluate(() => window.workflowFixture.calls.filter(c => c.method === 'Terminals').length);

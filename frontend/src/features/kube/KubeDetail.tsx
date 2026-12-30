@@ -112,7 +112,7 @@ function ResourceRow({
   );
 }
 
-export function KubeDetail({ binding: b, active }: { binding: Binding; active: boolean }) {
+export function KubeDetail({ binding: b, visible: active }: { binding: Binding; visible: boolean }) {
   const project = useCoreDataStore((s) => s.snapshot?.workspaces.find((w) => w.id === b.workspace_id)?.name);
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);

@@ -33,7 +33,7 @@ import {
   useNavigationStore,
   useSessionsStore,
 } from "../app/state/tabsStore";
-import { HostSessionView } from "./HostSessionView";
+import { lazyView } from "../shared/patterns/lazyView";
 import { ActivityRail } from "./ActivityRail";
 import { AppGlobalAlerts } from "./AppGlobalAlerts";
 import { AppOverlayHost } from "./AppOverlayHost";
@@ -42,6 +42,8 @@ import { RightDock } from "./RightDock";
 import { SidebarTree } from "./SidebarTree";
 import { StatusFooter } from "./StatusFooter";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
+
+const HostSessionView = lazyView(() => import("./HostSessionView").then(m => m.HostSessionView));
 
 function readStoredWidth(
   key: string,
@@ -77,6 +79,10 @@ export function AppShell() {
   const { t } = useI18n();
   const hostMap = useCoreDataStore((s) => s.hostMap);
   const mainView = useNavigationStore((s) => s.mainView);
+  const [visitedHistory, setVisitedHistory] = useState(false);
+  useEffect(() => {
+    if (mainView === "history") setVisitedHistory(true);
+  }, [mainView]);
   const clusterTabs = useNavigationStore(s=>s.clusterTabs);
   const clusterId = useNavigationStore(s=>s.clusterId);
   const clusters = useCoreDataStore(s=>s.snapshot?.kube_bindings);
@@ -246,10 +252,12 @@ export function AppShell() {
             onAddHost={openAddHostInCurrentWorkspace}
           />
 
-          <AppGlobalAlerts />
-          <SecretLockBanner />
-          <ConnectRequestBanner />
-          <TerminalAttachBanner />
+          <div className="workspace-alerts">
+            <AppGlobalAlerts />
+            <SecretLockBanner />
+            <ConnectRequestBanner />
+            <TerminalAttachBanner />
+          </div>
 
           <div className="stage-row">
             <main className="stage-main" aria-label={t("主工作区", "Main workspace")}>
@@ -307,7 +315,7 @@ export function AppShell() {
               })}
 
               {clusters?.filter(b=>clusterTabs.includes(b.id)).map(b=>
-                <KubeDetail key={b.id} binding={b} active={mainView==="cluster"&&clusterId===b.id}/>)}
+                <KubeDetail key={b.id} binding={b} visible={mainView==="cluster"&&clusterId===b.id}/>)}
               <HostLibraryTab
                 visible={mainView === "library"}
                 onAddConnection={openAddConnection}
@@ -318,12 +326,14 @@ export function AppShell() {
                 onOpenSettings={openSettings}
               />
 
-              <HistoryErrorBoundary visible={mainView === "history"}>
-                <HistoryTab
-                  visible={mainView === "history"}
-                  onOpenSettings={openSettings}
-                />
-              </HistoryErrorBoundary>
+              {(visitedHistory || mainView === "history") && (
+                <HistoryErrorBoundary visible={mainView === "history"}>
+                  <HistoryTab
+                    visible={mainView === "history"}
+                    onOpenSettings={openSettings}
+                  />
+                </HistoryErrorBoundary>
+              )}
               <PrivacyCockpit visible={mainView === "privacy"} />
               {mainView === "ai-setup" && <DiagnosticsPanel />}
             </main>

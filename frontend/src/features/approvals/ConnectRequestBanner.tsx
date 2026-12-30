@@ -1,17 +1,19 @@
 import { Toolbar } from "../../shared/patterns";
 import { Button } from "../../shared/ui/Controls";
 import { useOverlayStore } from "../../app/state/stores/overlayStore";
-import { useEffect, useState } from "react";
+import { RequestCountdown, RequestGroup } from "./RequestGroup";
+import { useState } from "react";
 import {
   desktopCall,
   connectRequestMethodLabel,
+  hostPolicyLabel,
   errorText,
   type ConnectRequestItem,
   type Host,
 } from "../../api";
 import { Icon } from "../../shared/ui/Icon";
 import { AICaller } from "../jobs";
-import { tr, useI18n, message } from "../../shared/i18n";
+import { useI18n, message } from "../../shared/i18n";
 import {
   useCoreActions,
   useCoreDataStore,
@@ -20,16 +22,8 @@ import {
 
 type Decision = "connect_once" | "connect_and_enable" | "reject";
 
-function formatLeft(expiresAt: string, nowMs: number) {
-  const target = Date.parse(expiresAt);
-  if (Number.isNaN(target) || target <= 0) return "";
-  const sec = Math.max(0, Math.ceil((target - nowMs) / 1000));
-  if (sec <= 0) return tr("即将超时", "Expiring");
-  return `${sec}s`;
-}
-
 export function ConnectRequestBanner() {
-  const { t, isEn } = useI18n();
+  const { t, isEn, locale } = useI18n();
   const pendingConnectRequests = useCoreDataStore(
     (s) => s.snapshot?.pending_connect_requests,
   );
@@ -39,18 +33,10 @@ export function ConnectRequestBanner() {
   const pushToast = useFeedbackStore((s) => s.pushToast);
   const [pending, setPending] = useState<{ id: string; decision: Decision } | null>(null);
   const [errById, setErrById] = useState<Record<string, string>>({});
-  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const requests = (pendingConnectRequests ?? []).filter(
     (r) => r.state === "pending" || r.state === "connecting",
   );
-
-  useEffect(() => {
-    if (!requests.length) return;
-    setNowMs(Date.now());
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [requests.length]);
 
   if (!requests.length) return null;
 
@@ -116,33 +102,39 @@ export function ConnectRequestBanner() {
   };
 
   return (
-    <div className="global-alerts" aria-label={t("AI 按需连接请求", "AI on-demand connection requests")}>
+    <RequestGroup
+      count={requests.length}
+      hasError={requests.some((req) => Boolean(errById[req.request_id]))}
+      label={t("AI 按需连接请求", "AI on-demand connection requests")}
+    >
       {requests.map((req) => {
         const host = hostMap.get(req.host_id);
         const reviewProxy = host?.proxy_version && !host.proxy_trusted;
         const jump = host?.jump_host_id ? hostMap.get(host.jump_host_id) : undefined;
-        const left = formatLeft(req.expires_at, nowMs);
         const decision = pending?.id === req.request_id ? pending.decision : null;
         const itemErr = errById[req.request_id];
         return (
           <div
             key={req.request_id}
             className="global-alert warn"
-            role="alert"
+            role="group"
+            aria-label={host?.name ?? req.host_id}
             style={{ flexWrap: "wrap", rowGap: "var(--space-6)" }}
           >
             <Icon name="connect" className="sm" />
-            <span className="global-alert-text" style={{ minWidth: "220px" }}>
+            <span className="global-alert-text" role={requests.length === 1 ? "alert" : undefined} style={{ minWidth: "220px" }}>
               <strong><AICaller caller={req.caller} /></strong>{" "}
               {t("请求连接 ", "requested to connect to ")}
               <strong>
                 {host?.proxy_version ? "ProxyCommand → " : jump ? `${jump.name} → ` : ""}
                 {host?.name ?? req.host_id}
               </strong>
+              {host?.production && <strong className="request-production">{t("生产主机", "Production")}</strong>}
               {isEn
                 ? ` (${connectRequestMethodLabel(req.method)})`
                 : `（${connectRequestMethodLabel(req.method)}）`}
-              {left ? t(" · 剩余 {left}", " · {left} left", { left }) : ""}
+              {host && <strong> · AI {hostPolicyLabel(host, locale)}</strong>}
+              <RequestCountdown expiresAt={req.expires_at} />
               <span className="muted" style={{ marginLeft: "var(--space-6)", fontSize: "var(--text-small)" }}>
                 {reviewProxy ? t("请先核对本机代理。保存新配置会取消本次请求，需重新申请。", "Review the local proxy first. Saving a new configuration cancels this request; request a new connection.") : t(
                   "本次授权仅建立 SSH 连接，后续命令仍按主机审批策略执行",
@@ -187,13 +179,13 @@ export function ConnectRequestBanner() {
               </span>
             )}
             {itemErr && (
-              <div className="msg-error" style={{ width: "100%", margin: "var(--space-2) 0 0" }}>
+              <div role="alert" className="msg-error" style={{ width: "100%", margin: "var(--space-2) 0 0" }}>
                 {itemErr}
               </div>
             )}
           </div>
         );
       })}
-    </div>
+    </RequestGroup>
   );
 }

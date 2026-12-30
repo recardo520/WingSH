@@ -4,7 +4,7 @@ import { useApprovalQueue } from "../app/state/approvalQueue";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { connectionForHost, isMac, type Host } from "../api";
-import { useActiveTabScroll } from "./useActiveTabScroll";
+import { navigateTabs, useActiveTabScroll, useTabStrip } from "./useActiveTabScroll";
 import { Icon } from "../shared/ui/Icon";
 import { useI18n } from "../shared/i18n";
 import { useActiveWorkspace, useCoreDataStore } from "../app/state/coreStore";
@@ -92,7 +92,14 @@ export function GlobalTabBar({
   const SessionTrigger = sessions.length + clusterTabs.length === 0 ? ButtonBase : IconButton;
   const hostTabs = useActiveTabScroll(mainView === "session" ? activeSessionId : mainView==="cluster"?clusterId:undefined);
   const { tabs, closing, exiting } = useTabExit(sessions);
-  const tabRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const openClusters = clusterTabs.flatMap(id => clusters?.find(b => b.id === id) ?? []);
+  const tabCount = sessions.length + openClusters.length;
+  const { tabId, tabList } = useTabStrip(tabCount, t("已打开连接", "Open connections"));
+  const sessionIndex = sessions.findIndex(s => s.id === activeSessionId);
+  const clusterIndex = openClusters.findIndex(b => b.id === clusterId);
+  const entryIndex = clusterIndex >= 0 && (mainView === "cluster" || sessionIndex < 0)
+    ? sessions.length + clusterIndex
+    : Math.max(0, sessionIndex);
 
   useEffect(() => {
     if (effectiveNewTabSignal > 0) {
@@ -264,7 +271,8 @@ export function GlobalTabBar({
       )}
 
       <div className="tabbar-sessions">
-        <div className="tabs-scroll" ref={hostTabs} role="tablist" aria-label={t("已打开连接", "Open connections")}>
+        {tabCount > 0 && <div className="sr-only" {...tabList} />}
+        <div className="tabs-scroll" ref={hostTabs} onKeyDown={navigateTabs}>
           {tabs.map((session, position) => {
             const leaving = position === closing;
             const idx = closing >= 0 && position > closing ? position - 1 : position;
@@ -296,93 +304,89 @@ export function GlobalTabBar({
                 : conn?.state ?? (liveTerms.length > 0 ? "ready" : "closed");
 
             return (
-              <div
-                key={session.id}
-                ref={leaving ? exiting : (el) => {
-                  tabRefs.current[idx] = el;
-                }}
-                role={leaving ? undefined : "tab"}
-                inert={leaving}
-                tabIndex={isActive ? 0 : -1}
-                aria-selected={isActive}
-                className={`gtab ${isActive ? "active" : ""}`}
-                title={`${wsName ? `[${wsName}] ` : ""}${hostName}${liveTerms.length ? t(" · {n} 个活跃终端", " · {n} active terminals", { n: liveTerms.length }) : ""}${idx < 9 ? ` (${isMac ? `⌘${idx + 1}` : `Alt+${idx + 1}`})` : ""}`}
-                onClick={() => focusSession(session.hostId)}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    focusSession(session.hostId);
-                    return;
-                  }
-                  if (sessions.length < 2) return;
-                  let nextIdx = -1;
-                  if (e.key === "ArrowRight") nextIdx = (idx + 1) % sessions.length;
-                  else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + sessions.length) % sessions.length;
-                  else if (e.key === "Home") nextIdx = 0;
-                  else if (e.key === "End") nextIdx = sessions.length - 1;
-                  if (nextIdx >= 0) {
-                    e.preventDefault();
-                    focusSession(sessions[nextIdx].hostId);
-                    tabRefs.current[nextIdx]?.focus();
-                  }
-                }}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                    requestCloseSession(session.hostId);
-                  }
-                }}
-              >
-                <span className={`sdot ${dotState}`} />
-                {showProjectTagOnTabs && wsName && (
-                  <span className="gtab-ws">{wsName}</span>
-                )}
-                <span className="gtab-name">{hostName}</span>
-                {!isActive && (hasAiInput ? (
-                  <span className="gtab-ai" title={t("AI 正在持有交互终端输入权", "AI currently controls terminal input")}>
-                    {t("AI输入", "AI input")}
-                  </span>
-                ) : hasAiTerm ? (
-                  <span className="gtab-ai subtle" title={t("包含 AI 创建或只读终端", "Includes AI-created or AI read-only terminal")}>
-                    AI
-                  </span>
-                ) : null)}
-                {hostPending > 0 && (isActive || !hasAiInput) && (
-                  <span className="gtab-ai num" title={t("{n} 个待审批", "{n} pending approvals", { n: hostPending })}>
-                    {t("{n}待审", "{n} pending", { n: hostPending })}
-                  </span>
-                )}
-                {h?.production && <span className="prod-dot" title={t("生产主机", "Production host")} />}
+              <div key={session.id} className="gtab-wrap" ref={leaving ? exiting : undefined} inert={leaving}>
                 <ButtonBase
+                  id={leaving ? undefined : tabId(idx)}
+                  role={leaving ? undefined : "tab"}
+                  tabIndex={!leaving && idx === entryIndex ? 0 : -1}
+                  aria-keyshortcuts="Delete"
+                  aria-selected={isActive}
+                  className={`gtab ${isActive ? "active" : ""}`}
+                  title={`${wsName ? `[${wsName}] ` : ""}${hostName}${liveTerms.length ? t(" · {n} 个活跃终端", " · {n} active terminals", { n: liveTerms.length }) : ""}${idx < 9 ? ` (${isMac ? `⌘${idx + 1}` : `Alt+${idx + 1}`})` : ""}`}
+                  onClick={() => focusSession(session.hostId)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Delete") requestCloseSession(session.hostId);
+                  }}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) {
+                      e.preventDefault();
+                      requestCloseSession(session.hostId);
+                    }
+                  }}
+                >
+                  <span className={`sdot ${dotState}`} />
+                  {showProjectTagOnTabs && wsName && (
+                    <span className="gtab-ws">{wsName}</span>
+                  )}
+                  <span className="gtab-name">{hostName}</span>
+                  {!isActive && (hasAiInput ? (
+                    <span className="gtab-ai" title={t("AI 正在持有交互终端输入权", "AI currently controls terminal input")}>
+                      {t("AI输入", "AI input")}
+                    </span>
+                  ) : hasAiTerm ? (
+                    <span className="gtab-ai subtle" title={t("包含 AI 创建或只读终端", "Includes AI-created or AI read-only terminal")}>
+                      AI
+                    </span>
+                  ) : null)}
+                  {hostPending > 0 && (isActive || !hasAiInput) && (
+                    <span className="gtab-ai num" title={t("{n} 个待审批", "{n} pending approvals", { n: hostPending })}>
+                      {t("{n}待审", "{n} pending", { n: hostPending })}
+                    </span>
+                  )}
+                  {h?.production && <span className="prod-dot" title={t("生产主机", "Production host")} />}
+                </ButtonBase>
+                <ButtonBase
+                  tabIndex={-1}
                   className="gtab-close"
                   aria-label={t("关闭会话 {name}", "Close session {name}", { name: hostName })}
                   title={t("关闭主机会话标签", "Close host session tab")}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    requestCloseSession(session.hostId);
-                  }}
+                  onClick={() => requestCloseSession(session.hostId)}
                 >
                   <Icon name="close" className="sm" />
                 </ButtonBase>
               </div>
             );
           })}
-          {clusterTabs.map(id=>{
-            const b=clusters?.find(c=>c.id===id);
-            if(!b)return null;
-            const selected=mainView==="cluster"&&clusterId===id;
-            const project=workspaces.find(ws=>ws.id===b.workspace_id)?.name;
-            return <div key={id} className={selected?"gtab active":"gtab"} role="tab" aria-selected={selected}
-              title={[project,b.context,id].join(" · ")} tabIndex={0}
-              onClick={()=>openCluster(id)}
-              onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openCluster(id)}}}>
-              <Icon name="cluster" className="sm"/>
-              <span className="gtab-ws">{project}</span>
-              <span className="gtab-name">{b.context}</span>
-              <ButtonBase className="gtab-close" aria-label={t("关闭集群标签","Close cluster tab")}
-                onClick={e=>{e.stopPropagation();closeCluster(id)}}><Icon name="close" className="sm"/></ButtonBase>
-            </div>
+          {openClusters.map((binding, index) => {
+            const { id, context, workspace_id } = binding;
+            const selected = mainView === "cluster" && clusterId === id;
+            const project = workspaces.find(ws => ws.id === workspace_id)?.name;
+            const position = sessions.length + index;
+            return (
+              <div key={`cluster-${id}`} className="gtab-wrap">
+                <ButtonBase
+                  id={tabId(position)}
+                  className={selected ? "gtab active" : "gtab"}
+                  role="tab"
+                  aria-selected={selected}
+                  aria-keyshortcuts="Delete"
+                  title={[project, context, id].join(" · ")}
+                  tabIndex={position === entryIndex ? 0 : -1}
+                  onClick={() => openCluster(id)}
+                  onKeyDown={e => { if (e.key === "Delete") closeCluster(id); }}
+                  onAuxClick={e => { if (e.button === 1) closeCluster(id); }}
+                >
+                  <Icon name="cluster" className="sm" />
+                  <span className="gtab-ws">{project}</span>
+                  <span className="gtab-name">{context}</span>
+                </ButtonBase>
+                <ButtonBase className="gtab-close" tabIndex={-1}
+                  aria-label={t("关闭集群标签", "Close cluster tab")}
+                  onClick={() => closeCluster(id)}>
+                  <Icon name="close" className="sm" />
+                </ButtonBase>
+              </div>
+            );
           })}
         </div>
 

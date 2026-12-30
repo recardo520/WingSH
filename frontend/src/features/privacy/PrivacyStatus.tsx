@@ -36,7 +36,7 @@ export function PrivacyStatus({ open, onOpenChange, onEscapeKeyDown }: {
       <Popover.Trigger asChild>
         <ButtonBase
           className={`sf-btn num ${open ? "active" : ""}`}
-          aria-label={t("隐私防护速览", "Privacy overview")}
+          aria-label={`${privacyLabel} · ${t("隐私防护速览", "Privacy overview")}`}
           title={t("查看隐私防护速览或进入防护看板", "View privacy shield summary or open cockpit")}
         >
           {privacyEnabled && (

@@ -8,6 +8,13 @@
   background: var(--bg-canvas);
 }
 
+.workspace-alerts {
+  flex: none;
+  max-height: 33vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* Host tabs share the title bar with the sidebar and window controls. */
 .tabbar {
   height: var(--titlebar-height);
@@ -49,8 +56,16 @@
   display: none;
 }
 
-.gtab {
+.gtab-wrap {
   position: relative;
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  flex: none;
+  --wails-draggable: no-drag;
+}
+.gtab {
+  text-align: left;
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
@@ -58,7 +73,7 @@
   align-self: flex-end;
   min-width: 112px;
   max-width: 256px;
-  padding: 0 var(--space-8) 0 var(--space-12);
+  padding: 0 36px 0 var(--space-12);
   border: 0;
   background: transparent;
   color: var(--ink-3);
@@ -70,10 +85,10 @@
   transition: background var(--motion-quick), color var(--motion-quick);
   border-radius: var(--r-control) var(--r-control) 0 0;
 }
-.gtab:not([inert]) {
+.gtab-wrap:not([inert]) {
   animation: tab-in var(--motion-toggle) var(--ease);
 }
-.gtab[inert] {
+.gtab-wrap[inert] {
   overflow: hidden;
   pointer-events: none;
 }
@@ -82,7 +97,7 @@
   to { opacity: 1; clip-path: inset(0); }
 }
 .gtab:focus-visible { outline-offset: -2px; }
-.gtab:hover {
+.gtab-wrap:hover .gtab {
   background: var(--bg-hover);
   color: var(--ink-2);
 }
@@ -160,8 +175,10 @@
   gap: var(--space-2);
 }
 .gtab-close {
-  width: 20px;
-  height: 20px;
+  position: absolute;
+  right: var(--space-6);
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: var(--r-xs);
@@ -174,9 +191,9 @@
   cursor: pointer;
   flex: none;
 }
-.gtab:focus-within .gtab-close,
-.gtab:hover .gtab-close,
-.gtab.active .gtab-close {
+.gtab-wrap:focus-within .gtab-close,
+.gtab-wrap:hover .gtab-close,
+.gtab.active + .gtab-close {
   opacity: 1;
 }
 .gtab-close:hover {
