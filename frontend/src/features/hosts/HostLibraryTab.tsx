@@ -141,43 +141,8 @@ export function HostLibraryTab({
   return (
     <div className="page-wrap host-library" hidden={!visible} aria-label={t("连接库", "Connection Library")}>
       <Toolbar layout="header" className="page-head">
-        <Toolbar className="page-tools">
-          <h1 className="sr-only">{t("连接库", "Connection Library")}</h1>
-          <SearchInput
-            aria-label={t("筛选连接", "Filter connections")}
-            placeholder={t("名称、地址、用户或命名空间…", "Name, address, user or namespace…")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <SegmentedControl role="group" aria-label={t("连接筛选", "Connection filters")}>
-            <Segment aria-pressed={scope === "all"} onClick={() => setScope("all")}>
-              {activeWorkspace
-                ? t("本项目全部 ({count})", "In project ({count})", { count: total })
-                : t("全部 ({count})", "All ({count})", { count: total })}
-            </Segment>
-            {(clusters.length > 0 || scope === "clusters" || scope === "ssh") && (<>
-              <Segment aria-pressed={scope === "ssh" || scope === "connected" || scope === "production"} onClick={() => setScope("ssh")}>
-                SSH ({hosts.length})
-              </Segment>
-              <Segment aria-pressed={scope === "clusters"} onClick={() => setScope("clusters")}>
-                Kubernetes ({clusters.length})
-              </Segment>
-            </>)}
-          </SegmentedControl>
-          <SegmentedControl role="group" aria-label={t("SSH 状态筛选","SSH status filters")}>
-            <Segment aria-pressed={scope === "connected"} onClick={() => setScope(scope === "connected" ? "all" : "connected")}>
-              {t("已连接 ({count})", "Connected ({count})", {
-                count: hosts.filter((h) => readySet.has(h.id)).length,
-              })}
-            </Segment>
-            <Segment aria-pressed={scope === "production"} onClick={() => setScope(scope === "production" ? "all" : "production")}>
-              {t("生产 ({count})", "Production ({count})", {
-                count: hosts.filter((h) => h.production).length,
-              })}
-            </Segment>
-          </SegmentedControl>
-        </Toolbar>
-        <Toolbar className="page-tools">
+        <Toolbar className="lib-heading">
+          <h1 className="page-title">{t("连接库", "Connection Library")}</h1>
           {activeWorkspace && (
             <div className="lib-scope">
               <Button variant="plain" size="xs" className="lib-project" title={activeWorkspace.name}
@@ -194,6 +159,8 @@ export function HostLibraryTab({
               </LinkButton>
             </div>
           )}
+        </Toolbar>
+        <Toolbar className="lib-commands">
           <Button data-tour="host-transfer" onClick={() => onOpenSettings("transfer")}>
             {t("导入与导出", "Import & Export")}
           </Button>
@@ -204,11 +171,48 @@ export function HostLibraryTab({
             </Button>
           </AddConnectionMenu>
         </Toolbar>
+        {(total > 0 || search || scope !== "all") && (
+          <Toolbar className="lib-filters">
+            <SearchInput
+              aria-label={t("筛选连接", "Filter connections")}
+              placeholder={t("名称、地址、用户或命名空间…", "Name, address, user or namespace…")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <SegmentedControl role="group" aria-label={t("连接筛选", "Connection filters")}>
+              <Segment aria-pressed={scope === "all"} onClick={() => setScope("all")}>
+                {activeWorkspace
+                  ? t("本项目全部 ({count})", "In project ({count})", { count: total })
+                  : t("全部 ({count})", "All ({count})", { count: total })}
+              </Segment>
+              {(clusters.length > 0 || scope === "clusters" || scope === "ssh") && (<>
+                <Segment aria-pressed={scope === "ssh" || scope === "connected" || scope === "production"} onClick={() => setScope("ssh")}>
+                  SSH ({hosts.length})
+                </Segment>
+                <Segment aria-pressed={scope === "clusters"} onClick={() => setScope("clusters")}>
+                  Kubernetes ({clusters.length})
+                </Segment>
+              </>)}
+            </SegmentedControl>
+            <SegmentedControl role="group" aria-label={t("SSH 状态筛选","SSH status filters")}>
+              <Segment aria-pressed={scope === "connected"} onClick={() => setScope(scope === "connected" ? "all" : "connected")}>
+                {t("已连接 ({count})", "Connected ({count})", {
+                  count: hosts.filter((h) => readySet.has(h.id)).length,
+                })}
+              </Segment>
+              <Segment aria-pressed={scope === "production"} onClick={() => setScope(scope === "production" ? "all" : "production")}>
+                {t("生产 ({count})", "Production ({count})", {
+                  count: hosts.filter((h) => h.production).length,
+                })}
+              </Segment>
+            </SegmentedControl>
+          </Toolbar>
+        )}
       </Toolbar>
 
       {!filtered.length && !clusterRows.length ? (
         <EmptyState
-          icon="server"
+          icon={total ? "search" : "server"}
           title={
             total
               ? t("没有匹配的连接", "No matching connections")
@@ -336,7 +340,9 @@ export function HostLibraryTab({
                     {proxyRoute ?? jump ?? t("直连", "Direct")}
                     <div className="lib-auth">{authMethodLabel(h.auth_method)}</div>
                   </div>
-                  <div data-tour={isSel ? "host-policy" : undefined} className="lib-policy">
+                  <div data-tour={isSel ? "host-policy" : undefined} className="lib-policy" data-policy={h.policy}>
+                    {h.policy === "auto" && <Icon name="connect" className="sm" />}
+                    {h.policy === "deny" && <Icon name="lock" className="sm" />}
                     {hostPolicyLabel(h, locale)}
                   </div>
                   <div

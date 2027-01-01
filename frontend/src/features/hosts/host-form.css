@@ -13,7 +13,7 @@
 /* ==================== HOST FORM SHEET ==================== */
 dialog.host-form-sheet,
 .dialog-surface.host-form-sheet {
-  width: 620px;
+  width: 664px;
 }
 .host-prod-badge {
   display: inline-flex;
@@ -72,11 +72,11 @@ dialog.host-form-sheet,
   font-size: var(--text-small);
 }
 .host-form-sheet .dialog-body {
-  padding: var(--space-20) var(--space-24);
+  padding: var(--space-16) var(--space-24) var(--space-20);
   scroll-padding-block: 32px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-20);
+  gap: var(--space-16);
 }
 .host-edit-fields {
   display: contents;
@@ -98,8 +98,8 @@ dialog.host-form-sheet,
   justify-content: space-between;
   flex: none;
   gap: var(--space-10);
-  padding: var(--space-10) var(--space-20);
-  background: var(--bg-inset);
+  padding: var(--space-10) var(--space-24);
+  background: var(--bg-sidebar);
   color: var(--ink-2);
   font-size: var(--text-small);
   text-align: left;
@@ -107,14 +107,14 @@ dialog.host-form-sheet,
   border-top: 1px solid var(--line);
   cursor: pointer;
 }
-.host-policy-summary span:first-child { text-wrap: balance; }
-.host-policy-summary span:last-child { flex: none; color: var(--accent); }
+.host-policy-summary span:first-child { text-wrap: pretty; overflow-wrap: anywhere; }
+.host-policy-summary span:last-child { flex: none; font-weight: var(--weight-medium); color: var(--accent); }
 .host-policy-summary:hover { background: var(--bg-hover); }
 .host-policy-summary:focus-visible { outline-offset: -3px; }
 .host-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-10);
+  gap: var(--space-12);
 }
 .host-section + .host-section {
   border-top: 1px solid var(--line);
@@ -127,12 +127,19 @@ dialog.host-form-sheet,
   gap: var(--space-8);
 }
 .host-section-title {
-  font-size: var(--text-title);
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+  font-size: var(--text-section);
   font-weight: var(--weight-strong);
   letter-spacing: normal;
   color: var(--ink);
 }
+.host-section-title .icon { color: var(--accent); }
 .host-section-count {
+  color: var(--ink-3);
+  font-size: var(--text-control);
   font-weight: var(--weight-regular);
 }
 .host-row-name-mode {
@@ -237,9 +244,9 @@ dialog.host-form-sheet,
   line-height: 1.35;
 }
 .host-row-sub {
-  font-size: var(--text-body);
+  font-size: var(--text-control);
   color: var(--ink-2);
-  margin-top: var(--space-1);
+  margin-top: var(--space-3);
   line-height: 1.4;
 }
 .host-compact-disclosure[open] > summary .host-disclosure-meta > span { display: none; }
@@ -253,6 +260,8 @@ dialog.host-form-sheet,
   cursor: pointer;
   user-select: none;
 }
+.host-card-summary:hover,
+.host-switch-row:hover:not(:has(:disabled)) { background: var(--bg-hover); }
 .host-card-summary::-webkit-details-marker {
   display: none;
 }
@@ -264,7 +273,7 @@ dialog.host-form-sheet,
   flex-wrap: wrap;
 }
 .host-row-sub-inline {
-  font-size: var(--text-body);
+  font-size: var(--text-control);
   color: var(--ink-2);
 }
 .host-card-summary-right {
@@ -391,7 +400,7 @@ dialog.host-form-sheet,
   padding: var(--space-10) var(--space-16);
   border-top: 1px solid var(--line);
   background: var(--bg-inset);
-  max-height: 220px;
+  max-height: min(220px, 28dvh);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -439,6 +448,8 @@ dialog.host-form-sheet,
 }
 
 @media (max-width: 560px) {
+  .host-form-sheet .dialog-body, .host-policy-summary { padding-inline: var(--space-16); }
+  .host-section-head { flex-wrap: wrap; }
   .host-row-name-mode,
   .host-inspect-grid {
     grid-template-columns: minmax(0, 1fr);

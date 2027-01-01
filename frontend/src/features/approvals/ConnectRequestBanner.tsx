@@ -116,13 +116,12 @@ export function ConnectRequestBanner() {
         return (
           <div
             key={req.request_id}
-            className="global-alert warn"
+            className="global-alert warn request-row"
             role="group"
             aria-label={host?.name ?? req.host_id}
-            style={{ flexWrap: "wrap", rowGap: "var(--space-6)" }}
           >
             <Icon name="connect" className="sm" />
-            <span className="global-alert-text" role={requests.length === 1 ? "alert" : undefined} style={{ minWidth: "220px" }}>
+            <span className="global-alert-text" role={requests.length === 1 ? "alert" : undefined}>
               <strong><AICaller caller={req.caller} /></strong>{" "}
               {t("请求连接 ", "requested to connect to ")}
               <strong>
@@ -135,7 +134,7 @@ export function ConnectRequestBanner() {
                 : `（${connectRequestMethodLabel(req.method)}）`}
               {host && <strong> · AI {hostPolicyLabel(host, locale)}</strong>}
               <RequestCountdown expiresAt={req.expires_at} />
-              <span className="muted" style={{ marginLeft: "var(--space-6)", fontSize: "var(--text-small)" }}>
+              <span className="request-note">
                 {reviewProxy ? t("请先核对本机代理。保存新配置会取消本次请求，需重新申请。", "Review the local proxy first. Saving a new configuration cancels this request; request a new connection.") : t(
                   "本次授权仅建立 SSH 连接，后续命令仍按主机审批策略执行",
                   "Grants SSH connection only; subsequent commands still follow the host approval policy.",

@@ -1,5 +1,5 @@
-.appr-review { display: flex; align-items: flex-start; gap: var(--space-8); border-top: 1px solid var(--line); padding: var(--space-12) var(--space-16); }
-.appr-review > input { flex: none; margin-top: var(--space-2); }
+.appr-review { display: flex; align-items: flex-start; gap: var(--space-8); border-top: 1px solid var(--line); padding: var(--space-12) var(--space-16); background: var(--bg-footer-bar); }
+.appr-review > input { accent-color: var(--accent); flex: none; margin-top: var(--space-2); }
 
 .open-approvals .dock-head {
   height: 46px;
@@ -27,7 +27,7 @@
 }
 .approval-switch button:hover { color: var(--ink); }
 .approval-switch button[aria-pressed="true"] {
-  color: var(--ink);
+  color: var(--accent);
   font-weight: var(--weight-strong);
   border-bottom-color: var(--accent);
 }
@@ -36,7 +36,7 @@
   color: var(--accent);
   padding: var(--space-1) var(--space-6);
   border-radius: var(--r-sm);
-  font-size: var(--text-caption);
+  font-size: var(--text-small);
 }
 .approval-inbox { display: flex; flex-direction: column; }
 .approval-messages { margin: 0; padding: 0; list-style: none; }
@@ -52,7 +52,7 @@
   line-height: 1.5;
 }
 .approval-facts dt { font-size: var(--text-small); color: var(--ink-3); }
-.approval-facts dd { margin: 0; min-width: 0; user-select: text; }
+.approval-facts dd { margin: 0; min-width: 0; user-select: text; overflow-wrap: anywhere; }
 .approval-facts code {
   color: var(--ink-2);
   font-size: var(--text-small);
@@ -80,7 +80,7 @@
   color: var(--ink);
   line-height: 1.5;
 }
-.approval-heading > .icon { width: 16px; height: 16px; flex: none; color: var(--ink-2); }
+.approval-heading > .icon { width: 16px; height: 16px; flex: none; color: var(--accent); }
 .approval-heading strong { font-weight: var(--weight-strong); }
 .approval-heading time, .appr-countdown {
   margin-left: auto;
@@ -89,9 +89,17 @@
   color: var(--ink-3);
   white-space: nowrap;
 }
-.appr-countdown { display: inline-flex; align-items: center; gap: var(--space-6); }
+.appr-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--r-sm);
+  background: var(--bg-inset);
+  font-variant-numeric: tabular-nums;
+}
 .appr-countdown .icon { width: 13px; height: 13px; }
-.appr-countdown.soon { color: var(--warn); font-weight: var(--weight-strong); }
+.appr-countdown.soon { background: var(--warn-soft); color: var(--warn); font-weight: var(--weight-strong); }
 
 .approval-message {
   padding: var(--space-16) var(--space-20);
@@ -101,10 +109,10 @@
   animation: ui-fade-in var(--motion-panel) var(--ease);
 }
 .approval-message[inert] { overflow: hidden; animation: none; padding-bottom: calc(15px + var(--control-sm)); }
-.approval-message:hover { background: color-mix(in srgb, var(--bg-hover) 55%, transparent); }
+.approval-message:is(:hover, :focus-within) { background: var(--bg-hover); }
 .approval-message .approval-facts {
   margin: var(--space-10) 0 var(--space-12) var(--space-24);
-  gap: var(--space-4) var(--space-14);
+  gap: var(--space-4) var(--space-16);
   font-size: var(--text-small);
   color: var(--ink-2);
 }
@@ -239,6 +247,25 @@
   white-space: nowrap;
 }
 
+.request-row {
+  flex-wrap: wrap;
+  row-gap: var(--space-6);
+  padding: var(--space-8) var(--space-16);
+}
+.request-row .global-alert-text {
+  flex: 1 1 220px;
+  font-size: var(--text-control);
+}
+.request-note {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-small);
+}
+.request-countdown {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .request-production {
   margin-left: var(--space-6);
   color: var(--danger);

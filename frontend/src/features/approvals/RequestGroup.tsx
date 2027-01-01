@@ -46,7 +46,7 @@ export function RequestCountdown({ expiresAt }: { expiresAt: string }) {
   const target = Date.parse(expiresAt);
   const seconds = Math.ceil((target - now) / 1000);
   if (!Number.isFinite(target) || target <= 0) return null;
-  return <span aria-live="off">{seconds > 0
+  return <span className="request-countdown" aria-live="off">{seconds > 0
     ? t(" · 剩余 {n}s", " · {n}s left", { n: seconds })
     : t(" · 即将超时", " · Expiring")}</span>;
 }

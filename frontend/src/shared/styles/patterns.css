@@ -1,12 +1,24 @@
+.page-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-page);
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
 /* Empty State */
 .empty-state {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
+  min-width: 0;
   gap: var(--space-8);
-  padding: var(--space-32);
+  padding: clamp(var(--space-16), 4vw, var(--space-32));
+  overflow-wrap: anywhere;
   text-align: center;
   color: var(--ink-3);
 }
@@ -31,7 +43,8 @@
 }
 .empty-state p {
   margin: 0;
-  max-width: 380px;
+  max-width: 44ch;
+  text-wrap: pretty;
   font-size: var(--text-body);
   color: var(--ink-3);
   line-height: 1.6;
@@ -123,11 +136,13 @@
 }
 :where(.data-table) :is(th, td) {
   padding: var(--space-10) var(--space-12);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-faint);
   font-weight: var(--weight-regular);
 }
 :where(.data-table) thead th {
   padding-block: var(--space-8);
+  border-color: var(--line);
+  color: var(--ink-2);
   font-size: var(--text-small);
   font-weight: var(--weight-strong);
   background: var(--bg-table-head);
@@ -194,6 +209,7 @@
   border-bottom: 0;
 }
 .inset-row-text {
+  line-height: 1.45;
   flex: 1 1 180px;
   min-width: 0;
   overflow-wrap: anywhere;

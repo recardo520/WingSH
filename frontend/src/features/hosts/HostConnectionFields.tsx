@@ -1,5 +1,6 @@
 import { FormField, ValidatedInputField } from "../../shared/patterns";
 import { Segment, SegmentedControl, Select } from "../../shared/ui/Controls";
+import { Icon } from "../../shared/ui/Icon";
 import { authMethodLabel } from "../../api";
 import { useI18n } from "../../shared/i18n";
 
@@ -64,7 +65,7 @@ export function HostConnectionFields({ model, showErrors }: HostConnectionFields
   return (
     <section className="host-section">
       <div className="host-section-head">
-        <span className="host-section-title">{t("连接与目标", "Connection & Target")}</span>
+        <h3 className="host-section-title"><Icon name="server" />{t("连接与目标", "Connection & Target")}</h3>
       </div>
 
       <div className="host-row-name-mode">

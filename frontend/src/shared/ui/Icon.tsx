@@ -105,6 +105,19 @@ const paths = {
     </>
   ),
   expand: <path d="M15 4.5h4.5V9M9 19.5H4.5V15M19.5 4.5l-5.5 5.5M4.5 19.5l5.5-5.5" />,
+  appearance: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor" />
+    </>
+  ),
+  keyboard: (
+    <>
+      <rect x="2" y="5" width="20" height="14" rx="2.5" />
+      <path d="M5.5 9h.1M9.8 9h.1M14.1 9h.1M18.4 9h.1M5.5 12h.1M9.8 12h.1M14.1 12h.1M18.4 12h.1M8 15.5h8" />
+    </>
+  ),
+  transfer: <path d="M4 8h16l-4-4M20 16H4l4 4" />,
   settings: (
     <>
       <path d="M4 7.5h16M4 16.5h16" />

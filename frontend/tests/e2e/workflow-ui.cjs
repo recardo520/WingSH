@@ -1255,11 +1255,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
     // 19. Existing feedback and backend errors follow live language switches.
     scenario = await scenarioPage(runtime);
+    const i18n = await scenario.evaluateHandle(() => import('/src/shared/i18n/index.ts'));
     const setLocale = async (lang) => {
-      await scenario.evaluate(async lang => {
-        const { useI18nStore } = await import('/src/shared/i18n/index.ts');
-        useI18nStore.getState().setLanguageMode(lang);
-      }, lang);
+      await i18n.evaluate(({ useI18nStore }, mode) => useI18nStore.getState().setLanguageMode(mode), lang);
       await scenario.waitForFunction(lang => document.documentElement.lang === lang, lang);
     };
     await scenario.waitForFunction(() => window.workflowFixture.nativeLanguage === 'zh-CN');
@@ -1268,11 +1266,10 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     // The xterm node exists before the screen write finishes. Wait until the
     // initial screen has rendered and the fixture's pending raw read has begun.
     await scenario.waitForFunction(() => window.workflowFixture.calls.some(c => c.method === 'TerminalRead' && c.args[0].format === 'raw'));
-    await scenario.evaluate(async () => {
+    await i18n.evaluate(async ({ message }) => {
       window.i18nTerminalNode = document.querySelector('.xterm');
       window.i18nTerminalReads = window.workflowFixture.calls.filter(c => c.method === 'TerminalRead').length;
       const { useFeedbackStore } = await import('/src/app/state/stores/feedbackStore.ts');
-      const { message } = await import('/src/shared/i18n/index.ts');
       Object.defineProperty(navigator, 'clipboard', { configurable:true, value: {
         writeText:async () => { throw Error('No clipboard'); },
       }});
@@ -1326,6 +1323,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await scenario.evaluate(() => window.workflowFixture.rejectHeldLanguage(Error('Stale language failure')));
     await scenario.waitForFunction(target => window.workflowFixture.calls.filter(c => c.method === 'SetLanguage').length > target && window.workflowFixture.nativeLanguage === 'en', syncCalls);
     assert.equal(await scenario.getByText(/Stale language failure/).count(), 0);
+    await i18n.dispose();
     await scenario.reload();
     await scenario.waitForFunction(() => document.documentElement.lang === 'en' && window.workflowFixture.nativeLanguage === 'en');
     await scenario.close();

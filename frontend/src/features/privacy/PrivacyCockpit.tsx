@@ -257,7 +257,7 @@ export function PrivacyCockpit({ visible }: { visible: boolean }) {
     >
       <header className="pv-header">
         <div className="pv-header-left">
-          <h1 className="pv-title">{t("隐私防护", "Privacy Shield")}</h1>
+          <h1 className="page-title">{t("隐私防护", "Privacy Shield")}</h1>
           <span
             className={`pv-status-pill ${modelUnavailable ? "warn" : enabled ? "on" : "off"}`}
             role="status"

@@ -1,8 +1,6 @@
 /* Shared controls use the active preset’s surfaces. The session tab follows the terminal. */
 :root {
-  --selection-width: 3px;
-  --rail-label: var(--ink);
-  --host-ready: var(--ink-2);
+  --button-border: color-mix(in srgb, var(--ink) 24%, transparent);
   --badge-bg: var(--bg-rail-active);
   --badge-ink: var(--ink-2);
   --bg-session-tab: var(--bg-terminal);
@@ -134,24 +132,16 @@
 
 :root[data-theme-id="glacier"] {
   --primary-border: #16396720;
-  --selection-width: 2px;
-  --rail-label: var(--accent);
-  --host-ready: var(--live);
   --badge-bg: var(--warn-soft);
   --badge-ink: var(--warn);
 }
 
-/* Floating controls share a palette without changing the terminal or page canvas. */
+/* Floating surfaces inherit the sheet and text colors. Only controls vary. */
 :where(.dialog-surface, .popover-menu, .term-overlay) {
   --bg-sel: var(--floating-bg-sel);
   --ink-selected: var(--floating-ink-selected);
   --bg-field: var(--floating-bg-field);
-  --bg-sheet: var(--floating-bg-sheet);
-  --ink-3: var(--floating-ink-3);
-  --bg-footer-bar: var(--floating-bg-footer-bar);
-  --bg-popover: var(--bg-sheet);
   --bg-filter: var(--bg-field);
-  --ink-4: var(--ink-3);
   --field-shadow: none;
 }
 :root[data-theme="dark"] :where(.dialog-surface, .popover-menu, .term-overlay) {

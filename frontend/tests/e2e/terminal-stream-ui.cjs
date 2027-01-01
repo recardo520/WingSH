@@ -205,7 +205,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.deepEqual(await page.evaluate(()=>{
    const {theme,minimumContrastRatio}=window.terminalStreamFixture.term.options;
    return [theme.background,theme.foreground,theme.blue,theme.brightBlue,minimumContrastRatio];
-  }),['#f6f3f2','#423847','#4c598d','#435e9c',4.5]);
+  }),['#faf8fe','#3c334b','#4c598d','#435e9c',4.5]);
   await settings.getByRole('button',{name:'关闭窗口',exact:true}).click();
   assert.deepEqual(await page.evaluate(()=>{
    const f=window.terminalStreamFixture;

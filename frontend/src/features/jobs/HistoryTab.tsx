@@ -447,7 +447,7 @@ function UnifiedJobsView({
     >
       <Toolbar layout="header" className="history-topbar">
         <Toolbar className="history-topbar-left">
-          <h1 className="sr-only">{t("任务与回放", "Jobs & Replay")}</h1>
+          <h1 className="page-title">{t("任务与回放", "Jobs & Replay")}</h1>
           {switcher}
           {returnHost && (
             <ButtonBase

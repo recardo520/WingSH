@@ -42,7 +42,7 @@ export function HostPermissionFields({ model }: HostPermissionFieldsProps) {
   return (
     <section className="host-section">
       <div className="host-section-head">
-        <span className="host-section-title">{t("AI 权限与安全", "AI Permissions & Safety")}</span>
+        <h3 className="host-section-title"><Icon name="shield" />{t("AI 权限与安全", "AI Permissions & Safety")}</h3>
       </div>
 
       <FormField htmlFor="host-policy" label={t("AI 权限策略", "AI permission policy")}>

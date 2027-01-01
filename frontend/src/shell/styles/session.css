@@ -79,7 +79,7 @@
   transition: background var(--motion-quick), color var(--motion-quick), border-color var(--motion-quick);
   position: relative;
 }
-.stab-wrap:hover .stab, .stab:hover {
+.stab-wrap:hover .stab:not(.active), .stab:hover:not(.active) {
   background: var(--bg-hover);
   color: var(--ink-2);
 }
@@ -87,7 +87,7 @@
   outline-offset: -2px;
 }
 .stab.active {
-  color: var(--ink);
+  color: var(--accent);
   background: var(--bg-session-tab);
   box-shadow: var(--shadow-seg);
   font-weight: var(--weight-strong);

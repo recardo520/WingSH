@@ -11,7 +11,7 @@ type SurfaceToken =
   | "ink-selected" | "accent-selected" | "bg-hover" | "line" | "line-faint"
   | "line-strong" | "preview-path" | "preview-prompt";
 
-export const floatingTokens = ["bg-sel", "ink-selected", "bg-field", "bg-sheet", "ink-3", "bg-footer-bar"] as const;
+export const floatingTokens = ["bg-sel", "ink-selected", "bg-field"] as const;
 
 export interface Palette {
   floating?: Partial<Record<typeof floatingTokens[number], string>>;

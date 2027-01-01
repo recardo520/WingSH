@@ -5,13 +5,13 @@
   flex-direction: column;
   gap: var(--space-6);
   margin: var(--space-12) 0;
-  font-size: var(--text-small);
+  font-size: var(--text-control);
   color: var(--ink-2);
 }
 .ops-form textarea { resize: vertical; min-height: 160px; }
 .ops-form summary { cursor: pointer; font-weight: var(--weight-medium); }
 .ops-form > .inset-block { padding: var(--space-16); gap: var(--space-10); }
-.ops-form h3 { margin: 0; font-size: var(--text-body); font-weight: var(--weight-strong); line-height: 20px; }
+.ops-form h3 { margin: 0; font-size: var(--text-section); font-weight: var(--weight-strong); line-height: 20px; }
 .ops-form h4 { margin: var(--space-12) 0 var(--space-6); font-size: var(--text-control); }
 .ops-form pre { max-height: 240px; overflow: auto; overflow-wrap: anywhere; }
 .ops-form .footnote { font-size: var(--text-small); line-height: 1.5; overflow-wrap: anywhere; }
@@ -43,7 +43,9 @@
 }
 .transfer-import:not([hidden]) { display: flex; flex-direction: column; gap: var(--space-32); }
 .import-sources {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-12);
   margin: 0;
   padding: 0;
   border: 0;
@@ -52,7 +54,8 @@
 .import-sources .settings-option { align-content: start; padding: var(--space-20); gap: var(--space-8); }
 .import-sources .icon:not(.option-check) { width: 20px; height: 20px; margin-bottom: var(--space-4); color: var(--ink-2); }
 .import-sources :is(span, small) { grid-column: 1 / -1; }
-.import-sources small { color: var(--ink-3); font-size: var(--text-small); font-weight: var(--weight-regular); line-height: 1.45; }
+.import-sources .settings-option:has(:checked) .icon { color: var(--accent); }
+.import-sources small { color: var(--ink-3); font-size: var(--text-small); font-weight: var(--weight-regular); line-height: 1.55; }
 .transfer-import:has(.host-transfer-preview, .ssh-choices, .transfer-result) .import-sources :is(legend, small, .icon:not(.option-check)) { display: none; }
 .transfer-import:has(.host-transfer-preview, .ssh-choices, .transfer-result) .settings-option { padding-block: var(--space-10); }
 .transfer-import:has(.host-transfer-preview, .ssh-choices, .transfer-result) .settings-option span { grid-area: 1 / 1; }
@@ -89,19 +92,19 @@
 .transfer-body :is(.transfer-destination, .transfer-export) > button.btn { align-self: flex-end; }
 .transfer-body .transfer-next > button.btn { align-self: center; margin-left: auto; }
 .transfer-security { display: flex; gap: var(--space-8); align-items: baseline; font-size: var(--text-control); margin: 0 0 var(--space-6); }
-.transfer-security .icon { align-self: flex-start; color: var(--ink-2); }
+.transfer-security .icon { align-self: flex-start; color: var(--accent); }
 .transfer-export summary { color: var(--ink-2); font-size: var(--text-small); }
 .transfer-export details[open] summary { margin-bottom: var(--space-6); }
 .host-transfer-choices {
   overflow-y: auto;
   max-height: clamp(160px, 92dvh - 448px, 286px);
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   margin-top: var(--space-8);
 }
 .host-transfer-preview .host-transfer-choices { max-height: clamp(180px, 92dvh - 418px, 320px); }
-.host-transfer-choice { padding: var(--space-8) var(--space-10); }
-.host-transfer-choice + .host-transfer-choice { border-top: 1px solid var(--line); }
+.host-transfer-choice { padding: var(--space-10) var(--space-12); }
+.host-transfer-choice + .host-transfer-choice { border-top: 1px solid var(--line-faint); }
 .host-transfer-choice:hover,
 .ssh-choices .inset-block:has(input:enabled):hover { background: var(--bg-hover); }
 :is(.host-transfer-choice, .ssh-choices .inset-block):has(input:checked) {
@@ -135,7 +138,7 @@
   background: var(--live-soft);
 }
 .transfer-check .icon { width: 26px; height: 26px; stroke-width: 2; }
-.transfer-result h3 { font-size: var(--text-title); line-height: 24px; margin: var(--space-14) 0 var(--space-6); }
+.transfer-result h3 { font-size: var(--text-page); line-height: 24px; margin: var(--space-14) 0 var(--space-6); }
 .transfer-result .footnote { font-size: var(--text-control); }
 .transfer-result > .btn { margin-top: var(--space-20); }
 .transfer-recovery {
@@ -185,10 +188,4 @@
   .transfer-body { padding-bottom: var(--space-16); }
   .transfer-next { gap: var(--space-10); }
   .transfer-result { padding-top: var(--space-20); }
-}
-
-.import-sources {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-12);
 }

@@ -1,7 +1,8 @@
 /* ==================== STATUS FOOTER ==================== */
 .status-footer {
+  font-variant-numeric: tabular-nums;
   height: 26px;
-  padding: 0 var(--space-10);
+  padding: 0 var(--space-12);
   border-top: 1px solid var(--line);
   background: var(--bg-tabwell);
   display: flex;
@@ -61,5 +62,5 @@
   min-width: 46px;
   text-align: center;
   font-size: var(--text-small);
-  color: var(--ink);
+  color: var(--ink-2);
 }

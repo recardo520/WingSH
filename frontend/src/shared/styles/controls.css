@@ -10,7 +10,7 @@ button[aria-busy="true"]:disabled { cursor: progress; }
   min-height: var(--control);
   padding: 0 var(--space-12);
   border-radius: var(--r-control);
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--button-border);
   background: var(--bg-btn);
   color: var(--ink);
   font-size: var(--text-control);
@@ -24,7 +24,7 @@ button[aria-busy="true"]:disabled { cursor: progress; }
   box-shadow: var(--shadow-button);
 }
 .btn:where(:not(.primary, .danger, .warn, .plain)):hover:not(:disabled) {
-  border-color: var(--control-hover);
+  border-color: var(--control-border);
 }
 .btn:hover:not(:disabled) {
   background: var(--bg-btn-hover);
@@ -37,6 +37,7 @@ button[aria-busy="true"]:disabled { cursor: progress; }
   border-color: transparent;
   background: var(--bg-primary);
   color: var(--on-primary);
+  font-weight: var(--weight-strong);
 }
 .btn.primary:not(:disabled) {
   border-color: var(--primary-border);
@@ -58,19 +59,15 @@ button[aria-busy="true"]:disabled { cursor: progress; }
   background: var(--danger-soft);
   color: var(--danger);
 }
-.btn.danger:hover:not(:disabled) {
-  background: var(--danger-bd);
-}
-.global-alert.warn .btn.danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 20%, var(--bg-canvas));
-}
 .btn.warn {
   border-color: var(--warn-bd);
   background: var(--warn-soft);
   color: var(--warn);
 }
-.btn.warn:hover:not(:disabled) {
-  background: var(--warn-bd);
+.btn:is(.danger, .warn):hover:not(:disabled, .plain) {
+  /* Keep the text legible even on tinted alert banners. */
+  background: color-mix(in srgb, currentColor 14%, var(--bg-sheet));
+  border-color: currentColor;
 }
 .btn.plain {
   border-color: transparent;
@@ -271,8 +268,8 @@ input[type="checkbox"].mac-switch-input:disabled {
 .seg button[aria-checked="true"],
 .seg button[aria-pressed="true"] {
   background: var(--bg-active-seg);
-  color: var(--ink);
-  font-weight: var(--weight-medium);
+  color: var(--accent-selected);
+  font-weight: var(--weight-strong);
   box-shadow: var(--shadow-seg);
 }
 .seg button:disabled {

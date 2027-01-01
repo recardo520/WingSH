@@ -35,7 +35,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-10);
-  padding: var(--space-8) var(--space-8);
+  padding: var(--space-10) var(--space-8);
   border-radius: var(--r-sm);
   font-size: var(--text-small);
 }
@@ -43,7 +43,7 @@
   background: var(--bg-hover);
 }
 .pv-row-name {
-  width: 148px;
+  width: clamp(88px, 22cqi, 156px);
   flex: none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -80,6 +80,7 @@
   background: var(--pv-cyan);
 }
 .pv-row-metrics {
+  font-variant-numeric: tabular-nums;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -96,7 +97,7 @@
   align-items: flex-start;
   gap: var(--space-10);
   padding: var(--space-8) var(--space-6);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-faint);
   font-size: var(--text-small);
 }
 .pv-guard-row:last-child {

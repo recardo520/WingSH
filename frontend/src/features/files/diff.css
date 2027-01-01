@@ -9,12 +9,14 @@
   max-height: 220px;
 }
 .file-diff-summary {
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   gap: var(--space-8);
-  padding: var(--space-4) var(--space-10);
+  padding: var(--space-8) var(--space-12);
   border-bottom: 1px solid var(--line);
-  background: var(--bg-inset);
+  background: var(--bg-table-head);
   font-size: var(--text-small);
 }
 .file-diff-stat {
@@ -37,7 +39,7 @@
   padding: var(--space-6) var(--space-10);
 }
 .file-diff-hunk {
-  padding: var(--space-3) var(--space-10);
+  padding: var(--space-6) var(--space-12);
   font-size: var(--text-small);
   color: var(--ink-3);
   background: var(--bg-inset);
@@ -49,10 +51,12 @@
   border-top: 0;
 }
 .file-diff-row {
+  width: max-content;
+  min-width: 100%;
   display: grid;
   grid-template-columns: 36px 36px 16px minmax(0, 1fr);
   align-items: start;
-  line-height: 1.55;
+  line-height: 1.65;
   padding: 0 var(--space-8) 0 var(--space-4);
 }
 .file-diff-ln {
@@ -65,7 +69,7 @@
 .file-diff-sigil {
   text-align: center;
   user-select: none;
-  opacity: 0.85;
+  font-weight: var(--weight-strong);
 }
 .file-diff-code {
   white-space: pre;

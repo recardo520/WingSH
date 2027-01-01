@@ -280,7 +280,7 @@ export function PrivacyMappingsTab({
     <div className="pv-mappings-wrap" aria-busy={loading}>
       <Toolbar layout="split" className="pv-mappings-toolbar">
         <Toolbar className="pv-mappings-filters">
-          <Input aria-label={t("按完整代号查找", "Find exact alias")} placeholder={t("粘贴完整代号", "Paste full alias")} value={aliasFilter} onChange={(e) => {
+          <Input appearance="compact" aria-label={t("按完整代号查找", "Find exact alias")} placeholder={t("粘贴完整代号", "Paste full alias")} value={aliasFilter} onChange={(e) => {
             setAliasFilter(e.target.value.trim()); clearAllReveals();
           }} />
 

@@ -55,6 +55,12 @@ pre,
   border: 0;
 }
 
+::selection {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--highlight) 28%, var(--bg-canvas));
+}
+:where(.native-input, .embedded-input) { caret-color: var(--accent); }
+
 /* Native-feel minimal scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
@@ -114,7 +120,7 @@ kbd {
   border-radius: var(--r-xs);
   border: 1px solid var(--line);
   background: var(--bg-kbd);
-  color: var(--ink-3);
+  color: var(--ink-2);
   border-bottom-color: var(--line-strong);
 }
 

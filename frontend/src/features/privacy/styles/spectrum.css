@@ -30,7 +30,7 @@
 
 .pv-cat-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
   gap: var(--space-12);
 }
 .pv-cat-item {
@@ -40,16 +40,17 @@
   transition: background var(--motion-quick) var(--ease);
 }
 .pv-cat-item.active {
-  background: var(--bg-hover);
+  background: var(--bg-sel);
 }
 .pv-cat-top {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--space-6);
   font-size: var(--text-small);
 }
 .pv-cat-name {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   color: var(--ink);
 }
 .pv-cat-pct {
@@ -58,13 +59,14 @@
   color: var(--ink-3);
 }
 .pv-cat-val {
+  flex-wrap: wrap;
   display: flex;
   align-items: baseline;
   gap: var(--space-8);
   margin-top: var(--space-6);
 }
 .pv-cat-val strong {
-  font-size: var(--text-title);
+  font-size: var(--text-page);
   font-weight: var(--weight-strong);
 }
 .pv-cat-val span {

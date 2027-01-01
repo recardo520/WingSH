@@ -16,6 +16,31 @@ function appearance(locator) {
   });
 }
 
+async function buttonContrast(locator) {
+  return locator.evaluate(element => {
+    // Composite translucent button colors over the preview panel before measuring.
+    const ctx = document.createElement("canvas").getContext("2d");
+    const paint = color => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+    };
+    const luminance = () => {
+      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, channel => {
+        const v = channel / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const css = getComputedStyle(element);
+    paint(getComputedStyle(element.closest("section")).backgroundColor);
+    paint(css.backgroundColor);
+    const bg = luminance();
+    paint(css.color);
+    const fg = luminance();
+    return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
+  });
+}
+
 // A dark dialog can have a different field surface from the page on the same theme.
 async function fieldAppearance(locator) {
   const { backgroundColor, ...shared } = await appearance(locator);
@@ -110,6 +135,12 @@ async function verify(preview, app, url) {
       await create.hover();
       assert.notEqual((await appearance(primary)).backgroundColor, normal.backgroundColor);
       assert.deepEqual(await appearance(create), await appearance(primary), id + " " + mode + " hover");
+      for (const variant of ["warn", "danger"]) {
+        const action = button(preview, variant);
+        await action.hover();
+        const ratio = await buttonContrast(action);
+        assert.ok(ratio >= 4.5, id + " " + mode + " " + variant + " hover contrast " + ratio.toFixed(2));
+      }
       const loading = button(preview, "处理中…");
       assert.ok(await loading.isDisabled());
       assert.equal(await loading.getAttribute("aria-busy"), "true");

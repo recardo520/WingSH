@@ -12,22 +12,22 @@
 }
 .host-pulse:lang(en) { width: 350px; }
 .pulse-metric {
-  --meter: var(--ink-2);
+  --meter: var(--accent);
   position: relative;
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-6);
-  padding-bottom: var(--space-3);
+  padding-bottom: var(--space-4);
   white-space: nowrap;
 }
 .pulse-metric.warn { --meter: var(--warn); }
 .pulse-metric.danger { --meter: var(--danger); }
-.pulse-value { min-width: 6ch; text-align: right; color: var(--ink); font-weight: var(--weight-medium); }
+.pulse-value { font-variant-numeric: tabular-nums; min-width: 6ch; text-align: right; color: var(--ink); font-weight: var(--weight-medium); }
 .pulse-metric:is(.warn, .danger) .pulse-value { color: var(--meter); }
 .pulse-track {
   position: absolute;
   inset: auto 0 0;
-  height: 2px;
+  height: 3px;
   border-radius: var(--r-xxs);
   background: var(--line);
 }

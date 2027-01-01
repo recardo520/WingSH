@@ -2,7 +2,7 @@ import { Toolbar } from "../../shared/patterns";
 import { Button, ButtonBase, LinkButton, Segment, SegmentedControl } from "../../shared/ui/Controls";
 import { useState } from "react";
 import { desktopCall, errorText, isMac, isWindows } from "../../api";
-import { Icon } from "../../shared/ui/Icon";
+import { Icon, type IconName } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/patterns/Modal";
 import { renderMessage, useI18n, type LanguageMode } from "../../shared/i18n";
 import {
@@ -149,13 +149,13 @@ export function SettingsSheet({
   };
 
   const sections = {
-    general: t("通用", "General"),
-    appearance: t("外观", "Appearance"),
-    shortcuts: t("快捷键", "Shortcuts"),
-    logs: t("日志保留", "Log Retention"),
-    transfer: t("导入与导出", "Import & Export"),
-    about: t("关于", "About"),
-  } satisfies Record<SettingsTab, string>;
+    general: { label: t("通用", "General"), icon: "settings" },
+    appearance: { label: t("外观", "Appearance"), icon: "appearance" },
+    shortcuts: { label: t("快捷键", "Shortcuts"), icon: "keyboard" },
+    logs: { label: t("日志保留", "Log Retention"), icon: "clock" },
+    transfer: { label: t("导入与导出", "Import & Export"), icon: "transfer" },
+    about: { label: t("关于", "About"), icon: "info" },
+  } satisfies Record<SettingsTab, { label: string; icon: IconName }>;
 
   return (
     <Modal title={t("设置", "Settings")} close={requestClose} size="lg" className="settings-dialog" busy={scopeBusy}>
@@ -169,7 +169,8 @@ export function SettingsSheet({
               aria-current={tab === key ? "page" : undefined}
               onClick={() => requestTab(key)}
             >
-              <span className="srow-label">{sections[key]}</span>
+              <Icon name={sections[key].icon} />
+              <span className="srow-label">{sections[key].label}</span>
               {key === "about" && updateAvailable && <span className="update-dot" aria-hidden="true" />}
             </ButtonBase>
           ))}
@@ -177,9 +178,14 @@ export function SettingsSheet({
 
         {tab === "about" ? <AboutPanel /> : (
           <div className="sys-pane-shell" key={tab}>
-            {tab !== "transfer" && <h3 className="settings-page-title">{sections[tab]}</h3>}
+            {tab !== "transfer" && <h3 className="settings-page-title">{sections[tab].label}</h3>}
             {tab === "transfer" ? <SSHImport guardScope="settings" inert={!!pendingAction} /> : (
-              <div className="sys-pane settings-content" inert={!!pendingAction}>
+              <section
+                className="sys-pane settings-content"
+                aria-label={sections[tab].label}
+                tabIndex={tab === "shortcuts" ? 0 : undefined}
+                inert={!!pendingAction}
+              >
                 {tab === "appearance" && <AppearancePanel />}
                 {tab === "general" && <>
                   <section>
@@ -326,7 +332,7 @@ export function SettingsSheet({
                 </>}
                 {tab === "logs" && <OutputLogSettings />}
                 {tab === "shortcuts" && (
-                  <div className="inset-group settings-shortcuts" role="group" aria-label={t("快捷键", "Shortcuts")}>
+                  <div className="inset-group settings-shortcuts">
                     <div className="inset-row">
                       <span>{t("命令面板（快速跳转与操作）", "Command palette (quick jump & actions)")}</span>
                       <kbd>{isMac ? "⌘K" : "Ctrl+Shift+K"}</kbd>
@@ -372,7 +378,7 @@ export function SettingsSheet({
                     </div>
                   </div>
                 )}
-              </div>
+              </section>
             )}
             {footer}
           </div>

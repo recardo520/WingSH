@@ -1,5 +1,6 @@
 import { FormField, Toolbar, ValidatedInputField } from "../../shared/patterns";
 import { Button, ButtonBase, Checkbox, Input, LinkButton, Segment, SegmentedControl, Select, Textarea } from "../../shared/ui/Controls";
+import { Icon } from "../../shared/ui/Icon";
 import {
   desktopCall,
   credentialKindLabel,
@@ -115,7 +116,7 @@ export function HostAuthenticationFields({ model, showErrors }: HostAuthenticati
   return (
     <section className="host-section">
       <div className="host-section-head">
-        <span className="host-section-title">{t("身份认证", "Authentication")}</span>
+        <h3 className="host-section-title"><Icon name="secretKey" />{t("身份认证", "Authentication")}</h3>
       </div>
 
       <div className="field-row-2">

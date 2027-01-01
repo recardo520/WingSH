@@ -96,13 +96,12 @@ export function TerminalAttachBanner() {
         return (
           <div
             key={req.request_id}
-            className="global-alert warn"
+            className="global-alert warn request-row"
             role="group"
             aria-label={t("{host} 终端 #{num}", "{host} terminal #{num}", { host: hostName, num })}
-            style={{ flexWrap: "wrap", rowGap: "var(--space-6)" }}
           >
             <Icon name="terminal" className="sm" />
-            <span className="global-alert-text" role={requests.length === 1 ? "alert" : undefined} style={{ minWidth: "220px" }}>
+            <span className="global-alert-text" role={requests.length === 1 ? "alert" : undefined}>
               <strong><AICaller caller={req.caller} /></strong> {t("请求接管 ", "requested control of ")}
               <strong>
                 {t("{host} 终端 #{num}", "{host} terminal #{num}", { host: hostName, num })}
@@ -113,7 +112,7 @@ export function TerminalAttachBanner() {
                 </strong>
               )}
               <RequestCountdown expiresAt={req.expires_at} />
-              <span className="muted" style={{ marginLeft: "var(--space-6)", fontSize: "var(--text-small)" }}>
+              <span className="request-note">
                 {t(
                   "仅限当前终端，随时可点「我来处理」或「收回并锁定」",
                   "Applies only to this terminal. Click \"Take over\" or \"Reclaim & lock\" anytime.",

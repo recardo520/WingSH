@@ -6,7 +6,7 @@
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--text-small);
-  line-height: 1.6;
+  line-height: 1.7;
   overflow-x: auto;
   user-select: text;
 }
@@ -16,6 +16,8 @@
 }
 .code-line {
   display: flex;
+  width: max-content;
+  min-width: 100%;
   padding: 0 var(--space-14);
 }
 .code-line:hover {
@@ -31,6 +33,7 @@
 .code-line.code-risk-high .line-number {
   color: var(--danger);
 }
+.code-line.code-risk-warn .line-number { color: var(--warn); }
 .code-line.code-risk-warn {
   background: var(--warn-soft);
 }
@@ -57,9 +60,9 @@
   color: var(--ink-3);
 }
 .line-number {
-  width: 30px;
+  width: 5ch;
   flex: none;
-  color: var(--ink-4);
+  color: var(--ink-3);
   text-align: right;
   padding-right: var(--space-12);
   user-select: none;

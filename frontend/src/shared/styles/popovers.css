@@ -6,10 +6,10 @@
   position: fixed;
   z-index: 90;
   min-width: 216px;
-  max-width: 310px;
+  max-width: min(340px, calc(100vw - 24px));
   padding: var(--space-6);
-  border-radius: var(--r-md);
-  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  border: 0;
   background: var(--bg-popover);
   box-shadow: var(--specular), var(--shadow-popover);
   outline: none;
@@ -38,7 +38,7 @@
   border-radius: var(--r-sm);
   background: transparent;
   color: var(--ink-2);
-  font-size: var(--text-body);
+  font-size: var(--text-control);
   cursor: pointer;
   text-align: left;
   outline: none;
@@ -55,7 +55,7 @@
 .popover-menu:not(:has([data-highlighted])) .popover-item:hover:not(:disabled, [data-disabled]),
 .popover-item[data-highlighted]:not([data-disabled]) {
   background: var(--bg-sel);
-  color: var(--ink);
+  color: var(--accent-selected);
   --ink-3: var(--ink-selected);
 }
 .popover-item.danger {
@@ -64,6 +64,7 @@
 .popover-menu:not(:has([data-highlighted])) .popover-item.danger:hover:not(:disabled, [data-disabled]),
 .popover-item.danger[data-highlighted]:not([data-disabled]) {
   background: var(--danger-soft);
+  color: var(--danger);
 }
 .popover-item:disabled,
 .popover-item[data-disabled] {
@@ -74,6 +75,10 @@
   height: 1px;
   background: var(--line);
   margin: var(--space-4) var(--space-2);
+}
+
+@media (forced-colors: active) {
+  .popover-menu, .toast-item { outline: 1px solid CanvasText; }
 }
 
 .toast-stack {
@@ -90,18 +95,22 @@
   list-style: none;
   pointer-events: none;
 }
+/* Leave the primary actions in the dialog or task footer visible. */
+body:has(.dialog-surface .dialog-foot, .history-subpage:not([hidden]) .job-result) .toast-stack {
+  bottom: 92px;
+}
 .toast-item {
   display: inline-flex;
   align-items: center;
   gap: var(--space-10);
   padding: var(--space-10) var(--space-12);
   border-radius: var(--r-md);
-  border: 1px solid var(--line-strong);
+  border: 0;
   background: var(--bg-popover);
   box-shadow: var(--specular), var(--shadow-toast);
   animation: ui-fade-in var(--motion-panel) var(--ease),
     toast-out var(--motion-quick) ease-in calc(var(--toast-duration) - var(--motion-quick)) forwards;
-  font-size: var(--text-body);
+  font-size: var(--text-control);
   color: var(--ink);
 }
 @keyframes toast-out {

@@ -60,7 +60,14 @@ export function SFTPFileTable({ model }: SFTPFileTableProps) {
     visible,
     disabled,
   } = model;
- return (
+  const sortIndicator = (
+    <>
+      <Icon name={sortDir === "asc" ? "arrowUp" : "arrowDown"} className="sm" />
+      <span className="sr-only">{sortDir === "asc" ? t("升序", "Ascending") : t("降序", "Descending")}</span>
+    </>
+  );
+
+  return (
     <>
           {/* File table (strictly scoped Wails v3 native drop target when visible & unobstructed) */}
           <div
@@ -92,25 +99,25 @@ export function SFTPFileTable({ model }: SFTPFileTableProps) {
                 className="sftp-th col-name"
                 onClick={() => toggleSort("name")}
               >
-                {t("名称", "Name")} {sortKey === "name" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                {t("名称", "Name")} {sortKey === "name" && sortIndicator}
               </ButtonBase>
               <ButtonBase
                 className="sftp-th col-size"
                 onClick={() => toggleSort("size")}
               >
-                {t("大小", "Size")} {sortKey === "size" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                {t("大小", "Size")} {sortKey === "size" && sortIndicator}
               </ButtonBase>
               <ButtonBase
                 className="sftp-th col-mtime"
                 onClick={() => toggleSort("mod_time")}
               >
-                {t("修改时间", "Modified")} {sortKey === "mod_time" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                {t("修改时间", "Modified")} {sortKey === "mod_time" && sortIndicator}
               </ButtonBase>
               <ButtonBase
                 className="sftp-th col-mode"
                 onClick={() => toggleSort("mode")}
               >
-                {t("权限", "Permissions")} {sortKey === "mode" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                {t("权限", "Permissions")} {sortKey === "mode" && sortIndicator}
               </ButtonBase>
               <span className="sftp-th col-ops">{t("操作", "Actions")}</span>
             </div>
@@ -122,6 +129,7 @@ export function SFTPFileTable({ model }: SFTPFileTableProps) {
                 </div>
               ) : visibleEntries.length === 0 ? (
                 <div className="sftp-empty muted">
+                  <span className="empty-icon"><Icon name={filter.trim() ? "search" : "folderOpen"} /></span>
                   {filter.trim()
                     ? t("没有匹配当前过滤条件的文件", "No files match the current filter")
                     : t("当前目录为空", "Directory is empty")}

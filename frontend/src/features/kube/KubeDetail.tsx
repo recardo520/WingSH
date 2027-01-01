@@ -170,7 +170,7 @@ export function KubeDetail({ binding: b, visible: active }: { binding: Binding; 
         <Icon name="cluster" />
         <div>
           <span className="footnote">{project} / Kubernetes</span>
-          <h2 title={b.context + " · " + b.id}>{b.context}</h2>
+          <h2 className="page-title" title={b.context + " · " + b.id}>{b.context}</h2>
         </div>
         {expanded && (
           <Button size="sm" onClick={() => setExpanded(false)}>
@@ -183,16 +183,16 @@ export function KubeDetail({ binding: b, visible: active }: { binding: Binding; 
       <div className="kube-resources" hidden={expanded}>
         <div className="footnote kube-policy">
           <span>
-            {t("AI 资源查询", "AI resources")} · {policy(b.read_policy)}
+            {t("AI 资源查询", "AI resources")} <strong>{policy(b.read_policy)}</strong>
           </span>
           <span>
-            {t("AI 日志", "AI logs")} · {policy(b.log_policy)}
+            {t("AI 日志", "AI logs")} <strong>{policy(b.log_policy)}</strong>
           </span>
           <span>
-            {t("扩缩容", "Scaling")} · {b.scale_enabled ? t("逐次审批", "Review") : t("关闭", "Off")}
+            {t("扩缩容", "Scaling")} <strong>{b.scale_enabled ? t("逐次审批", "Review") : t("关闭", "Off")}</strong>
           </span>
           <span>
-            {t("终端", "Terminal")} · {b.terminal_enabled ? t("逐次审批", "Review") : t("关闭", "Off")}
+            {t("终端", "Terminal")} <strong>{b.terminal_enabled ? t("逐次审批", "Review") : t("关闭", "Off")}</strong>
           </span>
         </div>
         <Toolbar className="kube-toolbar">

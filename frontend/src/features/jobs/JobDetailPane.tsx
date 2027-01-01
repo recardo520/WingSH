@@ -7,7 +7,7 @@ import { StateLabel } from "./StateLabel";
 import { formatBytes } from "../../shared/lib/format";
 import { fullDateTime, uploadPhaseLabel } from "./jobDetailPresentation";
 import { memo, useState } from "react";
-import { readyConnectionsForHost, isMac, terminal as isTerminalState } from "../../api";
+import { readyConnectionsForHost, isMac, jobName, terminal as isTerminalState } from "../../api";
 import { useI18n, message, translateBackendText } from "../../shared/i18n";
 import { EmptyState } from "../../shared/patterns/EmptyState";
 import { Icon } from "../../shared/ui/Icon";
@@ -112,9 +112,12 @@ export const JobDetailPane = memo(function JobDetailPane(props: JobDetailProps) 
       }}
     >
       {currentJob && <div className="job-result" aria-label={t("执行结果", "Execution result")}>
-        <div className="job-result-line">
-          <strong>{props.hostLabel}</strong>
+        <div className="job-result-heading">
+          <h2 title={jobName(currentJob)}>{jobName(currentJob)}</h2>
           <StateLabel job={currentJob} />
+        </div>
+        <div className="job-result-line">
+          <strong title={props.hostLabel}>{props.hostLabel}</strong>
           {currentJob.remote_exit_code != null && <span className="mono">{t("退出码 {code}", "Exit code {code}", { code: currentJob.remote_exit_code })}</span>}
           <time className="muted" title={t("创建时间", "Created at")}>{fullDateTime(currentJob.created_at)}</time>
         </div>

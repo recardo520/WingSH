@@ -65,7 +65,7 @@
   position: absolute;
   width: var(--rail-button-size);
   height: var(--rail-button-size);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: var(--bg-rail-active);
   pointer-events: none;
   transform: translateY(calc(var(--rail-index, 0) * (var(--rail-button-size) + var(--rail-gap))));
@@ -101,7 +101,7 @@
   gap: var(--space-6);
   padding: 0;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: transparent;
   color: var(--ink-3);
   display: inline-flex;
@@ -111,8 +111,8 @@
   transition: background var(--motion-quick), color var(--motion-quick);
 }
 .rail-btn .icon {
-  width: 19px;
-  height: 19px;
+  width: 21px;
+  height: 21px;
   stroke-width: 1.65;
 }
 .rail-btn:hover {
@@ -125,7 +125,7 @@
   color: var(--accent);
 }
 .rail-btn.active .icon { stroke-width: 1.9; }
-.rail-btn.active .rail-label { color: var(--rail-label); font-weight: var(--weight-strong); }
+.rail-btn.active .rail-label { font-weight: var(--weight-strong); }
 .app-window.is-mac .rail-nav::before,
 .app-window.is-mac .rail-btn {
   width: 58px;
@@ -151,5 +151,3 @@
 }
 
 .rail-label { font-size: var(--text-small); line-height: 1.2; font-weight: var(--weight-medium); }
-
-.app-window:not(.is-mac) .rail-label { font-size: var(--text-small); }

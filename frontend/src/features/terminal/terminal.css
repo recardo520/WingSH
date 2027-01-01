@@ -19,7 +19,7 @@
   flex: none;
   flex-wrap: wrap;
   gap: var(--space-6) var(--space-16);
-  padding: var(--space-8) var(--space-14);
+  padding: var(--space-8) var(--space-16);
   background: var(--bg-inset);
   border-bottom: 1px solid var(--line);
   color: var(--ink);
@@ -32,7 +32,7 @@
   min-width: 0;
   gap: var(--space-8);
 }
-.term-ai-status { font-size: var(--text-body); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.term-ai-status { font-size: var(--text-body); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .term-ai-status .icon { color: var(--accent); flex: none; }
 .is-ai .term-ai-status .icon { color: var(--warn); }
 .term-ai-strip-actions, .term-ai-buttons { flex-wrap: wrap; justify-content: flex-end; }
@@ -93,7 +93,6 @@
   border-radius: var(--r-md);
   border: 1px solid var(--line-strong);
   background: var(--bg-popover);
-  backdrop-filter: blur(14px);
   box-shadow: var(--specular), var(--shadow-popover);
   font-size: var(--text-small);
   color: var(--ink);
@@ -110,8 +109,9 @@
   border-color: var(--accent-bd);
   color: var(--ink-2);
 }
-.term-overlay .search-input { width: 224px; }
+.term-overlay .search-input { width: min(224px, 100%); }
 .term-search-count {
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-small);
   color: var(--ink-3);
   min-width: 38px;
@@ -137,11 +137,8 @@
   background-position: right 5px center;
 }
 .terminal-history-filters .history-reset-btn { justify-self: end; }
-.terminal-history-page .md-list-scroll { padding: var(--space-4) var(--space-8) var(--space-8); }
-.terminal-history-page .feed-item { padding: var(--space-10); gap: var(--space-6); }
 .terminal-history-page .feed-tag.failed, .terminal-interrupted { color: var(--danger); }
 .terminal-history-page .feed-tag.ready { color: var(--live); }
-.terminal-history-page .feed-item.active .feed-title { color: var(--accent); }
 .terminal-history-detail { overflow-y: auto; }
 .terminal-history-detail > * { flex-shrink: 0; }
 .terminal-history-heading {
@@ -160,14 +157,14 @@
 }
 .terminal-history-title-group { flex-wrap: wrap; row-gap: var(--space-3); }
 .terminal-history-title-group > .icon { color: var(--accent); }
-.terminal-history-heading h3 { margin: 0; font-size: var(--text-body); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.terminal-history-heading h3 { margin: 0; font-size: var(--text-title); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .terminal-readonly { color: var(--ink-3); gap: var(--space-4); font-size: var(--text-small); }
 .terminal-history-actions { gap: var(--space-4); }
 .terminal-history-summary {
   grid-column: 1 / -1;
   flex-wrap: wrap;
   gap: var(--space-4) var(--space-20);
-  color: var(--ink-3);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 .terminal-history-summary code { color: var(--ink-2); user-select: text; }
@@ -175,13 +172,13 @@
   display: grid;
   grid-template-columns: auto minmax(0,1fr);
   gap: var(--space-6) var(--space-16);
-  background: var(--bg-inset);
+  background: var(--bg-table-head);
   margin: 0;
   border-top: 1px solid var(--line);
   padding: var(--space-12) var(--space-16);
   font-size: var(--text-small);
 }
-.terminal-history-meta dt { color: var(--ink-3); }
+.terminal-history-meta dt { color: var(--ink-3); font-weight: var(--weight-medium); }
 .terminal-history-meta dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
 .terminal-history-meta button { font-size: inherit; text-align: left; }
 .terminal-history-detail > :is(.msg-warn, .msg-error) { margin: 0 var(--space-16) var(--space-12); }
@@ -202,8 +199,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6) var(--space-12);
-  padding: var(--space-8) var(--space-14);
-  background: var(--bg-inset);
+  padding: var(--space-8) var(--space-16);
+  background: var(--bg-table-head);
 }
 .terminal-replay-bar { border-bottom: 1px solid var(--line); }
 .terminal-replay-tools {
@@ -227,6 +224,7 @@
 .terminal-replay-host .xterm-viewport { background-color: transparent !important; }
 .terminal-replay-empty { padding: var(--space-20) var(--space-16); font-size: var(--text-small); }
 .terminal-replay-foot {
+  font-variant-numeric: tabular-nums;
   justify-content: flex-start;
   padding-block: var(--space-8);
   border-top: 1px solid var(--line);

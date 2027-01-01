@@ -55,12 +55,13 @@ export function HostAdvancedFields({ model }: HostAdvancedFieldsProps) {
       {workspaces.length > 0 && (
         <>
           <div className="host-section-head">
-            <span className="host-section-title">
+            <h3 className="host-section-title">
+              <Icon name="folder" />
               {t("所属项目", "Workspaces")}
               <span className="host-section-count">
                 {t("（已选 {count}）", " ({count} selected)", { count: workspaceIDs.length })}
               </span>
-            </span>
+            </h3>
           </div>
           <div className="host-ws-chips">
             {workspaces.map((w) => {

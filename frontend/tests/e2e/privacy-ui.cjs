@@ -28,7 +28,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     }
     assert.ok(ready, 'Fixture server did not start');
     browser = await chromium.launch({ headless: true, ...(process.env.WINGSH_CHROME ? { executablePath: process.env.WINGSH_CHROME } : {}) });
-    const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ locale: 'zh-CN', colorScheme: 'dark', viewport: { width: 1280, height: 900 } });
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -51,16 +51,25 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await page.getByRole('button', { name: '设置', exact: true }).click();
     const settingsDlg = page.getByRole('dialog', { name: '设置', exact: true });
     await settingsDlg.waitFor();
+    const sheetColor = await settingsDlg.evaluate(el => getComputedStyle(el).backgroundColor);
     assert.equal(await settingsDlg.getByRole('button', { name: '隐私防护', exact: true }).count(), 0);
     await settingsDlg.getByRole('button', { name: '关闭窗口', exact: true }).click();
     await settingsDlg.waitFor({ state: 'hidden' });
     await openPrivacyDialog();
     await modeGroup().waitFor();
     assert.equal(await modeGroup().getByRole('radio', { name: '关闭', exact: true }).getAttribute('aria-checked'), 'true');
+    const modeColor = await modeGroup().evaluate(el => getComputedStyle(el.closest('.inset-group')).backgroundColor);
+    assert.equal(modeColor, sheetColor, 'Privacy groups should use the same dark panel color as Settings');
+    assert.equal(await scopeGroup().evaluate(el => {
+      for (let node = el; node && node.tagName !== 'FIELDSET'; node = node.parentElement) {
+        if (getComputedStyle(node).opacity !== '1') return false;
+      }
+      return true;
+    }), true, 'Editable scope controls should remain legible while redaction is off');
     assert.equal(await dialog().getByRole('button', { name: '保存更改', exact: true }).isDisabled(), true);
     await dialog().getByRole('button', { name: '下载并校验本地模型', exact: true }).waitFor();
-    await modeGroup().getByRole('radio', { name: '内置规则', exact: true }).click();
     await scopeGroup().getByRole('radio', { name: '指定主机', exact: true }).click();
+    await modeGroup().getByRole('radio', { name: '内置规则', exact: true }).click();
     await dialog().getByText('尚未选择主机，保存后暂不保护任何主机。', { exact: true }).waitFor();
     await dialog().getByRole('checkbox', { name: '生产环境 · 生产', exact: true }).check();
     const terms = dialog().getByRole('group', { name: '自定义敏感词', exact: true });

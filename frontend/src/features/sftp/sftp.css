@@ -30,9 +30,9 @@
 }
 
 .sftp-toolbar {
-  padding: var(--space-8) var(--space-14);
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-sidebar);
+  padding: var(--space-10) var(--space-16);
+  border-bottom: 1px solid var(--line-faint);
+  background: var(--bg-canvas);
 }
 
 .sftp-nav-btns {
@@ -49,7 +49,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-6);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-sm);
   background: var(--bg-field);
   overflow-x: auto;
@@ -85,8 +85,8 @@
 }
 
 .sftp-crumb-btn.current {
-  color: var(--ink);
-  font-weight: var(--weight-medium);
+  color: var(--accent);
+  font-weight: var(--weight-strong);
 }
 
 .sftp-crumb-edit {
@@ -114,7 +114,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-12);
-  padding: var(--space-6) var(--space-14);
+  padding: var(--space-8) var(--space-16);
   border-bottom: 1px solid var(--line);
   background: var(--bg-canvas);
   flex-wrap: wrap;
@@ -209,7 +209,7 @@
 .sftp-table-head {
   height: 34px;
   border-bottom: 1px solid var(--line);
-  background: var(--bg-list-pane);
+  background: var(--bg-table-head);
   flex: none;
 }
 
@@ -218,16 +218,16 @@
   background: transparent;
   color: var(--ink-3);
   font-size: var(--text-small);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
   text-align: left;
   padding: 0;
   cursor: pointer;
   user-select: none;
 }
 
-.sftp-th:hover {
-  color: var(--ink);
-}
+button.sftp-th:hover,
+.sftp-th:has(.icon) { color: var(--accent); }
+.sftp-th .icon { vertical-align: -0.2em; stroke-width: 2; }
 
 .sftp-th.col-size,
 .sftp-cell.col-size {
@@ -247,8 +247,8 @@
 }
 
 .sftp-row {
-  min-height: 36px;
-  border-bottom: 1px solid var(--line);
+  min-height: 40px;
+  border-bottom: 1px solid var(--line-faint);
   font-size: var(--text-body);
   color: var(--ink);
   cursor: default;
@@ -259,9 +259,12 @@
   background: var(--bg-hover);
 }
 
-.sftp-row.selected {
-  background: var(--bg-sel);
-}
+.sftp-row.selected { background: var(--bg-sel); }
+.sftp-row.selected .sftp-cell { color: var(--ink-selected); }
+.sftp-row.selected :is(.sftp-entry-name, .sftp-icon-dir, .sftp-icon-file) { color: var(--accent-selected); }
+.sftp-row.selected .sftp-entry-name { font-weight: var(--weight-strong); }
+.sftp-cell.col-name > .icon { width: 16px; height: 16px; }
+.sftp-cell.col-name:has(.sftp-icon-dir) { font-weight: var(--weight-medium); }
 
 .sftp-cell {
   min-width: 0;
@@ -273,7 +276,7 @@
 .sftp-cell.col-name {
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-10);
 }
 
 .sftp-cell.col-ops {
@@ -300,8 +303,7 @@
   .sftp-actionbar .toolbar-inline { display: contents; }
   .sftp-actionbar .btn.sm { padding-inline: var(--space-8); }
   .sftp-action-sep { display: none; }
-  .sftp-filter-input { width: 170px; }
-.sftp-filter-group { flex: 1 1 250px; }
+  .sftp-filter-group { flex: 1 1 250px; }
   .sftp-filter-input { flex: 1; min-width: 0; }
   .sftp-entry-name { flex-shrink: 0; max-width: calc(100% - 24px); }
 }
@@ -356,6 +358,12 @@
 }
 
 .sftp-empty {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: var(--space-8);
   padding: var(--space-32) var(--space-16);
   text-align: center;
   font-size: var(--text-body);
@@ -377,7 +385,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
-  padding: var(--space-6) var(--space-14);
+  padding: var(--space-8) var(--space-12);
   border-bottom: 1px solid var(--line);
   font-size: var(--text-small);
 }
@@ -394,7 +402,8 @@
   font-size: var(--text-small);
 }
 
-.sftp-drawer-toggle strong { white-space: nowrap; }
+.sftp-drawer-toggle strong { font-size: var(--text-control); white-space: nowrap; }
+.sftp-drawer-toggle:hover { color: var(--accent); }
 .sftp-count-conflict { color: var(--warn); }
 .sftp-count-failed { color: var(--danger); }
 .sftp-drawer-counts {
@@ -423,7 +432,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-12);
-  padding: var(--space-8) var(--space-14);
+  padding: var(--space-10) var(--space-16);
   border-bottom: 1px solid var(--line);
   font-size: var(--text-small);
 }
@@ -458,6 +467,7 @@
 }
 
 .sftp-xfer-metrics {
+  font-variant-numeric: tabular-nums;
   color: var(--ink-2);
   font-size: var(--text-small);
   margin-left: auto;
@@ -475,7 +485,7 @@
 .sftp-progress-track {
   height: 4px;
   border-radius: var(--r-pill);
-  background: var(--bg-seg);
+  background: var(--line-strong);
   overflow: hidden;
   margin-top: var(--space-2);
 }
@@ -522,7 +532,7 @@
   align-items: center;
   gap: var(--space-6);
   font-size: var(--text-small);
-  padding: var(--space-6) var(--space-10);
+  padding: var(--space-8) var(--space-12);
   border-radius: var(--r-sm);
   background: var(--bg-inset);
   border: 1px solid var(--line);
@@ -541,7 +551,7 @@
 .sftp-safe-edit-textarea {
   width: 100%;
   min-height: 260px;
-  line-height: 1.5;
+  line-height: 1.6;
   resize: vertical;
 }
 

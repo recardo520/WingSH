@@ -97,13 +97,14 @@
   to { opacity: 1; clip-path: inset(0); }
 }
 .gtab:focus-visible { outline-offset: -2px; }
-.gtab-wrap:hover .gtab {
+.gtab-wrap:hover .gtab:not(.active) {
   background: var(--bg-hover);
   color: var(--ink-2);
 }
 .gtab.active {
   background: var(--bg-canvas);
-  color: var(--ink);
+  box-shadow: 0 -1px 3px var(--line);
+  color: var(--accent);
   font-weight: var(--weight-strong);
 }
 .gtab-ws {

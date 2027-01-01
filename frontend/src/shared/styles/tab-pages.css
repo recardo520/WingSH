@@ -11,11 +11,11 @@
 .feed-item {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-6);
   width: 100%;
-  padding: var(--space-10) var(--space-8);
+  padding: var(--space-10);
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -27,6 +27,8 @@
 .feed-item.active {
   background: var(--bg-sel);
 }
+.feed-item.active .feed-title { color: var(--accent-selected); }
+.feed-item.active :is(.feed-sub, .md-item-top) { color: var(--ink-selected); }
 .feed-top {
   display: flex;
   align-items: center;
@@ -69,13 +71,13 @@
   overflow-wrap: anywhere;
 }
 .time-group-head {
-  padding: var(--space-10) var(--space-8) var(--space-4);
+  padding: var(--space-16) var(--space-10) var(--space-6);
   font-size: var(--text-small);
   font-weight: var(--weight-strong);
   color: var(--ink-3);
 }
 .time-group-head:first-child {
-  padding-top: var(--space-4);
+  padding-top: var(--space-6);
 }
 
 .md-split {
@@ -107,7 +109,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-6);
+  padding: var(--space-6) var(--space-8) var(--space-8);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

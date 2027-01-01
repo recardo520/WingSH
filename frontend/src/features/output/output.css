@@ -54,15 +54,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-6) var(--space-8);
-  padding: var(--space-6) var(--space-14);
+  padding: var(--space-6) var(--space-16);
   border-bottom: 1px solid var(--line);
-  background: var(--bg-inset);
+  background: var(--bg-table-head);
   color: var(--ink-2);
   font-size: var(--text-small);
   flex: none;
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.output-history-controls { font-variant-numeric: tabular-nums; }
 .output-log-notice.inline,
 .output-history-controls.inline {
   padding: 0;

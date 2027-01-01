@@ -276,7 +276,7 @@ export function DiagnosticsPanel() {
     <section className="page-wrap ai-setup-shell" aria-label={t("AI 接入", "AI Setup")}>
       <div className="sys-pane ai-setup-page">
         <header className="ai-setup-header" data-tour="ai-setup">
-          <h1>{t("AI 接入", "AI Setup")}</h1>
+          <h1 className="page-title">{t("AI 接入", "AI Setup")}</h1>
           <Button variant="plain" size="sm" loading={loading && !installing} disabled={busy} onClick={() => void load().catch(() => undefined)}>
             <Icon name="refresh" className="sm" />
             {loading && !installing ? t("正在检查…", "Checking…") : t("重新检查", "Re-check")}

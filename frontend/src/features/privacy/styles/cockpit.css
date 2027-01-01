@@ -11,6 +11,7 @@
 }
 
 .pv-cockpit {
+  container: privacy / inline-size;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -30,7 +31,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-10) var(--space-16);
-  padding: var(--space-12) var(--space-24);
+  padding: var(--space-12) var(--space-20);
   border-bottom: 1px solid var(--line);
   flex: none;
 }
@@ -40,12 +41,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-10);
-}
-.pv-title {
-  margin: 0;
-  font-size: var(--text-section);
-  font-weight: var(--weight-strong);
-  letter-spacing: -0.015em;
 }
 .pv-status-pill {
   display: inline-flex;
@@ -81,7 +76,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-20) var(--space-24) var(--space-28);
+  padding: var(--space-20) var(--space-20) var(--space-28);
 }
 .pv-stats-stack {
   max-width: 1120px;
@@ -94,7 +89,6 @@
 .pv-surface {
   background: var(--pv-card-bg);
   border: 1px solid var(--line);
-  box-shadow: var(--specular);
   border-radius: var(--r-lg);
 }
 .pv-loading-box {
@@ -111,7 +105,7 @@
   gap: var(--space-6) var(--space-12);
 }
 .pv-section-title {
-  font-size: var(--text-control);
+  font-size: var(--text-section);
   font-weight: var(--weight-strong);
   color: var(--ink);
 }
@@ -123,6 +117,42 @@
   flex: none;
 }
 
+.pv-rules-embedded {
+  max-width: 820px;
+  margin: 0 auto;
+}
+.pv-rules-embedded .sys-pane {
+  padding: 0 0 var(--space-20);
+}
+.pv-rules-embedded .sys-pane-head {
+  margin-bottom: var(--space-4);
+}
+.pv-rules-embedded .inset-group,
+.pv-rules-embedded .disclosure {
+  background: var(--bg-sheet);
+  border-radius: var(--r-lg);
+}
+.pv-rules-embedded .inset-group > .inset-row > .field-label {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+.pv-rules-embedded .inset-block > .inset-row {
+  padding-inline: 0;
+}
+.pv-rules-embedded .inset-row > input[type="number"] {
+  width: 10ch;
+}
+.pv-rules-embedded .inset-row > select {
+  width: auto;
+  max-width: 100%;
+}
+.pv-rules-embedded .inset-block > .btn {
+  align-self: flex-start;
+}
+.pv-rules-embedded .sys-pane-foot {
+  padding: var(--space-14) 0 0;
+  background: transparent;
+}
 .privacy-fieldset {
   border: 0;
   padding: 0;
@@ -132,9 +162,9 @@
   flex-direction: column;
   gap: var(--space-14);
 }
-.privacy-policy-dimmed {
-  opacity: 0.56;
-  transition: opacity var(--motion-toggle);
+/* Rules remain editable while redaction is off. */
+.privacy-policy-dimmed > .inset-group {
+  background: color-mix(in srgb, var(--bg-sheet) 50%, var(--bg-canvas));
 }
 .privacy-progress {
   width: 100%;
