@@ -104,7 +104,12 @@ contexts:
 	if strings.Contains(string(raw), credential) {
 		t.Fatal("credential in preview")
 	}
-	b := protocol.KubeBinding{WorkspaceID: w.ID, Context: "shop", ReadPolicy: "auto", LogPolicy: "confirm", Namespaces: []string{"shop"}}
+	b := protocol.KubeBinding{WorkspaceID: w.ID, Context: "shop", ReadPolicy: "auto", LogPolicy: "confirm", ScalePolicy: "deny", TerminalPolicy: "deny", MutationPolicy: "deny", Namespaces: []string{"shop"}}
+	incomplete := b
+	incomplete.ScalePolicy, incomplete.TerminalPolicy, incomplete.MutationPolicy = "", "", ""
+	if _, err = c.ImportKube(protocol.KubeSource{Path: file}, p.Digest, incomplete); err == nil {
+		t.Fatal("import accepted missing policies")
+	}
 	if _, err = c.ImportKube(protocol.KubeSource{Path: file}, "stale", b); err == nil {
 		t.Fatal("stale preview accepted")
 	}

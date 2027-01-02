@@ -97,7 +97,7 @@ func TestPendingRecovery(t *testing.T) {
 	}
 	for i, next := range []string{"verify_remote", "query_job", "query_secret_request", "check_terminal"} {
 		r := rows.Items[i].Recovery
-		if r.Next != next || r.Admission != "accepted" || i == 0 && !r.Manual || i == 1 && r.WaitFor != "job_approval" || i == 2 && r.RequestID != "req1" {
+		if r.Next != next || r.Admission != "accepted" || i == 0 && r.Manual || i == 1 && r.WaitFor != "job_approval" || i == 2 && r.RequestID != "req1" {
 			t.Fatal(r)
 		}
 	}
@@ -328,9 +328,10 @@ func TestKubeListContinuationAndReceipt(t *testing.T) {
 
 func TestKubeInputRecovery(t *testing.T) {
 	for _, tc := range []struct {
-		code string
-		exit int
-	}{{"KUBE_UNAVAILABLE", 70}, {"CONNECTION_UNAVAILABLE", 4}, {"", 5}} {
+		code   string
+		exit   int
+		manual bool
+	}{{"KUBE_UNAVAILABLE", 70, false}, {"CONNECTION_UNAVAILABLE", 4, false}, {"", 5, true}} {
 		t.Run(tc.code, func(t *testing.T) {
 			dir, _ := fixture(t, func(r protocol.Request) (any, *protocol.Error) {
 				if r.Method == "k8s.stream" {
@@ -347,7 +348,7 @@ func TestKubeInputRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			r := v.Recovery
-			if r.Stage != "k8s.input" || r.Admission != "unknown" || !r.Manual || r.Next != "check_terminal" || r.TerminalID != "stream1" || strings.Contains(raw, "sensitive-command") || !strings.Contains(r.hint(), "do not replay") {
+			if r.Stage != "k8s.input" || r.Admission != "unknown" || r.Manual != tc.manual || r.Next != "check_terminal" || r.TerminalID != "stream1" || strings.Contains(raw, "sensitive-command") || !strings.Contains(r.hint(), "do not replay") {
 				t.Fatal(raw)
 			}
 			raw, _ = invoke(t, dir, "", tc.exit, "k8s", "poll", "stream1", "--json")

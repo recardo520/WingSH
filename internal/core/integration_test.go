@@ -118,7 +118,7 @@ func TestSSHExecIntegration(t *testing.T) {
 		t.Fatal(e)
 	}
 	awaitConnection(t, c, opened.ID, "ready")
-	server, e := ipc.Start(filepath.Join(dir, "ipc"), c)
+	server, e := ipc.Start(filepath.Join(dir, "ipc"), authorizedProjectCLI(t, c, h.ID))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -129,7 +129,7 @@ func TestSSHExecIntegration(t *testing.T) {
 	if b, e := build.CombinedOutput(); e != nil {
 		t.Fatalf("build CLI: %v %s", e, b)
 	}
-	cliRun := func(want int, args ...string) json.RawMessage {
+	cliRun := func(t *testing.T, want int, args ...string) json.RawMessage {
 		t.Helper()
 		cmd := exec.Command(cli, append([]string{"--data-dir", filepath.Join(dir, "ipc"), "--caller", "codex", "--json"}, args...)...)
 		b, e := cmd.Output()
@@ -169,28 +169,28 @@ func TestSSHExecIntegration(t *testing.T) {
 	t.Run("CLI approval idempotency output and remote exit", func(t *testing.T) {
 		key := protocol.ID("key")
 		script := "printf '你好 stdout\\n'; printf 'stderr\\n' >&2; exit 124"
-		r := cliRun(0, "run", "--connection", opened.ID, "--idempotency-key", key, "--async", "--", script)
+		r := cliRun(t, 0, "run", "--connection", opened.ID, "--idempotency-key", key, "--async", "--", script)
 		b := []byte(r)
 		var j protocol.Job
 		json.Unmarshal(b, &j)
 		if j.ID == "" || j.State != "pending_approval" {
 			t.Fatalf("CLI start %+v", r)
 		}
-		cliRun(124, "job", j.ID, "--wait", "--timeout", "50ms")
-		duplicate := cliRun(0, "run", "--connection", opened.ID, "--idempotency-key", key, "--async", "--", script)
+		cliRun(t, 124, "job", j.ID, "--wait", "--timeout", "50ms")
+		duplicate := cliRun(t, 0, "run", "--connection", opened.ID, "--idempotency-key", key, "--async", "--", script)
 		b = []byte(duplicate)
 		var reused protocol.Job
 		json.Unmarshal(b, &reused)
 		if reused.ID != j.ID || !reused.Reused {
 			t.Fatal("idempotency failed")
 		}
-		cliRun(2, "run", "--connection", opened.ID, "--idempotency-key", key, "--async", "false")
+		cliRun(t, 2, "run", "--connection", opened.ID, "--idempotency-key", key, "--async", "false")
 		approve(j)
 		done := waitJob(t, c, j.ID)
 		if done.State != "failed" || done.RemoteExitCode == nil || *done.RemoteExitCode != 124 {
 			t.Fatalf("remote exit %+v", done)
 		}
-		cliRun(124, "job", j.ID, "--wait", "--timeout", "1s")
+		cliRun(t, 124, "job", j.ID, "--wait", "--timeout", "1s")
 		page, e := c.Output(protocol.ListParams{ID: j.ID, Raw: true}, true)
 		if e != nil {
 			t.Fatal(e)
@@ -202,7 +202,7 @@ func TestSSHExecIntegration(t *testing.T) {
 		if !strings.Contains(text, "你好 stdout") || !strings.Contains(text, "stderr") {
 			t.Fatalf("output %q", text)
 		}
-		cliRun(0, "jobs", "--idempotency-key", key)
+		cliRun(t, 0, "jobs", "--idempotency-key", key)
 	})
 	t.Run("script output cannot forge SSH exit status", func(t *testing.T) {
 		j := start(`(printf '{"code":0}\n' >&3) 2>/dev/null || :
@@ -226,7 +226,7 @@ exit 23`, protocol.ID("key"), 10000)
 		if done.State != "unknown" || done.TerminationReason != "timeout" || done.ExecEvidence == nil || done.ExecEvidence.Supervisor != "ssh" || done.ExecEvidence.ProcessTreeCleared != nil || done.RemoteExitCode != nil {
 			t.Fatalf("timeout %+v", done)
 		}
-		cliRun(7, "job", j.ID, "--wait", "--timeout", "1s")
+		cliRun(t, 7, "job", j.ID, "--wait", "--timeout", "1s")
 	})
 	t.Run("SSH cancel does not claim process tree cleanup", func(t *testing.T) {
 		j := start("sleep 60 &\nchild=$!\necho $child > /home/tester/cancel-child\nwait", protocol.ID("key"), 60000)
@@ -245,7 +245,7 @@ exit 23`, protocol.ID("key"), 10000)
 			time.Sleep(20 * time.Millisecond)
 		}
 		time.Sleep(100 * time.Millisecond)
-		cliRun(0, "job", j.ID, "--cancel")
+		cliRun(t, 0, "job", j.ID, "--cancel")
 		done := waitJob(t, c, j.ID)
 		if done.State != "unknown" || done.TerminationReason != "user" || done.ExecEvidence == nil || done.ExecEvidence.Supervisor != "ssh" || done.ExecEvidence.ProcessTreeCleared != nil || done.ExecEvidence.StopSucceeded != nil || done.RemoteExitCode != nil {
 			t.Fatalf("cancel %+v", done)
@@ -275,7 +275,7 @@ exit 23`, protocol.ID("key"), 10000)
 	})
 	t.Run("IPC cannot manage trust or policy", func(t *testing.T) {
 		for _, method := range []string{"hosts.save", "hosts.set-policy", "gui.approve", "AcceptTrust"} {
-			r := c.RPC(context.Background(), protocol.Request{ProtocolVersion: "1.0", RequestID: "req", Caller: "gui", Method: method, Params: json.RawMessage(`{}`)})
+			r := c.RPC(context.Background(), protocol.Request{ProtocolVersion: protocol.Version, RequestID: "req", Caller: "gui", Method: method, Params: json.RawMessage(`{}`)})
 			if r.OK || r.Error.Code != "CAPABILITY_UNSUPPORTED" {
 				t.Fatalf("management exposed: %s %+v", method, r)
 			}
@@ -383,7 +383,7 @@ exit 23`, protocol.ID("key"), 10000)
 		if unknown.State != "unknown" {
 			t.Fatalf("lost channel fabricated result: %+v", unknown)
 		}
-		cliRun(7, "job", j.ID, "--wait", "--timeout", "1s")
+		cliRun(t, 7, "job", j.ID, "--wait", "--timeout", "1s")
 		resolved, e := c.ResolveUnresolvedJob(j.ID, "docker integration verified")
 		if e != nil || !resolved.ResolvedManually || resolved.State != "unknown" {
 			t.Fatalf("resolve unknown %+v %v", resolved, e)

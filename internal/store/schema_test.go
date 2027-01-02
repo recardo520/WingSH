@@ -279,7 +279,7 @@ func TestKubeUpgradeAndRestoredConnectionSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := protocol.KubeBinding{ID: "cluster", Context: "shop", WorkspaceID: "ws", Namespaces: []string{"demo"}, ReadPolicy: "deny", LogPolicy: "deny"}
+	b := protocol.KubeBinding{ID: "cluster", Context: "shop", WorkspaceID: "ws", Namespaces: []string{"demo"}, ReadPolicy: "deny", LogPolicy: "deny", ScalePolicy: "deny", TerminalPolicy: "deny", MutationPolicy: "deny"}
 	secret := []byte("fixture-private-cluster-data")
 	if err = s.SaveKubeBinding(b, secret); err != nil {
 		t.Fatal(err)
@@ -305,7 +305,7 @@ func TestKubeUpgradeAndRestoredConnectionSnapshot(t *testing.T) {
 		t.Fatal("lost cluster configuration", err)
 	}
 	bindings, err := copyDB.KubeBindings(b.WorkspaceID)
-	if err != nil || len(bindings) != 1 || bindings[0].ReadPolicy != "deny" || bindings[0].LogPolicy != "deny" || bindings[0].ScaleEnabled || bindings[0].TerminalEnabled {
+	if err != nil || len(bindings) != 1 || bindings[0].ReadPolicy != "deny" || bindings[0].LogPolicy != "deny" || bindings[0].ScalePolicy != "deny" || bindings[0].TerminalPolicy != "deny" || bindings[0].MutationPolicy != "deny" {
 		t.Fatal("restored access policy changed", err)
 	}
 }

@@ -10,6 +10,7 @@ export function secretKinds(t: Translate): Record<string, string> {
   return {
     text: t("文本", "Text"),
     password: t("密码", "Password"),
+    account_password: t("账号密码", "Username and password"),
     token: "Token",
     api_key: "API Key",
     private_key: t("私钥", "Private key"),

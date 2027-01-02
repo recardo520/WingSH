@@ -36,7 +36,7 @@ func TestSkillExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(t.TempDir())
-	for name, body := range map[string]string{"local.json": local, "requirements.json": body, "task.sh": "true\n", "change.diff": "@@ -1 +1 @@\n-old\n+new\n", "LOCAL": "new\n", "PACKAGE": "\x00artifact"} {
+	for name, body := range map[string]string{"local.json": local, "requirements.json": body, "task.sh": "true\n", "query.sql": "SELECT 1", "resource-patch.json": `{"data":{"setting":"new"}}`, "change.diff": "@@ -1 +1 @@\n-old\n+new\n", "LOCAL": "new\n", "PACKAGE": "\x00artifact"} {
 		if err = os.WriteFile(name, []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -89,7 +89,7 @@ func TestSkillExamples(t *testing.T) {
 				case "jobs.start":
 					p := decodeParams[protocol.StartParams](t, r)
 					if p.Mode == "sudo" {
-						sudo = p.SudoSecret == "OPS_SUDO_PASSWORD" && p.SudoEnvironment == "production" && p.Script == "/usr/bin/systemctl restart nginx" && p.ConnectionID == "conn_a"
+						sudo = p.SudoSecret == "OPS_SUDO_PASSWORD" && p.SudoEnvironment == "production" && p.Sudo != nil && slices.Equal(p.Sudo.Argv, []string{"/usr/bin/systemctl", "restart", "nginx"}) && p.ConnectionID == "conn_a" && p.Script == ""
 					}
 					if p.ConnectionID == "conn_b" {
 						job.ID, job.HostID = "job_b", "host_b"
@@ -97,6 +97,20 @@ func TestSkillExamples(t *testing.T) {
 					return job, nil
 				case "jobs.status", "jobs.cancel", "file.change.create", "file.rollback", "file.upload.commit":
 					return job, nil
+				case "file.privileged":
+					p := decodeParams[protocol.FileParams](t, r)
+					if p.SudoSecret != "OPS_SUDO_PASSWORD" || p.SudoEnvironment != "production" || p.RunAs != "root" || p.Action == "patch" && p.ExpectedSHA256 != hash {
+						t.Fatal("incorrect privileged file scope", p)
+					}
+					return job, nil
+				case "k8s.read":
+					q := decodeParams[protocol.KubeQuery](t, r)
+					return protocol.KubeResult{ClusterID: q.ClusterID, Namespace: q.Namespace, Resource: q.Resource, Items: []protocol.KubeResource{{Name: q.Name}}}, nil
+				case "k8s.mutate":
+					p := decodeParams[protocol.KubeMutationRequest](t, r)
+					return protocol.KubeMutation{ID: "mutation-test", Query: p.Query, State: "written", Readback: "matched_version"}, nil
+				case "k8s.mutation_receipt":
+					return protocol.KubeMutation{ID: "mutation-test", Query: protocol.KubeQuery{WorkspaceID: "ws_fixture"}, State: "written"}, nil
 				case "jobs.output":
 					return protocol.OutputPage{Events: []protocol.OutputEvent{{Seq: 1, Text: "ok"}}, LastSeq: 1, NextAfter: 1}, nil
 				case "file.read":
@@ -206,9 +220,13 @@ func TestSkillExamples(t *testing.T) {
 					key = "items"
 				case args[0] == "term":
 					key = "screen"
+				case args[0] == "k8s" && args[1] == "get":
+					key = "items"
+				case args[0] == "k8s":
+					key = "id"
 				case slices.Contains(args, "--out"):
 					key = "remote_sha256"
-				case args[0] == "file" && args[1] == "get":
+				case args[0] == "file" && args[1] == "get" && !slices.Contains(args, "--sudo-secret"):
 					key = "sha256"
 				case args[0] == "run" && !slices.Contains(args, "--async"), args[0] == "job" && !slices.Contains(args, "--cancel"):
 					key = "output"

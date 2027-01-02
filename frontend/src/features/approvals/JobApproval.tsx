@@ -3,7 +3,7 @@ import { Button, Checkbox, Input, LinkButton } from "../../shared/ui/Controls";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { desktopCall, errorText, isMac, jobName, type Detail, type Job } from "../../api";
-import { isSecretFile, secretKinds } from "../privacy";
+import { AccountPasswordFields, isSecretFile, secretKinds } from "../privacy";
 import { FileDiff } from "../files";
 import { AICaller, EnvironmentList, RiskList, ScriptCode } from "../jobs";
 import { Modal } from "../../shared/patterns/Modal";
@@ -118,7 +118,11 @@ export function JobApproval({
         const data = fill ? new FormData(fields.current!) : undefined;
         await desktopCall("DecideProjectSecrets", {
           id: jid, digest, action: saveOnly ? "job_save" : remember ? "job_remember" : "job_once",
-          values: Object.fromEntries(missing.filter(i => !isSecretFile(i.type)).map(i => [i.key, String(data?.get(i.key) ?? "")])),
+          values: Object.fromEntries(missing.filter(i => !isSecretFile(i.type) && i.type !== "account_password").map(i => [i.key, String(data?.get(i.key) ?? "")])),
+          credentials: Object.fromEntries(missing.filter(i => i.type === "account_password").map(i => [i.key, {
+            username: String(data?.get(`${i.key}.username`) ?? ""),
+            password: String(data?.get(`${i.key}.password`) ?? ""),
+          }])),
           files: missing.filter(i => isSecretFile(i.type)).map(i => i.key),
         });
         fields.current?.reset();
@@ -252,7 +256,8 @@ export function JobApproval({
                   {missing.map(i => (
                     <div className="access-item" key={i.key}>
                       <p>{secretKinds(t)[i.type]} · {i.purpose}</p>
-                      {isSecretFile(i.type) ? <span>{i.key} · {t("确认时选择文件", "Choose file on confirmation")}</span> :
+                      {isSecretFile(i.type) ? <span>{i.key} · {t("确认时选择文件", "Choose file on confirmation")}</span> : i.type === "account_password" ?
+                        <AccountPasswordFields name={i.key} disabled={busy} /> :
                         <label className="access-input">{i.key}
                           <Input type="password" name={i.key} required disabled={busy}
                             autoComplete="new-password" spellCheck={false} />

@@ -236,7 +236,7 @@ func Call(ctx context.Context, dir string, req protocol.Request) protocol.Respon
 		}
 		return failure("PROTOCOL_MISMATCH", "无法读取 IPC 响应: "+err.Error())
 	}
-	if result.RequestID != req.RequestID || strings.Split(result.ProtocolVersion, ".")[0] != "1" {
+	if result.RequestID != req.RequestID || result.ProtocolVersion != protocol.Version {
 		if protocol.IsSubmission(req.Method) {
 			return submissionUnknown()
 		}

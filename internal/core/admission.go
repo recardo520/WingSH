@@ -136,13 +136,52 @@ func (c *Core) startWithFileConsent(p protocol.StartParams, caller string, deskt
 	denialHost := ""
 	defer func() { c.commitPrivacyDenial(generation, denialHost, "job_start", failure) }()
 	var restoredTokens []string
-	if p.SudoSecret != "" || p.SudoEnvironment != "" || p.ProvisionPurpose != "" || p.Mode == "sudo" {
-		if p.Mode != "sudo" || p.ProvisionPurpose != "" && !protocol.ValidSecretDefinition(p.SudoEnvironment, p.SudoSecret, "password", p.ProvisionPurpose) {
+	if p.PrivilegedFile != nil {
+		if p.CredentialUse != nil || p.Sudo != nil || p.FileApply != nil || p.Inspection != nil || p.Script != "" || p.Cwd != "" || p.Interpreter != "" || len(p.Env) != 0 || p.ProvisionPurpose != "" || p.Mode != "sudo_file" {
+			return protocol.Job{}, secretDenied()
+		}
+		if err := p.PrivilegedFile.ValidatePrivilege(); err != nil {
+			return protocol.Job{}, err
+		}
+		if p.SudoSecret != p.PrivilegedFile.SudoSecret || p.SudoEnvironment != p.PrivilegedFile.SudoEnvironment {
+			return protocol.Job{}, secretDenied()
+		}
+		p.Script = p.PrivilegedFile.PrivilegedDisplay()
+	}
+	if p.CredentialUse != nil {
+		if auth == nil || p.Sudo != nil || p.SudoSecret != "" || p.SudoEnvironment != "" || p.ProvisionPurpose != "" || p.FileApply != nil || p.Inspection != nil || p.Script != "" || p.Cwd != "" || len(p.Env) != 0 || p.Interpreter != "" || p.Mode != "" && p.Mode != "exec" {
+			return protocol.Job{}, secretDenied()
+		}
+		if err := p.CredentialUse.Validate(); err != nil {
+			return protocol.Job{}, err
+		}
+		p.Script, p.Name = p.CredentialUse.Display(), p.CredentialUse.Kind+" · Desktop authentication"
+		if redact.HasPlaceholder(p.Script) {
+			return protocol.Job{}, secretDenied()
+		}
+	}
+	if p.Sudo != nil || p.SudoSecret != "" || p.SudoEnvironment != "" || p.ProvisionPurpose != "" || p.Mode == "sudo" {
+		if p.Sudo == nil && p.PrivilegedFile == nil || p.Sudo != nil && p.Script != "" {
+			return protocol.Job{}, protocol.Fail("INVALID_ARGUMENT", "sudo 必须提供结构化执行参数，不能同时提交普通脚本")
+		}
+		if p.Mode != "sudo" && p.Mode != "sudo_file" || p.Mode == "sudo_file" && p.PrivilegedFile == nil || p.ProvisionPurpose != "" && !protocol.ValidSecretDefinition(p.SudoEnvironment, p.SudoSecret, "password", p.ProvisionPurpose) {
 			return protocol.Job{}, secretDenied()
 		}
 		p.Mode = "exec"
 		if auth == nil || p.FileApply != nil || p.Inspection != nil || p.Interpreter != "" || p.Cwd != "" || len(p.Env) != 0 || redact.HasPlaceholder(p.Script) {
 			return protocol.Job{}, secretDenied()
+		}
+		if p.Sudo != nil {
+			if err := p.Sudo.Validate(); err != nil {
+				return protocol.Job{}, err
+			}
+			if redact.HasPlaceholder(p.Sudo.Display()) {
+				return protocol.Job{}, secretDenied()
+			}
+			p.Script = p.Sudo.Script
+			if len(p.Sudo.Argv) > 0 {
+				p.Script = strings.Join(p.Sudo.Argv, " ")
+			}
 		}
 		if err := protocol.ValidateSudo(p.SudoEnvironment, p.SudoSecret, p.Script); err != nil {
 			return protocol.Job{}, err
@@ -419,14 +458,50 @@ func (c *Core) startWithFileConsent(p protocol.StartParams, caller string, deskt
 			return protocol.Job{}, err
 		}
 		if use.Command != "" {
-			x.SudoSecret, x.SudoEnvironment = p.SudoSecret, p.SudoEnvironment
-			x.ExecProtocol = "sudo_v1"
-			x.Supervision = "ssh"
-			p.Script = use.Command
+			if p.CredentialUse != nil {
+				data, err := json.Marshal(p.CredentialUse)
+				if err != nil {
+					return protocol.Job{}, err
+				}
+				if err := json.Unmarshal(data, &x.CredentialUse); err != nil {
+					return protocol.Job{}, err
+				}
+				x.ExecProtocol, x.Supervision = "credential_v1", "desktop"
+			} else {
+				x.SudoSecret, x.SudoEnvironment = p.SudoSecret, p.SudoEnvironment
+				if p.PrivilegedFile != nil {
+					data, err := json.Marshal(p.PrivilegedFile)
+					if err != nil {
+						return protocol.Job{}, err
+					}
+					if err := json.Unmarshal(data, &x.PrivilegedFile); err != nil {
+						return protocol.Job{}, err
+					}
+				}
+				if p.Sudo != nil {
+					data, err := json.Marshal(p.Sudo)
+					if err != nil {
+						return protocol.Job{}, err
+					}
+					if err := json.Unmarshal(data, &x.Sudo); err != nil {
+						return protocol.Job{}, err
+					}
+				}
+				x.ExecProtocol = "sudo_v2"
+				if x.PrivilegedFile != nil {
+					x.ExecProtocol = "sudo_file_v1"
+				}
+				x.Supervision = "ssh"
+				p.Script = use.Command
+			}
 		}
 	}
 	encodedExecution, err := json.Marshal(x)
-	if err != nil || len(encodedExecution) > 1<<20 {
+	executionLimit := 1 << 20
+	if x.Sudo != nil {
+		executionLimit += 6 * protocol.MaxScriptBytes
+	}
+	if err != nil || len(encodedExecution) > executionLimit {
 		return protocol.Job{}, protocol.Fail("INVALID_ARGUMENT", "冻结后的 exec 元数据超过 1 MiB 上限")
 	}
 	frozenDigest, err := executionDigest(h, x, p.Script)

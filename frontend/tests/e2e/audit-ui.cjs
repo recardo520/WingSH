@@ -35,7 +35,10 @@ export const Call={ByName:async(full,...args)=>{
  if(method==='TerminalOpen'){const term={id:'t-'+args[0].connection_id,host_id:f.connections.find(c=>c.id===args[0].connection_id).host_id,connection_id:args[0].connection_id,state:'ready',input_owner:'human',read_allowed:false,created_by_ai:false,created_at:new Date().toISOString()};f.terminals.push(term);return clone(term);}
  if(method==='TerminalRead'){if(args[0].format!=='screen')return new Promise(()=>{});return {terminal:clone(f.terminals.find(t=>t.id===args[0].id)),screen:{columns:100,rows:30,lines:['fixture output'],ansi:'fixture output',applied_through_seq:0,screen_epoch:1,cursor_x:0,cursor_y:0}};}
  if(method==='TerminalResize')return;
- if(method==='Details' && args[0]==='j-sudo')return {job:clone(f.jobs.find(j=>j.job_id==='j-sudo')),execution:{sudo_secret:'OPS_PASSWORD',sudo_environment:'test',env:[]},script:'sudo -u root -- /usr/bin/systemctl restart demo',secret_review:{new_scope:true,missing:[{key:'OPS_PASSWORD',type:'password',purpose:'service restart'}]}};
+ if(method==='Details' && args[0]==='j-sudo'){
+   const sudo={user:'root',argv:['/usr/bin/systemctl','restart','demo']};
+   return {job:clone(f.jobs.find(j=>j.job_id==='j-sudo')),execution:{sudo_secret:'OPS_PASSWORD',sudo_environment:'test',sudo,exec_protocol:'sudo_v2',env:[]},script:'sudo/v2 '+JSON.stringify(sudo),secret_review:{new_scope:true,missing:[{key:'OPS_PASSWORD',type:'password',purpose:'service restart'}]}};
+ }
  if(method==='DecideProjectSecrets'){
    const d=args[0];
    if(d.id!=='j-sudo'||d.action!=='job_remember'||d.digest!=='sudo-digest'||d.values.OPS_PASSWORD!=='synthetic-sudo')throw Error('invalid use decision');

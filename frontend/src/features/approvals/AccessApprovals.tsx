@@ -1,7 +1,7 @@
 import { Button, Input, Select } from "../../shared/ui/Controls";
 import { useRef, useState } from "react";
 import { desktopCall, type WorkspaceAccessRequest } from "../../api";
-import { isSecretFile, secretKinds } from "../privacy";
+import { AccountPasswordFields, isSecretFile, secretKinds } from "../privacy";
 import type { core_SecretPrompt } from "../../api/desktopContract";
 import { useCoreDataStore } from "../../app/state/coreStore";
 import { useI18n } from "../../shared/i18n";
@@ -107,11 +107,15 @@ export function SecretApproval({ request, state }: { request: core_SecretPrompt;
     const missing = items.filter((i) => !saved.has(i.key));
     const files = missing.filter((i) => isSecretFile(i.type)).map((i) => i.key);
     const values = Object.fromEntries(
-      missing.filter((i) => !isSecretFile(i.type)).map((i) => [i.key, String(data.get(i.key) ?? "")]),
+      missing.filter((i) => !isSecretFile(i.type) && i.type !== "account_password").map((i) => [i.key, String(data.get(i.key) ?? "")]),
     );
+    const credentials = Object.fromEntries(missing.filter(i => i.type === "account_password").map(i => [i.key, {
+      username: String(data.get(`${i.key}.username`) ?? ""),
+      password: String(data.get(`${i.key}.password`) ?? ""),
+    }]));
     void decide(
       action,
-      () => desktopCall("DecideProjectSecrets", { id, action, files, values }),
+      () => desktopCall("DecideProjectSecrets", { id, action, files, values, credentials }),
       () => form.reset(),
     );
   }
@@ -174,6 +178,8 @@ export function SecretApproval({ request, state }: { request: core_SecretPrompt;
                   <span className="approval-result">{t("已保存", "Saved")}</span>
                 ) : isSecretFile(item.type) ? (
                   <span className="muted">{t("确认时选择文件", "Choose file on confirmation")}</span>
+                ) : item.type === "account_password" ? (
+                  <AccountPasswordFields name={item.key} disabled={busy} />
                 ) : (
                   <label className="access-input">
                     {t("机密值", "Secret value")}

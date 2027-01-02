@@ -174,6 +174,35 @@ type wrongIdentity struct{}
 func (wrongIdentity) RPC(_ context.Context, r protocol.Request) protocol.Response {
 	return protocol.Response{ProtocolVersion: protocol.Version, RequestID: "different-id", OK: true}
 }
+
+type wrongProtocol struct{}
+
+func (wrongProtocol) RPC(_ context.Context, r protocol.Request) protocol.Response {
+	return protocol.Response{ProtocolVersion: "1.1", RequestID: r.RequestID, OK: true}
+}
+
+func TestRejectsDifferentResponseProtocol(t *testing.T) {
+	dir, err := os.MkdirTemp("", "wingsh-protocol-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	s, err := Start(dir, wrongProtocol{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for method, code := range map[string]string{"status": "PROTOCOL_MISMATCH", "jobs.start": "SUBMISSION_UNKNOWN"} {
+		response := Call(context.Background(), dir, protocol.Request{ProtocolVersion: protocol.Version, RequestID: "protocol-check", Method: method, Params: json.RawMessage(`{"idempotency_key":"original-key"}`)})
+		if response.OK || response.Error == nil || response.Error.Code != code {
+			t.Fatal("accepted mismatched response", method, response)
+		}
+		if method == "jobs.start" && response.Error.Details["idempotency_key"] != "original-key" {
+			t.Fatal("lost original write key", response.Error)
+		}
+	}
+}
+
 func TestUncertainSubmissionPreservesLookupKey(t *testing.T) {
 	dir, err := os.MkdirTemp("", "sd-identity-")
 	if err != nil {

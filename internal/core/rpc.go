@@ -97,8 +97,8 @@ func (c *Core) RPC(ctx context.Context, req protocol.Request) (r protocol.Respon
 			c.commitPrivacyResponse(ctx, true)
 		}
 	}()
-	if strings.Split(req.ProtocolVersion, ".")[0] != "1" {
-		r.Error = protocol.Fail("PROTOCOL_MISMATCH", "IPC 协议 major 不兼容")
+	if req.ProtocolVersion != protocol.Version {
+		r.Error = protocol.Fail("PROTOCOL_MISMATCH", "IPC 协议版本不匹配，请同步更新 Desktop 和 CLI")
 		return r
 	}
 	if req.RequestID == "" || len(req.RequestID) > 128 {
@@ -266,10 +266,32 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 			return nil, err
 		}
 		return slices.DeleteFunc(bindings, func(b protocol.KubeBinding) bool {
-			return b.ReadPolicy == "deny" && b.LogPolicy == "deny" && !b.TerminalEnabled && !b.ScaleEnabled
+			return b.ReadPolicy == "deny" && b.LogPolicy == "deny" && b.TerminalPolicy == "deny" && b.ScalePolicy == "deny" && b.MutationPolicy == "deny"
 		}), nil
 	}
 	switch req.Method {
+	case "k8s.mutate":
+		p, err := protocol.Decode[protocol.KubeMutationRequest](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		if p.Query.WorkspaceID != "" && p.Query.WorkspaceID != workspace.ID {
+			return nil, protocol.Fail("WORKSPACE_ACCESS_DENIED", "Resource is outside this project")
+		}
+		p.Query.WorkspaceID = workspace.ID
+		return c.mutateKube(ctx, p, req.Caller)
+	case "k8s.mutation_receipt":
+		p, err := protocol.Decode[struct {
+			ID  string `json:"id"`
+			Key string `json:"key"`
+		}](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		if p.Key != "" {
+			p.ID = mutationID(workspace.ID, p.Key)
+		}
+		return c.kubeMutationStatus(workspace.ID, p.ID)
 	case "k8s.scale":
 		p, err := protocol.Decode[protocol.KubeScaleRequest](req.Params)
 		if err != nil {
@@ -330,6 +352,8 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 			return nil, e
 		}
 		switch req.Method {
+		case "file.privileged":
+			return c.startPrivilegedFile(ctx, p, req.Caller)
 		case "file.read":
 			return c.FileRead(ctx, p, false)
 		case "file.change.create":
@@ -368,7 +392,7 @@ func (c *Core) dispatchWithAuthorizationCapture(ctx context.Context, req protoco
 		w, accessErr := c.workspaceForSession(req)
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		health := map[string]any{"build_id": buildinfo.ID, "app_version": protocol.AppVersion, "protocol_major": 1, "protocol_minor": 1, "capabilities": []string{"exec-stdin-v1", "terminals-screen", "terminals-raw", "terminal-leases", "terminal-history-screen", "terminal-collaboration", "terminal-attach", "connection-requests", "ssh-auth", "ssh-jump", "password-session", "jobs-idempotency", "jobs-wait", "jobs-output", "jobs-cancel", "gui-approval", "workspaces", "structured-inspection", "script-risk-hints", "redacted-reports", "project-secrets", "secret-request-lookup", "secret-target-grants", "secrets-saved-only", protocol.PendingCapability, protocol.KubeCapability, protocol.KubeOpsCapability}, "sleep_inhibited": c.sleepState.sleepHeld, "sleep_error": c.sleepState.sleepError, "prune_error": c.pruneError, "storage_error": c.storageError, "accepting_jobs": !c.closed && c.storageError == ""}
+		health := map[string]any{"build_id": buildinfo.ID, "app_version": protocol.AppVersion, "protocol_major": 1, "protocol_minor": 2, "capabilities": []string{"exec-stdin-v1", "terminals-screen", "terminals-raw", "terminal-leases", "terminal-history-screen", "terminal-collaboration", "terminal-attach", "connection-requests", "ssh-auth", "ssh-jump", "password-session", "jobs-idempotency", "jobs-wait", "jobs-output", "jobs-cancel", "gui-approval", "workspaces", "structured-inspection", "script-risk-hints", "redacted-reports", "project-secrets", "secret-request-lookup", "secret-target-grants", "secrets-saved-only", "agent-recovery-v2", "terminal-open-review", "k8s-auth-review-v1", protocol.SudoCapability, protocol.FilePrivilegeCapability, protocol.CredentialUseCapability, protocol.PendingCapability, protocol.KubeCapability, protocol.KubeOpsCapability, protocol.KubePolicyCapability, protocol.KubeResourceCapability}, "sleep_inhibited": c.sleepState.sleepHeld, "sleep_error": c.sleepState.sleepError, "prune_error": c.pruneError, "storage_error": c.storageError, "accepting_jobs": !c.closed && c.storageError == ""}
 		// Health only observes an existing binding. Directory matching belongs
 		// to workspaces.resolve and may create an approval request.
 		health["directory_checked"] = false

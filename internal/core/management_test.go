@@ -510,8 +510,9 @@ func TestGrantExpiryRevocationDoesNotChangePolicyOrTerminalRights(t *testing.T) 
 	if policy != "confirm" {
 		t.Fatal("grant changed policy")
 	}
-	if _, err = c.TerminalOpen(protocol.TerminalParams{ConnectionID: "conn"}, false); err == nil || asError(err).Code != "PERMISSION_DENIED" {
-		t.Fatal("grant allowed AI terminal", err)
+	terminal, err := c.TerminalOpen(protocol.TerminalParams{ConnectionID: "conn"}, false)
+	if err != nil || terminal.State != "pending_approval" || terminal.AIAuthorized {
+		t.Fatal("temporary job grant bypassed terminal review", terminal, err)
 	}
 	for _, state := range []string{"queued", "preparing", "running"} {
 		j := protocol.Job{ID: state, HostID: h.ID, IdempotencyKey: state, State: state, Mode: "exec", ApprovalGrantID: g.ID, CreatedAt: time.Now()}

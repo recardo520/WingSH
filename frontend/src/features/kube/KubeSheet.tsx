@@ -1,4 +1,4 @@
-import { Button, Input, Select } from "../../shared/ui/Controls";
+import { Button, Checkbox, Input, Select } from "../../shared/ui/Controls";
 import { useCoreActions } from "../../app/state/coreStore";
 import { useNavigationStore } from "../../app/state/tabsStore";
 import { useState } from "react";
@@ -15,7 +15,7 @@ type Props = {
   active: string;
   close: () => void;
 };
-type FileRole = "ca" | "cert" | "key";
+type FileRole = "ca" | "cert" | "key" | "token";
 type FileSelection = Partial<Record<FileRole, string>>;
 
 export function KubeSheet({ workspaces, active, close }: Props) {
@@ -28,11 +28,14 @@ export function KubeSheet({ workspaces, active, close }: Props) {
   const [preview, setPreview] = useState<Preview>();
   const [files, setFiles] = useState<FileSelection>({});
   const [verified, setVerified] = useState<Preview>();
+  const [trustExec, setTrustExec] = useState(false);
   const [name, setName] = useState("");
   const [scope, setScope] = useState("");
   const [read, setRead] = useState("deny");
-  const [scale, setScale] = useState(false);
-  const [terminal, setTerminal] = useState(false);
+  const [scale, setScale] = useState("deny");
+  const [terminal, setTerminal] = useState("deny");
+  const [mutation, setMutation] = useState("deny");
+  const [resources, setResources] = useState("");
   const [logs, setLogs] = useState("deny");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -41,6 +44,7 @@ export function KubeSheet({ workspaces, active, close }: Props) {
     ca: t("CA 证书", "CA certificate"),
     cert: t("客户端证书", "Client certificate"),
     key: t("客户端私钥", "Client private key"),
+    token: t("Token 文件", "Token file"),
   };
   const roles = (Object.keys(fileLabels) as FileRole[]).filter((role) => context?.files?.includes(role));
   function source(selection: FileSelection): Source {
@@ -86,13 +90,16 @@ export function KubeSheet({ workspaces, active, close }: Props) {
   function choose(value: string) {
     setName(value);
     setVerified(undefined);
+    setTrustExec(false);
     setFiles({});
     setError("");
     setScope("");
     setRead("deny");
     setLogs("deny");
-    setScale(false);
-    setTerminal(false);
+    setScale("deny");
+    setTerminal("deny");
+    setMutation("deny");
+    setResources("");
   }
   async function pick() {
     const file = await desktopCall("PickSSHFile", "kubeconfig", path);
@@ -106,10 +113,10 @@ export function KubeSheet({ workspaces, active, close }: Props) {
     choose(data.contexts?.[0]?.name ?? "");
   }
   async function save() {
-    if (!preview || !context || context.blocked) return;
+    if (!preview || !context || !canSave) return;
     const saved = await desktopCall(
       "ImportKube",
-      verified ? source(files) : { path },
+      verified ? { ...source(files), trust_exec: trustExec, exec_review: trustExec ? context.exec?.digest : undefined } : { path },
       (verified ?? preview).digest,
       {
         id: "",
@@ -118,8 +125,10 @@ export function KubeSheet({ workspaces, active, close }: Props) {
         namespaces: scope.trim().split(/[\s,，]+/),
         read_policy: read,
         log_policy: logs,
-        scale_enabled: scale,
-        terminal_enabled: terminal,
+        scale_policy: scale,
+        terminal_policy: terminal,
+        mutation_policy: mutation,
+        resources: resources.trim() ? resources.trim().split(/[\s,，]+/) : [],
       },
     );
     setPreview(undefined);
@@ -151,20 +160,22 @@ export function KubeSheet({ workspaces, active, close }: Props) {
       "Requires an HTTPS origin and verified TLS, without proxy or name overrides.",
     ),
     unsupported_auth: t(
-      "不支持认证插件、外部 Token 文件、身份模拟或混合凭据。",
-      "Authentication plugins, token files, impersonation and mixed credentials are unsupported.",
+      "不支持身份模拟、旧认证提供方或混合凭据。",
+      "Impersonation, legacy authentication providers and mixed credentials are unsupported.",
     ),
     external_files: t(
-      "请手动选择所需的 PEM 文件。不会自动读取配置中引用的路径。",
-      "Select the required PEM files. Referenced paths are never opened automatically.",
+      "请手动选择所需证书、私钥或 Token 文件。不会自动读取配置中引用的路径。",
+      "Select the required certificate, key or token files. Referenced paths are never opened automatically.",
     ),
+    auth_review: t("请核对并信任认证程序。保存和预览不会运行程序。", "Review and trust the authentication program. Preview and save never run it."),
+    exec_unavailable: t("认证程序不可用，或需要交互输入。请先在本机安装并完成登录。", "Authentication program unavailable or requires interactive input. Install it and complete provider login locally."),
     invalid_ca: t("CA 证书无效。", "Invalid CA certificate."),
     invalid_certificate: t(
       "客户端证书与私钥缺失、无效或不匹配。",
       "The client certificate or key is missing, invalid or mismatched.",
     ),
   };
-  const canSave = selected && context && !context.blocked;
+  const canSave = selected && context && (!context.blocked || context.blocked === "auth_review" && verified && trustExec);
   return (
     <Modal
       title={t("添加 Kubernetes 集群", "Add Kubernetes cluster")}
@@ -211,8 +222,8 @@ export function KubeSheet({ workspaces, active, close }: Props) {
           ) : !preview ? (
             <p className="footnote">
               {t(
-                "只导入选定的 Context，不执行认证插件。",
-                "Only the selected context is imported. Credential plugins never run.",
+                "预览和保存只处理选定配置。受信认证程序会在后续访问集群时运行。",
+                "Preview and save process the selected configuration. Trusted authentication programs run when accessing the cluster.",
               )}
             </p>
           ) : (
@@ -282,7 +293,22 @@ export function KubeSheet({ workspaces, active, close }: Props) {
                       ))}
                     </div>
                   )}
-                  {context.blocked ? (
+                  {context.exec && (
+                    <div className="kube-stack">
+                      <h3>{t("认证程序", "Authentication program")}</h3>
+                      <code>{context.exec.program}</code>
+                      <pre>{JSON.stringify(context.exec.args ?? [])}</pre>
+                      <p className="footnote">{t("程序会以当前桌面用户运行，能访问本机文件和网络。仅信任已核实来源的程序和参数。", "The program runs as the desktop user with local file and network access. Trust only a verified program and arguments.")}</p>
+                      {!verified ? (
+                        <Button disabled={!roles.every(role => files[role])} onClick={() => void perform(async () => setVerified(await desktopCall("PreviewKube", source(files))))}>
+                          {t("核对选定配置", "Review selected configuration")}
+                        </Button>
+                      ) : (
+                        <label><Checkbox checked={trustExec} onChange={e => setTrustExec(e.target.checked)} />{t("信任上述认证程序和参数", "Trust this authentication program and arguments")}</label>
+                      )}
+                    </div>
+                  )}
+                  {context.blocked && context.blocked !== "auth_review" ? (
                     context.blocked !== "external_files" && (
                       <p className="msg-error">{reasons[context.blocked] ?? context.blocked}</p>
                     )
@@ -303,30 +329,16 @@ export function KubeSheet({ workspaces, active, close }: Props) {
                         {policy(t("AI 容器日志", "AI container logs"), logs, setLogs)}
                       </div>
                       <div className="kube-columns">
-                        <label>
-                          {t("Deployment 扩缩容", "Deployment scaling")}
-                          <Select
-                            value={String(scale)}
-                            onChange={(e) => setScale(e.target.value === "true")}
-                          >
-                            <option value="false">{t("关闭", "Off")}</option>
-                            <option value="true">{t("逐次审批", "Ask each time")}</option>
-                          </Select>
-                        </label>
-                        <label>
-                          {t("Pod 终端", "Pod terminal")}
-                          <Select
-                            value={String(terminal)}
-                            onChange={(e) => setTerminal(e.target.value === "true")}
-                          >
-                            <option value="false">{t("关闭", "Off")}</option>
-                            <option value="true">
-                              {t("会话与输入分别审批", "Review session and input separately")}
-                            </option>
-                          </Select>
-                        </label>
+                        {policy(t("Deployment 扩缩容", "Deployment scaling"), scale, setScale)}
+                        {policy(t("Pod 终端", "Pod terminal"), terminal, setTerminal)}
+                        {policy(t("通用资源变更", "Resource mutations"), mutation, setMutation)}
                       </div>
-                      {terminal && (
+                      <label>
+                        {t("额外资源范围", "Additional resource scope")}
+                        <Input value={resources} onChange={e => setResources(e.target.value)} placeholder="configmaps, jobs.batch, ingresses.networking.k8s.io" />
+                        <span className="footnote">{t("仅授权上述命名空间内的具体资源类型，留空保留原有查询范围。", "Authorize specific resource types in the selected namespaces. Leave empty to retain the existing query scope.")}</span>
+                      </label>
+                      {terminal !== "deny" && (
                         <p className="msg-error">
                           {t(
                             "终端可以执行任意容器命令并访问挂载的凭据，仅对可信工作负载启用。",

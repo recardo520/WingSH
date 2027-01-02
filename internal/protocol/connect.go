@@ -62,6 +62,10 @@ type TestAuthChallenge struct {
 // terminal on a confirm host. ResumeToken is returned only to the caller, never
 // placed in Snapshot.
 type TerminalAttachRequestItem struct {
+	Operation      string    `json:"operation,omitempty"`
+	ConnectionID   string    `json:"connection_id,omitempty"`
+	Columns        int       `json:"columns,omitempty"`
+	Rows           int       `json:"rows,omitempty"`
 	RequestID      string    `json:"request_id"`
 	TerminalID     string    `json:"terminal_id"`
 	TerminalNumber int       `json:"terminal_number,omitempty"`

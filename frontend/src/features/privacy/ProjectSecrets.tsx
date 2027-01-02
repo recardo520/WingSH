@@ -50,14 +50,14 @@ function SavedEntry({ entry, busy, edit }: { entry: Entry; busy: boolean; edit: 
         {secretPolicies(t)[entry.policy || "follow"]}
       </LinkButton><br />{grants.length ? <ButtonBase className="secret-grants" aria-expanded={expanded}
         onClick={() => setExpanded(v => !v)}>
-        {t("已授权 · {n}", "Granted · {n}", { n: grants.length })}
+        {t("已记住范围 · {n}", "Remembered scopes · {n}", { n: grants.length })}
         <Icon name="chevronDown" className="sm" />
-      </ButtonBase> : <span>{t("未授权", "Not granted")}</span>}</td>
+      </ButtonBase> : <span>{t("未记住范围", "No remembered scopes")}</span>}</td>
       <td ref={menu} className="secret-more">
         <ActionMenu label={t("{key} 的操作", "Actions for {key}", { key: entry.key })} items={[
           { label: t("审批策略", "Approval policy"), icon: "shield", disabled: busy, onSelect: () => open("policy") },
           { label: t("替换", "Replace"), icon: "edit", disabled: busy, onSelect: () => open("replace") },
-          { label: t("撤销授权", "Revoke access"), icon: "shield", disabled: busy || !grants.length, onSelect: () => open("revoke") },
+          { label: t("撤销已记住的范围", "Revoke remembered scopes"), icon: "shield", disabled: busy || !grants.length, onSelect: () => open("revoke") },
           { label: t("删除", "Delete"), icon: "trash", disabled: busy, onSelect: () => open("delete") },
         ]} />
       </td>
@@ -118,7 +118,7 @@ export function ProjectSecrets() {
   function transferred(count: number, project: string, name: string) {
     setTransfer(undefined);
     setNotice(transfer === "import"
-      ? t("已导入 {n} 项机密，部署前需重新授权。", "Imported {n} secrets. Approve them before deployment.", { n: count })
+      ? t("已导入 {n} 项机密。未导入使用范围，后续操作按主机和机密策略判断。", "Imported {n} secrets without target grants. Future operations follow host and secret policies.", { n: count })
       : t("已加密导出 {n} 项机密。", "Exported {n} encrypted secrets.", { n: count }));
     if (transfer === "import") {
       setSelected(project);
@@ -195,7 +195,7 @@ export function ProjectSecrets() {
       </DataTable> : <div className="secret-empty">
         <Icon name="lock" />
         <strong>{workspace ? t("暂无机密", "No secrets yet") : t("暂无项目", "No projects yet")}</strong>
-        <p>{workspace ? t("在本机加密保存此项目的密码、密钥和文件。", "Store passwords, keys and files for this project encrypted on this device.")
+        <p>{workspace ? t("在本机加密保存此项目的账号密码、密钥和文件。", "Store usernames and passwords, keys and files for this project encrypted on this device.")
           : t("请先创建项目，再添加或导入机密。", "Create a project before adding or importing secrets.")}</p>
         {addButton}
       </div>}

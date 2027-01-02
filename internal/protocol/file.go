@@ -10,6 +10,7 @@ import (
 const MaxFileBytes = 16 << 20
 const MaxTextFileBytes = 256 << 10
 const UploadChunkBytes = 512 << 10
+const FilePrivilegeCapability = "file-sudo-v1"
 
 // FileApply is frozen in the execution digest. Content stays encrypted locally
 // in the configuration record or the upload spool until the file task runs.
@@ -29,9 +30,10 @@ type FileApply struct {
 
 // Only files with fully detected, reproducible metadata may use SFTP editing.
 type FileMetadata struct {
-	UID  uint32 `json:"uid"`
-	GID  uint32 `json:"gid"`
-	Mode uint32 `json:"mode"`
+	Attributes string `json:"attributes,omitempty"`
+	UID        uint32 `json:"uid"`
+	GID        uint32 `json:"gid"`
+	Mode       uint32 `json:"mode"`
 }
 type FileEvidence struct {
 	SpeedBPS     int64  `json:"speed_bps,omitempty"`
@@ -45,6 +47,10 @@ type FileEvidence struct {
 	Message      string `json:"message,omitempty"`
 }
 type FileParams struct {
+	SudoSecret       string `json:"sudo_secret,omitempty"`
+	SudoEnvironment  string `json:"sudo_environment,omitempty"`
+	RunAs            string `json:"run_as,omitempty"`
+	Action           string `json:"action,omitempty"`
 	ConnectRequestID string `json:"connect_request_id,omitempty"`
 	ID               string `json:"id,omitempty"`
 	ConnectionID     string `json:"connection_id,omitempty"`
@@ -73,6 +79,49 @@ type FilePage struct {
 	PrivacyRevision int64  `json:"-"`
 	PrivacyEpoch    uint64 `json:"-"`
 }
+
+func (p FileParams) PrivilegedDisplay() string {
+	p.ConnectionID, p.ConnectRequestID, p.WorkspaceID, p.IdempotencyKey = "", "", "", ""
+	b, _ := json.Marshal(p)
+	return "file/v1 " + string(b)
+}
+
+func (p *FileParams) ValidatePrivilege() error {
+	bad := Fail("INVALID_ARGUMENT", "Privileged text files require an explicit path, identity, vault reference and guarded operation")
+	if !ValidRemoteFile(p.Path) || p.Binary || p.After != 0 || p.Mode&^0777 != 0 || len(p.Text)+len(p.Patch) > MaxTextFileBytes || p.Text != "" && p.Patch != "" || p.ExpectedSHA256 != "" && !ValidSHA256(p.ExpectedSHA256) {
+		return bad
+	}
+	probe := SudoExecution{User: p.RunAs, Argv: []string{"/bin/true"}}
+	if err := probe.Validate(); err != nil {
+		return err
+	}
+	p.RunAs = probe.User
+	if err := ValidateSudo(p.SudoEnvironment, p.SudoSecret, p.Path); err != nil {
+		return err
+	}
+	switch p.Action {
+	case "get":
+		if p.Text != "" || p.Patch != "" || p.ID != "" {
+			return bad
+		}
+	case "put":
+		if p.Patch != "" || p.ID != "" {
+			return bad
+		}
+	case "patch":
+		if p.Patch == "" || p.Text != "" || !ValidSHA256(p.ExpectedSHA256) || p.ID != "" {
+			return bad
+		}
+	case "rollback":
+		if p.ID == "" || p.Text != "" || p.Patch != "" {
+			return bad
+		}
+	default:
+		return bad
+	}
+	return nil
+}
+
 type UploadParams struct {
 	FileParams
 	UploadID  string `json:"upload_id,omitempty"`

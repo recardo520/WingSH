@@ -82,6 +82,33 @@ func (c *cli) termCommand(fs *flag.FlagSet, command string) func([]string) error
 			if terminal.Number > 0 {
 				fmt.Fprintf(c.errOut, "terminal_number=#%d\n", terminal.Number)
 			}
+			if terminal.State == "pending_approval" {
+				fmt.Fprintln(c.errOut, "Waiting for terminal creation approval in Desktop")
+				deadline := time.NewTimer(120 * time.Second)
+				defer deadline.Stop()
+				ticker := time.NewTicker(250 * time.Millisecond)
+				defer ticker.Stop()
+				parent := c.ctx
+				if parent == nil {
+					parent = context.Background()
+				}
+			waitOpen:
+				for terminal.State == "pending_approval" {
+					select {
+					case <-deadline.C:
+						break waitOpen
+					case <-parent.Done():
+						return parent.Err()
+					case <-ticker.C:
+						if err = c.call("terminals.session", protocol.TerminalParams{ID: terminal.ID}, &terminal, 10*time.Second); err != nil {
+							return err
+						}
+					}
+				}
+				if terminal.Error != nil {
+					return terminal.Error
+				}
+			}
 			if !noUse {
 				if err = c.saveSession(sessionContext{Host: terminal.HostID, Connection: terminal.ConnectionID, Terminal: terminal.ID, InputLease: terminal.InputLease, WriteEpoch: terminal.WriteEpoch}); err != nil {
 					return fmt.Errorf("Created terminal %s but could not save session: %w", terminal.ID, err)

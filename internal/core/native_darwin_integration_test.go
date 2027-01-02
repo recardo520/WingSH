@@ -22,31 +22,10 @@ import (
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
-	"golang.org/x/sys/unix"
 
 	"wingsh/internal/protocol"
 	"wingsh/internal/store"
 )
-
-// Some APFS volumes attach provenance xattrs even to newly created fixtures.
-// Those files must exercise the metadata rejection contract; write lifecycles
-// are exercised separately on the Linux fixture with plain file metadata.
-func nativeMetadataRejection(t *testing.T, err error, name, before string) bool {
-	t.Helper()
-	if err == nil || asError(err).Code != "CAPABILITY_UNSUPPORTED" {
-		return false
-	}
-	count, attrErr := unix.Listxattr(name, nil)
-	if attrErr != nil || count == 0 {
-		return false
-	}
-	data, readErr := os.ReadFile(name)
-	if readErr != nil || string(data) != before {
-		t.Fatal("metadata rejection changed the original file", readErr)
-	}
-	t.Log("APFS xattrs detected: safely rejected editing; plain-metadata file lifecycle is covered on Linux")
-	return true
-}
 
 // A loopback SSH/SFTP fixture runs the actual Darwin executable as the current
 // user inside a temporary HOME. It never uses the user's SSH daemon or hosts.
@@ -307,12 +286,6 @@ func TestDarwinSSHIntegration(t *testing.T) {
 			c.mu.Unlock()
 			p := protocol.FileParams{ConnectionID: opened.ID, Path: name, Text: "after=" + policy + "\n", ExpectedSHA256: fileHash([]byte(before)), IdempotencyKey: protocol.ID("desktop-file")}
 			j, e := c.FileCreate(context.Background(), p, "desktop", true)
-			if nativeMetadataRejection(t, e, name, before) {
-				if j.ID != "" {
-					t.Fatal("metadata rejection admitted a file job", j)
-				}
-				return
-			}
 			if e != nil || j.State == "pending_approval" {
 				t.Fatal("desktop save requires AI approval", j, e)
 			}
@@ -393,12 +366,6 @@ func TestDarwinSSHIntegration(t *testing.T) {
 		}
 		p := protocol.FileParams{ConnectionID: opened.ID, Path: name, Text: "after=fixture\n", IdempotencyKey: protocol.ID("file")}
 		j, e := c.FileCreate(context.Background(), p, "codex", false)
-		if nativeMetadataRejection(t, e, name, "before=fixture\n") {
-			if j.ID != "" {
-				t.Fatal("metadata rejection admitted a file job", j)
-			}
-			return
-		}
 		if e != nil || j.State != "pending_approval" || len([]rune(j.Name)) > 100 {
 			t.Fatal(j, e)
 		}
@@ -538,6 +505,19 @@ func TestDarwinSSHIntegration(t *testing.T) {
 	})
 
 	t.Run("privacy file patch round trip", func(t *testing.T) {
+		c.mu.Lock()
+		target := c.hostState.hosts[h.ID]
+		previous := target.Policy
+		target.Policy = "confirm"
+		c.hostState.hosts[h.ID] = target
+		c.mu.Unlock()
+		defer func() {
+			c.mu.Lock()
+			target := c.hostState.hosts[h.ID]
+			target.Policy = previous
+			c.hostState.hosts[h.ID] = target
+			c.mu.Unlock()
+		}()
 		config := store.DefaultPrivacy()
 		config.Mode = "rules"
 		if _, err := c.SaveAppPrivacy(config); err != nil {
@@ -576,9 +556,6 @@ func TestDarwinSSHIntegration(t *testing.T) {
 				}
 			}
 			response = rpcPrivacy(c, "file.change.create", protocol.FileParams{ConnectionID: opened.ID, Path: page.Path, Patch: patch, ExpectedSHA256: page.SHA256, IdempotencyKey: protocol.ID("private-patch")})
-			if !response.OK && nativeMetadataRejection(t, response.Error, name, original) {
-				return
-			}
 			if !response.OK {
 				t.Fatal("AI patch failed", response.Error)
 			}
@@ -605,7 +582,7 @@ func TestDarwinSSHIntegration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if done := waitJob(t, c, echo.ID); done.State != "succeeded" {
+			if done := approveFile(t, c, echo); done.State != "succeeded" {
 				t.Fatal("post-patch command failed", done)
 			}
 			deadline := time.Now().Add(5 * time.Second)

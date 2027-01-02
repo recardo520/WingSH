@@ -57,7 +57,7 @@ contexts:
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := c.ImportKube(protocol.KubeSource{Path: path}, p.Digest, protocol.KubeBinding{WorkspaceID: w.ID, Namespaces: []string{"shop"}, Context: "demo", LogPolicy: "auto", ReadPolicy: "deny", ScaleEnabled: true, TerminalEnabled: true})
+	b, err := c.ImportKube(protocol.KubeSource{Path: path}, p.Digest, protocol.KubeBinding{WorkspaceID: w.ID, Namespaces: []string{"shop"}, Context: "demo", LogPolicy: "auto", ReadPolicy: "deny", ScalePolicy: "confirm", TerminalPolicy: "confirm", MutationPolicy: "deny"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -84,7 +84,7 @@ contexts:
 	if err != nil || len(first.Contexts) != 2 || first.Contexts[0].Blocked != "external_files" || !slices.Equal(first.Contexts[0].Files, []string{"ca", "cert", "key"}) {
 		t.Fatal(first, err)
 	}
-	b := protocol.KubeBinding{WorkspaceID: w.ID, Context: "review", Namespaces: []string{"shop"}, ReadPolicy: "deny", LogPolicy: "deny"}
+	b := protocol.KubeBinding{WorkspaceID: w.ID, Context: "review", Namespaces: []string{"shop"}, ReadPolicy: "deny", LogPolicy: "deny", ScalePolicy: "deny", TerminalPolicy: "deny", MutationPolicy: "deny"}
 	if _, err = c.ImportKube(src, first.Digest, b); err == nil {
 		t.Fatal("unconfirmed references accepted")
 	}

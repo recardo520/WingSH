@@ -123,7 +123,7 @@ export const Call = { ByName: async (full, ...args) => {
     }
     req.state = 'rejected';
     f.emit();
-    return { request: structuredClone(req) };
+    return { request: structuredClone(req), error: {code:'PERMISSION_DENIED',message:'用户拒绝本次终端申请'} };
   }
   if (method === 'TerminalSetAIAccess') {
     const [id, access] = args;
@@ -597,6 +597,25 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(await queuePage.getByRole('button', { name: 'Close & terminate' }).count(), 0);
     await queuePage.close();
 
+    for (const decision of ['allow', 'reject']) {
+      const openPage = await scenarioPage(runtime);
+      await openPage.evaluate(() => {
+        const f = window.workflowFixture;
+        f.terminals.push({id:'terminal-opening',number:8,host_id:'h1',connection_id:'c1',state:'pending_approval',created_by_ai:true,input_owner:'ai',control_mode:'ai_active',ai_authorized:false,created_at:new Date().toISOString()});
+        f.pendingTerminalRequests.push({request_id:'terminal-open-review',operation:'open',terminal_id:'terminal-opening',terminal_number:8,host_id:'h1',connection_id:'c1',caller:'codex',session_id:'open-session',requested_mode:'control',state:'pending',columns:100,rows:30,created_at:new Date().toISOString(),expires_at:new Date(Date.now()+90000).toISOString()});
+        f.emit();
+      });
+      const dock = openPage.getByRole('complementary', {name:'AI 审批抽屉'});
+      await dock.getByRole('button', {name:'核对终端',exact:true}).click();
+      const review = openPage.locator('.terminal-approval');
+      await review.getByText('open-session',{exact:true}).waitFor();
+      assert.equal(await openPage.getByLabel('AI 终端接管请求').getByText(/终端 #8/).count(),0,'creation appeared in the attach banner');
+      await review.getByRole('button',{name:decision==='allow'?'允许创建与控制':'拒绝',exact:true}).click();
+      await review.waitFor({state:'hidden'});
+      assert.equal(await openPage.evaluate(() => window.workflowFixture.pendingTerminalRequests.find(r=>r.request_id==='terminal-open-review').state),decision==='allow'?'approved':'rejected');
+      assert.equal(await openPage.evaluate(() => window.workflowFixture.calls.filter(c=>c.method==='RespondTerminalRequest'&&c.args[0]==='terminal-open-review').length),1);
+      await openPage.close();
+    }
     // UI locations restore without reconnecting, replaying commands, or changing AI grants.
     const alias = 'sx-host-oedvlxxq4ycj';
     const contextRuntime = runtime

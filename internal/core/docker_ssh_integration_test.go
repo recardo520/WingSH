@@ -205,18 +205,42 @@ func TestDockerSSHIntegration(t *testing.T) {
 				if err := json.Unmarshal(call("run", h.ID, "printf 'CLI run 中文\\n'"), &runResult); err != nil || runResult.Job.State != "succeeded" || len(runResult.Output.Events) == 0 {
 					t.Fatalf("CLI run: %+v %v", runResult, err)
 				}
+				type sessionState struct {
+					Host, Connection, Terminal string
+					InputLease                 string `json:"input_lease"`
+				}
+				readSession := func() sessionState {
+					t.Helper()
+					data, err := os.ReadFile(filepath.Join(dir, "cli-sessions", "default.json"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					var s sessionState
+					if err := json.Unmarshal(data, &s); err != nil {
+						t.Fatal(err)
+					}
+					return s
+				}
 				var initial protocol.TerminalRead
-				if err := json.Unmarshal(call("term", "open", h.ID, "--connection", conn.ID), &initial); err != nil {
+				receipt := call("term", "open", h.ID, "--connection", conn.ID)
+				if err := json.Unmarshal(receipt, &initial); err != nil {
 					t.Fatal(err)
 				}
 				terminal := initial.Terminal
 				t.Cleanup(func() { _, _ = c.TerminalClose(terminal.ID, true) })
-				awaitTerminal(t, c, terminal.ID)
+				ready := awaitTerminal(t, c, terminal.ID)
+				binding := readSession()
+				if binding.Terminal != terminal.ID || binding.InputLease == "" || binding.InputLease != ready.InputLease {
+					t.Fatal("terminal binding missing from private CLI session")
+				}
+				if strings.Contains(string(receipt), `"input_lease"`) || strings.Contains(string(receipt), binding.InputLease) {
+					t.Fatal("terminal receipt exposed the private input lease")
+				}
 				input := filepath.Join(dir, "input")
 				if err := os.WriteFile(input, []byte("printf 'CLI_%s\\n' 中文\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
-				call("term", "send", "--id", terminal.ID, "--input-lease", terminal.InputLease, "--file", input)
+				call("term", "send", "--id", terminal.ID, "--file", input)
 				deadline := time.Now().Add(5 * time.Second)
 				for {
 					var result protocol.TerminalRead
@@ -245,15 +269,8 @@ func TestDockerSSHIntegration(t *testing.T) {
 				if e, ok := err.(*exec.ExitError); !ok || e.ExitCode() != 3 || !strings.Contains(string(rejected), "TERMINAL_STATE_CHANGED") {
 					t.Fatalf("takeover did not reject CLI: %s %v", rejected, err)
 				}
-				var saved struct {
-					Lease string `json:"input_lease"`
-				}
-				state, err := os.ReadFile(filepath.Join(dir, "cli-sessions", "default.json"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err = json.Unmarshal(state, &saved); err != nil || saved.Lease != terminal.InputLease {
-					t.Fatalf("pause unexpectedly destroyed the stable session binding: %s %v", state, err)
+				if readSession() != binding {
+					t.Fatal("pause unexpectedly changed the private session binding")
 				}
 				_, err = c.TerminalResumeAI(terminal.ID)
 				if err != nil {
@@ -288,16 +305,8 @@ func TestDockerSSHIntegration(t *testing.T) {
 				}
 				waitClosed(initial.Terminal.ID)
 				call("disconnect", h.ID)
-				state, err = os.ReadFile(filepath.Join(dir, "cli-sessions", "default.json"))
-				var disconnected struct {
-					Host, Connection, Terminal string
-					InputLease                 string `json:"input_lease"`
-				}
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := json.Unmarshal(state, &disconnected); err != nil || disconnected.Host != h.ID || disconnected.Connection != "" || disconnected.Terminal != "" || disconnected.InputLease != "" {
-					t.Fatalf("disconnect retained context: %s %v", state, err)
+				if readSession() != (sessionState{Host: h.ID}) {
+					t.Fatal("disconnect did not clear the connection and terminal binding")
 				}
 				// Restore the shared ready connection for the remaining SSH scenarios.
 				if err := json.Unmarshal(call("connect", h.ID), &conn); err != nil || conn.State != "ready" {
@@ -404,8 +413,26 @@ func TestDockerSSHIntegration(t *testing.T) {
 				if err = c.TerminalWrite(protocol.TerminalParams{ID: ai.ID, InputLease: ai.InputLease, Data: []byte("true\n")}, false); err == nil {
 					t.Fatal("revoked lease accepted")
 				}
-				if _, err = c.TerminalOpen(protocol.TerminalParams{ConnectionID: conn.ID}, false); err == nil {
-					t.Fatal("confirm opened AI terminal")
+				pending, err := c.TerminalOpen(protocol.TerminalParams{ConnectionID: conn.ID}, false)
+				if err != nil || pending.State != "pending_approval" || pending.AIAuthorized {
+					t.Fatalf("terminal creation did not wait for approval: %s %v", pending.State, err)
+				}
+				t.Cleanup(func() { _, _ = c.TerminalClose(pending.ID, true) })
+				if err = c.TerminalWrite(protocol.TerminalParams{ID: pending.ID, InputLease: pending.InputLease, Data: []byte("true\n")}, false); err == nil {
+					t.Fatal("unapproved terminal accepted input")
+				}
+				c.mu.Lock()
+				requests := c.pendingTerminalRequestsLocked()
+				c.mu.Unlock()
+				if len(requests) != 1 || requests[0].TerminalID != pending.ID || requests[0].Operation != "open" {
+					t.Fatal("missing terminal creation request")
+				}
+				approved, err := c.RespondTerminalRequest(requests[0].RequestID, "allow")
+				if err != nil || approved.Error != nil || approved.Request == nil || approved.Request.State != "approved" {
+					t.Fatalf("terminal approval failed: %v %v", err, approved.Error)
+				}
+				if ready := awaitTerminal(t, c, pending.ID); !ready.AIAuthorized {
+					t.Fatal("approved terminal did not receive input authority")
 				}
 				if _, err = c.TerminalClose(human.ID, false); err == nil {
 					t.Fatal("confirm closed terminal")

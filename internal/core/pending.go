@@ -34,6 +34,11 @@ func (c *Core) pendingPage(ctx context.Context, w protocol.Workspace, p protocol
 	if err != nil {
 		return empty, err
 	}
+	mutations, err := c.db.PendingKubeMutations(w.ID)
+	if err != nil {
+		return empty, err
+	}
+	items = append(items, mutations...)
 	c.mu.Lock()
 	for _, host := range w.HostIDs {
 		if c.allowed(host) {

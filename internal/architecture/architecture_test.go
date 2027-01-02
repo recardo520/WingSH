@@ -243,11 +243,11 @@ func TestCoreStateOwnership(t *testing.T) {
 			}
 			if selector.Sel.Name == "workspaceAuthorization" && !slices.Contains([]string{
 				"admission.go", "run.go", "terminal.go", "terminal_attach.go",
-				"terminal_collaboration.go", "workspace_access.go",
+				"terminal_collaboration.go", "terminal_open_approval.go", "files_privileged.go", "workspace_access.go",
 			}, filepath.Base(path)) {
 				t.Errorf("%s bypasses captured authorization ownership", path)
 			}
-			if selector.Sel.Name == "authorization" && !slices.Contains([]string{"connect_request.go", "terminal_attach.go"}, filepath.Base(path)) {
+			if selector.Sel.Name == "authorization" && !slices.Contains([]string{"connect_request.go", "terminal_attach.go", "terminal_open_approval.go"}, filepath.Base(path)) {
 				t.Errorf("%s bypasses request authorization ownership", path)
 			}
 			state, ok := selector.X.(*ast.SelectorExpr)

@@ -426,7 +426,7 @@ export function HostLibraryTab({
                   <div className="lib-policy">
                     <div>{t("查询", "Read")} · {labels[b.read_policy]}</div>
                     <div>{t("日志", "Logs")} · {labels[b.log_policy]}</div>
-                    <div>{t("扩缩容","Scale")} {b.scale_enabled?t("开","On"):t("关","Off")} · {t("终端","Shell")} {b.terminal_enabled?t("开","On"):t("关","Off")}</div>
+                    <div>{t("扩缩容","Scale")} {labels[b.scale_policy]} · {t("终端","Shell")} {labels[b.terminal_policy]}</div>
                   </div>
                   <div className="lib-actions" onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}>
                     <Button size="sm" onClick={()=>openCluster(b.id)}>{t("打开集群", "Open cluster")}</Button>

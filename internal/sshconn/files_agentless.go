@@ -33,23 +33,33 @@ func metadataProbeInput(mode, name string) []byte {
 // Unsupported filesystems/tools fail closed instead of dropping attributes.
 const safeMetadataProbe = `import os,sys,stat,json,hashlib,fcntl,array,ctypes,struct
 mode,p=sys.stdin.buffer.read().split(b'\0',1)
-if mode not in (b'metadata',b'hash',b'upload') or not p.startswith(b'/'): raise ValueError('invalid metadata probe request')
-fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
-try:
- s=os.fstat(fd)
- if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.geteuid() or s.st_nlink!=1 or s.st_mode&0o7000 or (s.st_size>16777216 and mode==b'hash'):
-  raise RuntimeError('file ownership, links, type, mode or size cannot be preserved')
+target=None
+if mode==b'copy': p,target,expected=p.split(b'\0')
+if mode not in (b'metadata',b'hash',b'upload',b'copy',b'staging') or not p.startswith(b'/'): raise ValueError('invalid metadata probe request')
+def attributes(fd,s):
+ pairs=[];acl=b'';flags=0
  if sys.platform=='linux':
-  if os.listxattr(fd): raise RuntimeError('extended ACL/xattr/SELinux metadata requires manual editing')
-  flags=array.array('L',[0]); fcntl.ioctl(fd,0x80086601,flags,True)
-  if flags[0]&~0x80000: raise RuntimeError('filesystem flags require manual editing')
+  for name in sorted(os.listxattr(fd)):
+   value=os.getxattr(fd,name)
+   pairs.append((os.fsencode(name).hex(),value.hex()))
+  bits=array.array('L',[0]);fcntl.ioctl(fd,0x80086601,bits,True)
+  if bits[0]&~0x80040: raise RuntimeError('immutable or unsupported filesystem flags')
+  flags=bits[0]&0x40
  elif sys.platform=='darwin':
-  if s.st_flags: raise RuntimeError('file flags require manual editing')
+  flags=s.st_flags
+  if flags&~1: raise RuntimeError('immutable or unsupported file flags')
   libc=ctypes.CDLL(None,use_errno=True)
-  libc.flistxattr.restype=ctypes.c_ssize_t
-  count=libc.flistxattr(fd,None,0,0)
-  if count<0: raise OSError(ctypes.get_errno(),'xattr detection failed')
-  if count: raise RuntimeError('extended xattr requires manual editing')
+  libc.flistxattr.restype=ctypes.c_ssize_t;libc.fgetxattr.restype=ctypes.c_ssize_t
+  n=libc.flistxattr(fd,None,0,0)
+  if n<0 or n>1048576: raise RuntimeError('xattr enumeration failed')
+  names=ctypes.create_string_buffer(n)
+  if libc.flistxattr(fd,names,n,0)!=n: raise RuntimeError('xattr names changed')
+  for name in sorted(x for x in names.raw.split(b'\0') if x):
+   size=libc.fgetxattr(fd,name,None,0,0,0)
+   if size<0 or size>1048576: raise RuntimeError('unsupported xattr size')
+   value=ctypes.create_string_buffer(size)
+   if libc.fgetxattr(fd,name,value,size,0,0)!=size: raise RuntimeError('xattr changed')
+   pairs.append((name.hex(),value.raw.hex()))
   attrs=struct.pack('=HHIIIII',5,0,0x00400000,0,0,0,0)
   buf=ctypes.create_string_buffer(8192)
   if libc.fgetattrlist(fd,attrs,buf,len(buf),0)!=0: raise OSError(ctypes.get_errno(),'ACL detection failed')
@@ -59,10 +69,45 @@ try:
    offset+=4
    if offset<12 or size<44 or offset+size>length: raise RuntimeError('invalid ACL descriptor')
    count=struct.unpack_from('=I',buf.raw,offset+36)[0]
-   if count not in (0,0xffffffff): raise RuntimeError('extended ACL requires manual editing')
+   if count not in (0,0xffffffff): acl=buf.raw[offset:offset+size]
  else: raise RuntimeError('metadata detection unsupported on this platform')
- if mode==b'metadata':
-  print(json.dumps(dict(uid=s.st_uid,gid=s.st_gid,mode=stat.S_IMODE(s.st_mode))))
+ encoded=json.dumps((pairs,acl.hex(),flags),separators=(',',':')).encode()
+ if len(encoded)>2097152: raise RuntimeError('metadata exceeds 2 MiB')
+ digest=hashlib.sha256(encoded).hexdigest() if pairs or acl or flags else ''
+ unsafe=bool(acl) or any(bytes.fromhex(name)==b'system.posix_acl_access' for name,value in pairs)
+ return digest,pairs,flags,unsafe
+fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+try:
+ s=os.fstat(fd)
+ if not stat.S_ISREG(s.st_mode) or (s.st_uid!=os.geteuid() and os.geteuid()!=0) or s.st_nlink!=1 or s.st_mode&0o7000 or (s.st_size>16777216 and mode==b'hash'):
+  raise RuntimeError('file ownership, links, type, mode or size cannot be preserved')
+ digest,pairs,flags,unsafe=attributes(fd,s)
+ if mode==b'staging' and (unsafe or stat.S_IMODE(s.st_mode)!=0o600): raise RuntimeError('staging ACL or mode allows additional access')
+ if mode==b'copy':
+  if digest.encode()!=expected: raise RuntimeError('source metadata changed')
+  out=os.open(target,os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK)
+  try:
+   dest=os.fstat(out)
+   if not stat.S_ISREG(dest.st_mode) or dest.st_nlink!=1 or (dest.st_dev,dest.st_ino)==(s.st_dev,s.st_ino): raise RuntimeError('invalid staging inode')
+   if (dest.st_uid,dest.st_gid)!=(s.st_uid,s.st_gid): os.fchown(out,s.st_uid,s.st_gid)
+   os.fchmod(out,stat.S_IMODE(s.st_mode))
+   if sys.platform=='linux':
+    source={bytes.fromhex(name):bytes.fromhex(value) for name,value in pairs}
+    for name in os.listxattr(out):
+     if os.fsencode(name) not in source: os.removexattr(out,name)
+    for name,value in source.items(): os.setxattr(out,name,value)
+    bits=array.array('L',[0]);fcntl.ioctl(out,0x80086601,bits,True)
+    bits[0]=(bits[0]&~0x40)|flags;fcntl.ioctl(out,0x40086602,bits,True)
+   else:
+    libc=ctypes.CDLL(None,use_errno=True)
+    if libc.fcopyfile(fd,out,None,5)!=0: raise OSError(ctypes.get_errno(),'ACL/xattr copy failed')
+    if libc.fchflags(out,flags)!=0: raise OSError(ctypes.get_errno(),'file flags copy failed')
+   os.fsync(out)
+   if attributes(out,os.fstat(out))[0]!=digest: raise RuntimeError('metadata copy verification failed')
+  finally: os.close(out)
+  print('{}');sys.exit(0)
+ if mode in (b'metadata',b'staging'):
+  print(json.dumps(dict(uid=s.st_uid,gid=s.st_gid,mode=stat.S_IMODE(s.st_mode),attributes=digest)))
   sys.exit(0)
  h=hashlib.sha256()
  total=0
@@ -77,7 +122,8 @@ try:
  after=os.fstat(fd)
  if (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns,after.st_ctime_ns) or total!=s.st_size:
   raise RuntimeError('file changed during metadata inspection')
- print(json.dumps(dict(uid=s.st_uid,gid=s.st_gid,mode=stat.S_IMODE(s.st_mode),sha256=h.hexdigest(),size=total)))
+ if attributes(fd,after)[0]!=digest: raise RuntimeError('metadata changed while hashing')
+ print(json.dumps(dict(uid=s.st_uid,gid=s.st_gid,mode=stat.S_IMODE(s.st_mode),attributes=digest,sha256=h.hexdigest(),size=total)))
 finally: os.close(fd)
 `
 
@@ -85,7 +131,7 @@ func (c *Connection) safeMetadata(ctx context.Context, name string) (*protocol.F
 	return c.probeFileMetadata(ctx, name, true)
 }
 
-func (c *Connection) probeFileMetadata(ctx context.Context, name string, hash bool) (*protocol.FileMetadata, string, error) {
+func (c *Connection) probeFileMetadata(ctx context.Context, name string, hash bool, staging ...bool) (*protocol.FileMetadata, string, error) {
 	if !protocol.ValidRemoteFile(name) {
 		return nil, "", protocol.Fail("REMOTE_PATH_INVALID", "配置文件路径无效")
 	}
@@ -93,7 +139,14 @@ func (c *Connection) probeFileMetadata(ctx context.Context, name string, hash bo
 	if hash {
 		mode = "hash"
 	}
-	b, err := c.controlInput(ctx, metadataProbeCommand, metadataProbeInput(mode, name), 8192)
+	if len(staging) > 0 && staging[0] {
+		mode = "staging"
+	}
+	probe := func(input []byte) ([]byte, error) { return c.controlInput(ctx, metadataProbeCommand, input, 8192) }
+	if access, ok := fileAccess(ctx); ok {
+		probe = func(input []byte) ([]byte, error) { return access.Probe(ctx, input, 8192) }
+	}
+	b, err := probe(metadataProbeInput(mode, name))
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()
@@ -225,8 +278,8 @@ func (c *Connection) applyFileStream(ctx context.Context, spec protocol.FileAppl
 			if err = file.Chmod(0600); err != nil {
 				return err
 			}
-			// Reject inherited ACL/xattr before any candidate plaintext is written.
-			initial, _, err := c.probeFileMetadata(ctx, temp, spec.UploadID == "")
+			// Reject inherited access ACLs before writing candidate plaintext.
+			initial, _, err := c.probeFileMetadata(ctx, temp, false, true)
 			if err != nil {
 				return err
 			}
@@ -267,14 +320,24 @@ func (c *Connection) applyFileStream(ctx context.Context, spec protocol.FileAppl
 	// Do not hold an ordinary SFTP slot while opening another one: hosts with
 	// a two-channel budget must be able to edit configurations as well.
 	if err == nil && temp != "" {
+		if spec.Metadata != nil {
+			input := []byte("copy\x00" + spec.Path + "\x00" + temp + "\x00" + spec.Metadata.Attributes)
+			if access, ok := fileAccess(ctx); ok {
+				_, err = access.Probe(ctx, input, 8192)
+			} else {
+				_, err = c.controlInput(ctx, metadataProbeCommand, input, 8192)
+			}
+		}
 		var metadata *protocol.FileMetadata
 		var hash string
-		if spec.UploadID != "" {
-			var snapshot FileSnapshot
-			snapshot, metadata, err = c.UploadSnapshot(ctx, temp, "verifying", progress)
-			hash = snapshot.SHA256
-		} else {
-			metadata, hash, err = c.safeMetadata(ctx, temp)
+		if err == nil {
+			if spec.UploadID != "" {
+				var snapshot FileSnapshot
+				snapshot, metadata, err = c.UploadSnapshot(ctx, temp, "verifying", progress)
+				hash = snapshot.SHA256
+			} else {
+				metadata, hash, err = c.safeMetadata(ctx, temp)
+			}
 		}
 		if err == nil && (hash != spec.AfterSHA256 || metadata.Mode != spec.Mode || spec.Metadata != nil && !sameMetadata(metadata, spec.Metadata)) {
 			err = protocol.Fail("FILE_CONFLICT", "临时文件的内容或元数据无法保真")
@@ -342,7 +405,7 @@ func (c *Connection) applyFileStream(ctx context.Context, spec protocol.FileAppl
 		err = protocol.Fail("REMOTE_STATE_UNKNOWN", evidence.Message)
 	}
 	if temp != "" {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		cleanupErr := c.WithOrdinarySFTP(cleanupCtx, false, func(f *sftp.Client) error {
 			e := f.Remove(temp)
 			if isMissing(e) || os.IsNotExist(e) {

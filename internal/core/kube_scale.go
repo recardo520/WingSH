@@ -55,7 +55,7 @@ func (c *Core) runKubeScale(ctx context.Context, p protocol.KubeScaleRequest, ca
 		return v, protocol.Fail("INVALID_ARGUMENT", "Expected deployment, replica count and idempotency key")
 	}
 	q := protocol.KubeQuery{WorkspaceID: p.WorkspaceID, ClusterID: p.ClusterID, Namespace: p.Namespace, Resource: "scale"}
-	b, _, err := c.kubeTarget(q, true)
+	b, policy, err := c.kubeTarget(q, true)
 	if err != nil {
 		return v, err
 	}
@@ -140,7 +140,7 @@ func (c *Core) runKubeScale(ctx context.Context, p protocol.KubeScaleRequest, ca
 	if err = c.kubeAudit(r, "scale_preflight_passed"); err != nil {
 		return v, err
 	}
-	if err = c.approveKube(op, r, ai); err != nil {
+	if err = c.approveKube(op, r, ai && policy == "confirm"); err != nil {
 		if asError(err).Code == "PERMISSION_DENIED" {
 			v.State = "rejected"
 		}

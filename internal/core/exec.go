@@ -34,9 +34,9 @@ func (w execOutput) Write(p []byte) (int, error) {
 }
 
 func (c *Core) runExec(t *task, remote *sshconn.Connection) {
-	sudo := t.execution.ExecProtocol == "sudo_v1"
-	if sudo != (t.execution.SudoSecret != "") || !sudo && t.execution.ExecProtocol != "stdin_v1" {
-		c.finishExec(t, errors.New("执行协议必须为 stdin_v1"), "start_failed", false)
+	sudo := t.execution.ExecProtocol == "sudo_v2"
+	if sudo != (t.execution.SudoSecret != "") || sudo != (t.execution.Sudo != nil) || !sudo && t.execution.ExecProtocol != "stdin_v1" {
+		c.finishExec(t, errors.New("执行协议与执行参数不匹配"), "start_failed", false)
 		return
 	}
 	digest, err := executionDigest(t.host, t.execution, t.script)

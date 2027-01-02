@@ -400,9 +400,64 @@ func TestAIRecoveryPreservesSafetyDecisions(t *testing.T) {
 	} {
 		c := cli{stage: tc.stage, jobID: tc.id}
 		r := c.recovery(protocol.Fail(tc.code, "blocked"))
-		if r.Admission != tc.admission || r.Next != tc.next || r.JobID != tc.id || !r.Manual || r.WaitFor != "" {
+		if r.Admission != tc.admission || r.Next != tc.next || r.JobID != tc.id || r.Manual != (tc.code != "REMOTE_STATE_UNKNOWN") || r.WaitFor != "" {
 			t.Errorf("%s %s: %+v", tc.stage, tc.code, r)
 		}
+	}
+}
+
+func TestAIRecoveryPreservesReceiptsForAutonomousReads(t *testing.T) {
+	for _, tc := range []struct {
+		name, code, admission, next string
+		client                      cli
+		manual                      bool
+	}{
+		{"conflicting_job_key", "IDEMPOTENCY_CONFLICT", "unknown", "lookup_key", cli{stage: "jobs.start", operationKey: "original-key"}, false},
+		{"expired_job_key", "IDEMPOTENCY_EXPIRED", "unknown", "lookup_key", cli{stage: "jobs.start", operationKey: "original-key"}, false},
+		{"pending_temporary_failure", "CONNECTION_UNAVAILABLE", "unknown", "query_pending", cli{stage: "pending.list"}, false},
+		{"pending_invalid_query", "INVALID_ARGUMENT", "unknown", "check_request", cli{stage: "pending.list"}, false},
+		{"secret_wait_temporary_failure", "TIMEOUT", "accepted", "query_secret_request", cli{stage: "secrets.list", secretAccepted: true, secretRequestID: "original-request"}, false},
+		{"secret_wait_invalid_query", "INVALID_ARGUMENT", "accepted", "check_request", cli{stage: "secrets.list", secretAccepted: true, secretRequestID: "original-request"}, false},
+		{"secret_lookup_temporary_failure", "CORE_UNAVAILABLE", "unknown", "lookup_secret_request", cli{stage: "secrets.list", secretLookup: true, secretRequestID: "original-request"}, false},
+		{"secret_lookup_invalid_query", "INVALID_ARGUMENT", "unknown", "check_request", cli{stage: "secrets.list", secretLookup: true, secretRequestID: "original-request"}, false},
+		{"secret_wait_revoked", "PERMISSION_DENIED", "accepted", "check_desktop", cli{stage: "secrets.list", secretAccepted: true, secretRequestID: "original-request"}, true},
+		{"terminal_input_temporary_failure", "CONNECTION_UNAVAILABLE", "unknown", "check_terminal", cli{stage: "k8s.input", terminalID: "original-terminal"}, false},
+		{"terminal_input_revoked", "PERMISSION_DENIED", "unknown", "check_terminal", cli{stage: "k8s.input", terminalID: "original-terminal"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := tc.client.recovery(protocol.Fail(tc.code, "operation could not be queried"))
+			if r.Admission != tc.admission || r.Next != tc.next || r.Manual != tc.manual || r.Key != tc.client.operationKey || r.RequestID != tc.client.secretRequestID || r.TerminalID != tc.client.terminalID {
+				t.Fatal("recovery changed the original receipt or required an unnecessary manual step", r)
+			}
+		})
+	}
+	client := cli{}
+	for _, kind := range []string{"kube_scale", "kube_mutation", "kube_stream"} {
+		r, err := client.pendingRecovery(protocol.PendingItem{ID: "original", Kind: kind, State: "unknown"})
+		if err != nil || r.Manual || r.RequestID != "original" {
+			t.Fatal("read-only cluster receipt requires manual intervention", r, err)
+		}
+	}
+}
+
+func TestAIUnknownOutputPreservesAccessFailures(t *testing.T) {
+	for _, tc := range []struct {
+		code, next string
+		manual     bool
+	}{
+		{"CONNECTION_UNAVAILABLE", "verify_remote", false},
+		{"REMOTE_STATE_UNKNOWN", "verify_remote", false},
+		{"PERMISSION_DENIED", "check_desktop", true},
+		{"WORKSPACE_ACCESS_DENIED", "check_desktop", true},
+		{"SECRETS_LOCKED", "check_desktop", true},
+		{"STORAGE_UNAVAILABLE", "check_desktop", true},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			r := outputRecovery(protocol.Job{ID: "original", State: "unknown"}, protocol.Fail(tc.code, "output unavailable"), 9)
+			if r.Admission != "accepted" || r.JobID != "original" || r.Next != tc.next || r.Manual != tc.manual || r.After != nil {
+				t.Fatal("unknown outcome replaced a real access or storage failure", r)
+			}
+		})
 	}
 }
 
@@ -472,12 +527,12 @@ func TestAIJobLookupRecovery(t *testing.T) {
 		byKey, manual        bool
 	}{
 		{"jobs.status", "CONNECTION_UNAVAILABLE", "query_job", false, false},
-		{"jobs.status", "NOT_FOUND", "verify_remote", false, true},
+		{"jobs.status", "NOT_FOUND", "verify_remote", false, false},
 		{"jobs.status", "PERMISSION_DENIED", "check_desktop", false, true},
 		{"workspaces.resolve", "WORKSPACE_ACCESS_DENIED", "check_desktop", false, true},
 		{"workspaces.resolve", "CONNECTION_UNAVAILABLE", "lookup_key", true, false},
-		{"jobs.list", "JOB_PURGED", "verify_remote", true, true},
-		{"jobs.list", "", "verify_remote", true, true},
+		{"jobs.list", "JOB_PURGED", "verify_remote", true, false},
+		{"jobs.list", "", "verify_remote", true, false},
 	} {
 		t.Run(tc.method+"/"+tc.code, func(t *testing.T) {
 			want := 0
@@ -626,6 +681,9 @@ func TestAIBuildDiagnostics(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(out), &v); err != nil || v.Info != buildinfo.Current() || !slices.Contains(v.Capabilities, "private-terminal-leases") {
 		t.Fatal(out)
+	}
+	if slices.Contains(v.Capabilities, "agent-recovery-v1") || !slices.Contains(v.Capabilities, "agent-recovery-v2") {
+		t.Fatal("obsolete recovery capability advertised", out)
 	}
 	out, _ = invoke(t, dir, "", 0, "status", "--json")
 	var s struct {

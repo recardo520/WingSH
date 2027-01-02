@@ -13,6 +13,8 @@ import (
 // project targets have been reviewed. GUI calls do not pass through this gate.
 func workspaceRPCMethod(method string) bool {
 	switch method {
+	case "file.privileged", "k8s.mutate", "k8s.mutation_receipt":
+		return true
 	case "k8s.scale", "k8s.receipt", "k8s.open", "k8s.stream", "k8s.clusters", "k8s.read", "pending.list", "workspaces.list", "hosts.list", "connections.list", "connections.open", "connections.ensure", "connections.cancel_request", "connections.status", "connections.wait", "connections.close",
 		"jobs.start", "jobs.list", "jobs.status", "jobs.wait", "jobs.cancel", "jobs.output",
 		"terminals.list", "terminals.attach", "terminals.cancel_attach", "terminals.session", "terminals.open", "terminals.read", "terminals.write", "terminals.close",
@@ -25,6 +27,8 @@ func workspaceRPCMethod(method string) bool {
 
 func workspaceRPCRead(method string) bool {
 	switch method {
+	case "k8s.mutate", "k8s.mutation_receipt":
+		return true
 	case "k8s.scale", "k8s.receipt", "k8s.open", "k8s.stream", "k8s.clusters", "k8s.read", "pending.list", "secrets.list", "secrets.request", "workspaces.list", "hosts.list", "connections.list", "connections.status", "connections.wait", "jobs.list", "jobs.status", "jobs.wait", "jobs.output", "terminals.list", "terminals.session", "terminals.read", "file.read", "file.upload.status", "inspect.pulse", "reports.start", "reports.read":
 		return true
 	}

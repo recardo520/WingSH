@@ -157,7 +157,7 @@ export function SecretTransfer({ mode, workspace, environment, entries, close, d
           </label>}
         </div>
         <p className="footnote">{importing
-          ? t("只保存到本机，不写服务器。同名项默认跳过，勾选即覆盖并撤销旧授权。部署前需重新授权。", "Local only. Existing keys are skipped unless checked. Overwrites revoke old grants. Deployment requires new approval.")
+          ? t("只保存到本机，不写服务器。同名项默认跳过，勾选即覆盖并撤销已记住的范围。后续操作按主机和机密策略判断。", "Local only. Existing keys are skipped unless checked. Overwrites revoke remembered scopes. Future operations follow host and secret policies.")
           : t("仅导出当前内容，不包含历史版本或写入授权。请保管好口令，遗失后无法恢复。", "Current values only. History and grants are excluded. A lost passphrase cannot be recovered.")}</p>
         {error && <p role="alert">{error}</p>}
       </div>

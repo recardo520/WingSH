@@ -31,7 +31,8 @@ type jobResult struct {
 func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error {
 	var connection, host, state, key, file, envFile, cwd, pageToken, interpreter, name string
 	var envOptions []string
-	var sudoSecret, sudoEnvironment, purpose string
+	var sudoSecret, sudoEnvironment, purpose, runAs string
+	var sudoArgv []string
 	var stdin, async, wait, raw, cancel bool
 	var after uint64
 	limit := 50
@@ -41,6 +42,7 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 		fs.StringVar(&purpose, "provision-purpose", "", "Purpose for provisioning a missing sudo password in the same review")
 		fs.StringVar(&sudoSecret, "sudo-secret", "", "Project secret key for sudo authentication")
 		fs.StringVar(&sudoEnvironment, "environment", "", "Environment containing the sudo secret")
+		fs.StringVar(&runAs, "run-as", "root", "Execution identity for controlled sudo")
 		fs.StringVar(&name, "name", "", "Job name (up to 100 characters)")
 		fs.StringVar(&connection, "connection", "", "Connection ID")
 		fs.StringVar(&file, "file", "", "Script path; - reads stdin")
@@ -87,7 +89,7 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 			}
 			// An empty exact lookup is not proof that the operation never ran.
 			if c.lookupByKey && len(page.Items) == 0 && page.NextPageToken == "" && pageToken == "" && state == "" {
-				recovery := recoveryInfo{Stage: "jobs.list", Admission: "unknown", Key: key, Next: "verify_remote", Manual: true}
+				recovery := recoveryInfo{Stage: "jobs.list", Admission: "unknown", Key: key, Next: "verify_remote", Manual: false}
 				page.Redacted = page.Redacted || c.redacted
 				return c.emit(struct {
 					protocol.Page[protocol.Job]
@@ -115,6 +117,9 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 		}
 		var job protocol.Job
 		if command == "run" {
+			if present(fs, "run-as") && sudoSecret == "" {
+				return invalid("--run-as requires --sudo-secret")
+			}
 			if async && present(fs, "wait-timeout") {
 				return invalid("--async conflicts with --wait-timeout")
 			}
@@ -143,14 +148,26 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 			}
 			switch {
 			case sudoSecret != "" || sudoEnvironment != "" || purpose != "":
-				if len(args) != 4 || strings.TrimSpace(args[0]) == "" || sourceCount != 0 || present(fs, "interpreter") || cwd != "" || len(envOptions) > 0 || envFile != "" {
-					return invalid("Controlled sudo requires a host, a secret reference and separate systemctl arguments")
+				if len(args) == 0 || strings.TrimSpace(args[0]) == "" || sourceCount > 1 {
+					return invalid("Controlled sudo requires a host and one executable source")
 				}
-				target, script = args[0], strings.Join(args[1:], " ")
-				if err := protocol.ValidateSudo(sudoEnvironment, sudoSecret, script); err != nil {
-					return invalid("Invalid sudo environment, vault key or systemctl operation; see wingsh describe run --json")
+				target = args[0]
+				if sourceCount > 0 {
+					if len(args) != 1 {
+						return invalid("Specify only the host with --stdin or --file")
+					}
+				} else {
+					if len(args) < 2 {
+						return invalid("Controlled sudo requires a program with arguments or a script")
+					}
+					if len(args) == 2 && (!strings.HasPrefix(args[1], "/") || strings.ContainsAny(args[1], " \t\r\n")) {
+						script = args[1]
+					} else {
+						sudoArgv = append([]string(nil), args[1:]...)
+						script = strings.Join(sudoArgv, " ")
+					}
+					sourceCount++
 				}
-				sourceCount++
 			case sourceCount > 0:
 				if len(args) > 1 {
 					return invalid("Specify at most one host with --stdin or --file")
@@ -235,6 +252,11 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 				return invalid("Environment overrides exceed 64 KiB")
 			}
 			c.operationKey = key
+			if sudoSecret != "" {
+				if err := c.requireCapability(protocol.SudoCapability); err != nil {
+					return err
+				}
+			}
 			conn, reused, err := c.priorConnection(key, target, contextValue(connection, present(fs, "connection"), "WINGSH_CONNECTION", ""))
 			if err != nil {
 				return err
@@ -254,8 +276,19 @@ func (c *cli) jobCommand(fs *flag.FlagSet, command string) func([]string) error 
 			if sudoSecret != "" {
 				p.Mode = "sudo"
 				p.ProvisionPurpose = purpose
+				p.Sudo = &protocol.SudoExecution{User: runAs, Argv: sudoArgv, Cwd: cwd, Env: env}
+				if len(sudoArgv) == 0 {
+					p.Sudo.Script, p.Sudo.Interpreter = script, interpreter
+				}
+				if err := p.Sudo.Validate(); err != nil {
+					return err
+				}
+				if err := protocol.ValidateSudo(sudoEnvironment, sudoSecret, script); err != nil {
+					return err
+				}
+				p.Script, p.Cwd, p.Env = "", "", nil
 			}
-			if present(fs, "interpreter") {
+			if present(fs, "interpreter") && sudoSecret == "" {
 				p.Interpreter = interpreter
 			}
 			if err = c.call("jobs.start", p, &job, 10*time.Second); err != nil {

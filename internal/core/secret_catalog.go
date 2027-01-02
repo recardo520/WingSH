@@ -254,9 +254,12 @@ func (s secretCatalog) protection(a cipher.AEAD) (*secretProtection, error) {
 			if err != nil {
 				return nil, secretLocked()
 			}
-			lines := redact.SecretLiterals(b)
-			projectValues[e.Workspace] = append(projectValues[e.Workspace], lines...)
+			lines, err := secretValueLiterals(e.Type, b)
 			clear(b)
+			if err != nil {
+				return nil, err
+			}
+			projectValues[e.Workspace] = append(projectValues[e.Workspace], lines...)
 			for _, h := range e.Hosts {
 				for _, lit := range lines {
 					budget += len(lit) + 16

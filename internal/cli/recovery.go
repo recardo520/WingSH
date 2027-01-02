@@ -38,9 +38,9 @@ func (c *cli) recovery(e *protocol.Error) recoveryInfo {
 	case "TERMINAL_STATE_CHANGED":
 		r.Next = "read_screen"
 	case "IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_EXPIRED":
-		r.Manual, r.Next = true, "lookup_key"
+		r.Next = "lookup_key"
 	case "JOB_PURGED", "REMOTE_STATE_UNKNOWN":
-		r.Manual, r.Next = true, "verify_remote"
+		r.Next = "verify_remote"
 	}
 	switch {
 	case c.stage == "k8s.input":
@@ -49,23 +49,47 @@ func (c *cli) recovery(e *protocol.Error) recoveryInfo {
 		switch e.Code {
 		case "INVALID_ARGUMENT", "APP_NOT_RUNNING", "CONFIG_CONFLICT", "REDACTION_CONFIG_CHANGED":
 		default:
-			r.Admission, r.Next, r.Manual = "unknown", "check_terminal", true
+			r.Admission, r.Next = "unknown", "check_terminal"
+			r.Manual = r.Manual || e.Code == "PROTOCOL_MISMATCH" || e.Code == "CAPABILITY_UNSUPPORTED"
 		}
-	case c.stage == "k8s.scale":
+	case c.stage == "k8s.scale" || c.stage == "k8s.mutate":
 		r.Admission, r.Next = "unknown", "k8s_receipt"
+		if c.stage == "k8s.mutate" {
+			r.Next = "k8s_mutation_receipt"
+		}
 		if id, ok := e.Details["receipt_id"].(string); ok && id != "" {
 			r.RequestID, r.Admission = id, "accepted"
 		}
 	case c.stage == "pending.list":
-		r.Admission, r.Next, r.Manual = "unknown", "check_desktop", true
+		r.Admission = "unknown"
+		if e.Code == "INVALID_ARGUMENT" {
+			r.Next, r.Manual = "check_request", false
+		} else if transientQueryError(e.Code) {
+			r.Next, r.Manual = "query_pending", false
+		} else {
+			r.Next, r.Manual = "check_desktop", true
+		}
 	case c.secretAccepted:
 		// A failed poll cannot undo the original pending receipt.
-		r.RequestID, r.Admission, r.Next, r.Manual = c.secretRequestID, "accepted", "check_desktop", true
+		r.RequestID, r.Admission = c.secretRequestID, "accepted"
+		if e.Code == "INVALID_ARGUMENT" {
+			r.Next, r.Manual = "check_request", false
+		} else if transientQueryError(e.Code) {
+			r.Next, r.Manual = "query_secret_request", false
+		} else {
+			r.Next, r.Manual = "check_desktop", true
+		}
 	case c.secretLookup:
 		// A failed read cannot establish whether the original request committed.
 		r.RequestID, r.Admission = c.secretRequestID, "unknown"
 		if r.Stage != "validation" {
-			r.Next, r.Manual = "check_desktop", true
+			if e.Code == "INVALID_ARGUMENT" {
+				r.Next, r.Manual = "check_request", false
+			} else if transientQueryError(e.Code) {
+				r.Next, r.Manual = "lookup_secret_request", false
+			} else {
+				r.Next, r.Manual = "check_desktop", true
+			}
 		}
 	case c.stage == "secrets.request":
 		// Secret requests are durable, but never yield a job ID. A lost
@@ -92,8 +116,8 @@ func (c *cli) recovery(e *protocol.Error) recoveryInfo {
 			r.failedLookup(e.Code, "query_job")
 		} else {
 			r.Admission = "accepted"
-			if e.Code == "NOT_FOUND" {
-				r.Manual, r.Next = true, "verify_remote"
+			if e.Code == "NOT_FOUND" || e.Code == "REMOTE_STATE_UNKNOWN" || e.Code == "JOB_PURGED" {
+				r.Next = "verify_remote"
 			} else if !r.Manual {
 				r.Next = "query_job"
 			}
@@ -127,12 +151,20 @@ func (r *recoveryInfo) failedLookup(code, read string) {
 	r.Admission = "unknown"
 	switch code {
 	case "JOB_PURGED", "NOT_FOUND", "IDEMPOTENCY_EXPIRED", "IDEMPOTENCY_CONFLICT":
-		r.Manual, r.Next = true, "verify_remote"
+		r.Manual, r.Next = false, "verify_remote"
 	case "CONNECTION_UNAVAILABLE", "CORE_UNAVAILABLE", "BUSY", "RESOURCE_BUSY", "SUBMISSION_UNKNOWN":
 		r.Next = read
 	case "PROTOCOL_MISMATCH", "CAPABILITY_UNSUPPORTED":
 		r.Manual, r.Next = true, "check_desktop"
 	}
+}
+
+func transientQueryError(code string) bool {
+	switch code {
+	case "CONNECTION_UNAVAILABLE", "CORE_UNAVAILABLE", "BUSY", "RESOURCE_BUSY", "SUBMISSION_UNKNOWN", "TIMEOUT":
+		return true
+	}
+	return false
 }
 
 func needsRemoteVerification(job protocol.Job) bool {
@@ -143,7 +175,7 @@ func (c *cli) jobRecovery(job protocol.Job) *recoveryInfo {
 	r := &recoveryInfo{Stage: c.stage, Admission: "accepted", JobID: job.ID, Next: "query_job"}
 	switch {
 	case needsRemoteVerification(job):
-		r.Next, r.Manual = "verify_remote", true
+		r.Next = "verify_remote"
 	case job.AuditWarning != nil:
 		r.Stage, r.Manual = "audit", true
 	case job.Error != nil && (job.Error.Code == "TRUST_REQUIRED" || job.Error.Code == "SECRETS_LOCKED"):
@@ -169,12 +201,15 @@ func outputRecovery(job protocol.Job, e *protocol.Error, cursor uint64) recovery
 	case "OUTPUT_NOT_RETAINED", "REDACTION_CONTEXT_LOST", "INVALID_ARGUMENT", "QUOTA_EXCEEDED":
 		r.Next, r.After = "report_unavailable", nil
 	case "JOB_PURGED", "NOT_FOUND":
-		r.Next, r.Manual, r.After = "verify_remote", true, nil
+		r.Next, r.Manual, r.After = "verify_remote", false, nil
 	case "SECRETS_LOCKED", "TRUST_REQUIRED", "REDACTION_MODEL_UNAVAILABLE", "WORKSPACE_AUTHORIZATION_REQUIRED", "WORKSPACE_ACCESS_DENIED", "PERMISSION_DENIED", "STORAGE_UNAVAILABLE":
 		r.Manual, r.Next = true, "check_desktop"
 	}
 	if needsRemoteVerification(job) || e.Code == "REMOTE_STATE_UNKNOWN" {
-		r.Manual, r.Next, r.After = true, "verify_remote", nil
+		r.After = nil
+		if !r.Manual {
+			r.Next = "verify_remote"
+		}
 	} else if job.State == "pending_approval" && !r.Manual {
 		r.Manual, r.WaitFor = true, "job_approval"
 	}
@@ -204,6 +239,12 @@ func (r recoveryInfo) hint() string {
 		s += "; use wingsh secrets list with the original --idempotency-key and --file in the same scope; do not resubmit"
 	case "k8s_receipt":
 		s += "; use wingsh k8s receipt --key with the original key; do not replay"
+	case "k8s_mutation_receipt":
+		s += "; read wingsh k8s mutation-receipt --key with the original key; do not replay"
+	case "k8s_poll":
+		s += ". Read the original stream with wingsh k8s poll and the original cursor. Do not replay input"
+	case "query_pending":
+		s += "; repeat the read-only pending query with the original scope and a bounded wait"
 	case "lookup_key":
 		s += "; check the original key with wingsh jobs --idempotency-key; do not rerun"
 	case "check_terminal":

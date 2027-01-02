@@ -50,6 +50,11 @@ export const Call = {ByName:async(full,...args)=>{
     case 'KubeBindings': return [];
     case 'PreviewKube': {
       const selected=args[0];
+      if(f.kubeAuthMode){
+        const item={name:'fixture-context',user:'demo',namespace:'shop',server:'https://fixture.invalid',cluster:'demo',ca:'system',auth:f.kubeAuthMode};
+        if(f.kubeAuthMode==='exec')return {digest:selected.context?'exec-reviewed':'fixture',contexts:[{...item,blocked:'auth_review',exec:{program:'/fixture/auth-plugin',args:['token','--cluster','demo'],environment:['REGION'],digest:'exec-digest'}}]};
+        return {digest:selected.token?'token-reviewed':'fixture',contexts:[{...item,files:['token'],...(selected.token?{}:{blocked:'external_files'})}]};
+      }
       const verified=selected.ca && selected.cert && selected.key && selected.config_digest==='fixture' && selected.context==='fixture-context';
       const item={name:'fixture-context',user:'demo',namespace:'shop',server:'https://fixture.invalid',cluster:'demo',auth:'certificate',files:['ca','cert','key']};
       return {digest:verified?'reviewed':'fixture',contexts:[
@@ -164,13 +169,14 @@ server.on('exit', code => { serverFailure = new Error('Fixture server exited: ' 
       assert.ok(await save.evaluate(el=>el.getBoundingClientRect().bottom<=window.innerHeight));
       await page.setViewportSize({width:1280,height:950});
       assert.equal(await save.isDisabled(),true);
-      await sheet.locator('input').fill('shop');
-      const terminalPolicy=sheet.locator("select").last();
-      assert.equal(await terminalPolicy.inputValue(),"false");
-      await terminalPolicy.selectOption("true");
-      const scalePolicy=sheet.locator("select").nth(-2);
-      assert.equal(await scalePolicy.inputValue(),"false");
-      await scalePolicy.selectOption("true");
+      await sheet.getByLabel(en?'Allowed namespaces (comma separated)':'授权命名空间（逗号分隔）').fill('shop');
+      const terminalPolicy=sheet.getByLabel(en?'Pod terminal':'Pod 终端');
+      assert.equal(await terminalPolicy.inputValue(),"deny");
+      await terminalPolicy.selectOption("auto");
+      const scalePolicy=sheet.getByLabel(en?'Deployment scaling':'Deployment 扩缩容');
+      assert.equal(await scalePolicy.inputValue(),"deny");
+      await scalePolicy.selectOption("confirm");
+      assert.equal(await sheet.getByLabel(en?'Resource mutations':'通用资源变更').inputValue(),"deny");
       const kube=page.locator(".kube-detail:visible");
       await save.click();
       await kube.getByRole('button',{name:en?'Read':'查询',exact:true}).click();
@@ -181,8 +187,12 @@ server.on('exit', code => { serverFailure = new Error('Fixture server exited: ' 
       assert.equal(source[1],'reviewed');
       assert.equal(binding.read_policy,'deny');
       assert.equal(binding.log_policy,'deny');
-      assert.equal(binding.terminal_enabled,true);
-      assert.equal(binding.scale_enabled,true);
+      assert.equal(binding.terminal_policy,'auto');
+      assert.equal(binding.scale_policy,'confirm');
+      assert.equal(binding.mutation_policy,'deny');
+      assert.equal(Object.hasOwn(binding,'scale_enabled'),false);
+      assert.equal(Object.hasOwn(binding,'terminal_enabled'),false);
+      assert.deepEqual(binding.resources,[]);
       await kube.getByRole('button',{name:en?'Next page':'下一页'}).click();
       await kube.getByText('worker-101',{exact:true}).waitFor();
       assert.equal(await kube.getByRole('button',{name:en?'Next page':'下一页'}).isDisabled(),true);
@@ -285,6 +295,44 @@ server.on('exit', code => { serverFailure = new Error('Fixture server exited: ' 
       await page.locator('.sb-cluster').waitFor({state:'hidden'});
       await page.setViewportSize({width:1280,height:950});
       console.log('PASS Kubernetes sidebar, detail, logs, terminal keyboard, resize and removal',en?'en':'zh');
+      for(const mode of ['exec','token_file']){
+        await page.evaluate(mode=>{window.hostBundleFixture.kubeAuthMode=mode},mode);
+        await connectionLibrary.getByRole('button',{name:en?'Add connection':'添加连接',exact:true}).first().click();
+        await page.getByRole('button',{name:en?'Kubernetes cluster':'Kubernetes 集群'}).click();
+        const authSheet=page.locator('.kube-sheet');
+        await authSheet.getByRole('button',{name:/Kubeconfig/}).click();
+        const imports=await page.evaluate(()=>window.hostBundleFixture.calls.filter(c=>c.method==='ImportKube').length);
+        if(mode==='exec'){
+          await authSheet.getByText('/fixture/auth-plugin',{exact:true}).waitFor();
+          assert.equal(await authSheet.getByRole('checkbox').count(),0);
+          await authSheet.getByRole('button',{name:en?'Review selected configuration':'核对选定配置',exact:true}).click();
+          assert.equal(await authSheet.getByRole('button',{name:en?'Confirm and save':'确认并保存'}).count(),0);
+          await authSheet.getByRole('checkbox',{name:en?'Trust this authentication program and arguments':'信任上述认证程序和参数'}).check();
+        }else{
+          assert.equal(await authSheet.getByRole('button',{name:en?'Confirm and save':'确认并保存'}).count(),0);
+          await authSheet.getByRole('button',{name:en?'Token file…':'Token 文件…',exact:true}).click();
+        }
+        assert.equal(await page.evaluate(()=>window.hostBundleFixture.calls.filter(c=>c.method==='ImportKube').length),imports);
+        await authSheet.getByLabel(en?'Allowed namespaces (comma separated)':'授权命名空间（逗号分隔）').fill('shop');
+        await authSheet.getByRole('button',{name:en?'Confirm and save':'确认并保存'}).click();
+        await authSheet.waitFor({state:'hidden'});
+        const saved=await page.evaluate(()=>window.hostBundleFixture.calls.filter(c=>c.method==='ImportKube').at(-1).args);
+        assert.equal(saved[0].context,'fixture-context');
+        assert.equal(saved[0].config_digest,'fixture');
+        if(mode==='exec'){
+          assert.equal(saved[0].trust_exec,true);
+          assert.equal(saved[0].exec_review,'exec-digest');
+          assert.equal(saved[1],'exec-reviewed');
+        }else{
+          assert.equal(saved[0].token,'/fixture/kube_token.pem');
+          assert.equal(saved[1],'token-reviewed');
+        }
+        await page.getByRole('button',{name:en?'Cluster actions':'集群操作'}).click();
+        await page.getByRole('button',{name:en?'Remove connection':'移除连接'}).click();
+        await page.getByRole('button',{name:en?'Confirm removal':'确认移除'}).click();
+        await page.locator('.sb-cluster').waitFor({state:'hidden'});
+      }
+      console.log('PASS Kubernetes exec trust and explicit token picker',en?'en':'zh');
       await page.reload();
       await page.getByRole('button', { name: en ? 'Add connection' : '添加连接', exact: true }).first().click();
       await page.getByRole('button', {name:en?'SSH server':'SSH 服务器'}).click();

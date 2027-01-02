@@ -89,7 +89,6 @@ func (c *cli) secretsCommand(fs *flag.FlagSet, command string) func([]string) er
 			}
 			p.Items = m.Items
 		case command == "secrets apply":
-			p.Review = true
 			p.ProvisionPurpose = purpose
 			if dotenv != "" && src == "" && from == "" {
 				p.Path, p.Fields = dotenv, fields

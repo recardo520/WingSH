@@ -14,6 +14,9 @@ func kubeAAD(workspace, id string) []byte { return []byte("kube:" + workspace + 
 // Bindings are immutable. Re-import creates a different ID even for the same
 // context, so a revoked reference cannot silently acquire a new identity.
 func (s *Store) SaveKubeBinding(b protocol.KubeBinding, config []byte) error {
+	if err := validateKubePolicies(b); err != nil {
+		return err
+	}
 	if s.cipher == nil || len(config) == 0 {
 		return errors.New("cluster encryption unavailable")
 	}
@@ -65,7 +68,19 @@ func decodeBinding(workspace, id string, raw []byte) (protocol.KubeBinding, erro
 	if b.WorkspaceID != workspace || b.ID != id {
 		return protocol.KubeBinding{}, errors.New("invalid cluster binding")
 	}
+	if err := validateKubePolicies(b); err != nil {
+		return protocol.KubeBinding{}, err
+	}
 	return b, nil
+}
+
+func validateKubePolicies(b protocol.KubeBinding) error {
+	for _, policy := range []string{b.ReadPolicy, b.LogPolicy, b.ScalePolicy, b.TerminalPolicy, b.MutationPolicy} {
+		if policy != "auto" && policy != "confirm" && policy != "deny" {
+			return errors.New("invalid cluster policy")
+		}
+	}
+	return nil
 }
 func (s *Store) KubeBindings(workspace string) ([]protocol.KubeBinding, error) {
 	rows, err := s.read.Query("SELECT id,metadata FROM kube_bindings WHERE workspace_id=? ORDER BY id", workspace)

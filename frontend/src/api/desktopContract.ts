@@ -275,6 +275,7 @@ export type core_SecretDecision = {
   "action": string;
   "version"?: number;
   "values"?: (Record<string, string> | null);
+  "credentials"?: (Record<string, core_SecretAccountPassword> | null);
   "files"?: (Array<string> | null);
 };
 
@@ -351,6 +352,10 @@ export type store_FileBackupPage = {
 };
 
 export type protocol_FileParams = {
+  "sudo_secret"?: string;
+  "sudo_environment"?: string;
+  "run_as"?: string;
+  "action"?: string;
   "connect_request_id"?: string;
   "id"?: string;
   "connection_id"?: string;
@@ -421,6 +426,9 @@ export type protocol_KubeSource = {
   "ca"?: string;
   "cert"?: string;
   "key"?: string;
+  "token"?: string;
+  "trust_exec"?: boolean;
+  "exec_review"?: string;
 };
 
 export type protocol_KubeBinding = {
@@ -429,12 +437,17 @@ export type protocol_KubeBinding = {
   "context": string;
   "namespaces": (Array<string> | null);
   "read_policy": string;
-  "scale_enabled"?: boolean;
-  "terminal_enabled"?: boolean;
+  "scale_policy": string;
+  "terminal_policy": string;
+  "mutation_policy": string;
+  "resources"?: (Array<string> | null);
   "log_policy": string;
 };
 
 export type protocol_StartParams = {
+  "privileged_file"?: protocol_FileParams;
+  "credential_use"?: protocol_CredentialUse;
+  "sudo"?: protocol_SudoExecution;
   "provision_purpose"?: string;
   "sudo_secret"?: string;
   "sudo_environment"?: string;
@@ -552,6 +565,11 @@ export type sshconn_AgentKey = {
 };
 
 export type protocol_KubeQuery = {
+  "group"?: string;
+  "version"?: string;
+  "name"?: string;
+  "operation"?: string;
+  "control"?: boolean;
   "page_token"?: string;
   "workspace_id": string;
   "cluster_id": string;
@@ -1116,6 +1134,11 @@ export type protocol_TestAuthChallenge = {
   "echo": (Array<boolean> | null);
 };
 
+export type core_SecretAccountPassword = {
+  "username": string;
+  "password": string;
+};
+
 export type core_SecretReview = {
   "missing"?: (Array<protocol_SecretItem> | null);
   "new_scope"?: boolean;
@@ -1136,6 +1159,9 @@ export type protocol_RiskFinding = {
 };
 
 export type protocol_Execution = {
+  "privileged_file"?: protocol_FileParams;
+  "credential_use"?: protocol_CredentialUse;
+  "sudo"?: protocol_SudoExecution;
   "secret_digest"?: string;
   "sudo_secret"?: string;
   "sudo_environment"?: string;
@@ -1188,6 +1214,30 @@ export type store_FileBackup = {
   "stored_bytes": number;
 };
 
+export type protocol_CredentialUse = {
+  "kind": string;
+  "environment": string;
+  "key": string;
+  "url": string;
+  "auth"?: string;
+  "user"?: string;
+  "method"?: string;
+  "headers"?: (Record<string, string> | null);
+  "body"?: string;
+  "statement"?: string;
+  "read_only"?: boolean;
+};
+
+export type protocol_SudoExecution = {
+  "user": string;
+  "argv"?: (Array<string> | null);
+  "script"?: string;
+  "interpreter"?: string;
+  "cwd"?: string;
+  "env"?: (Record<string, string> | null);
+  "stdin"?: (string | null);
+};
+
 export type core_OutputSearchMatch = {
   "seq": number;
   "stream": string;
@@ -1226,6 +1276,7 @@ export type core_HostBundleCandidate = {
 };
 
 export type protocol_KubeContext = {
+  "exec"?: protocol_KubeExecReview;
   "name": string;
   "cluster": string;
   "user": string;
@@ -1333,6 +1384,9 @@ export type core_PrivacyAirlockEvent = {
 };
 
 export type protocol_KubeResource = {
+  "kind"?: string;
+  "uid"?: string;
+  "resource_version"?: string;
   "revision"?: string;
   "name": string;
   "state": string;
@@ -1353,6 +1407,10 @@ export type protocol_ConnectRequestItem = {
 };
 
 export type protocol_TerminalAttachRequestItem = {
+  "operation"?: string;
+  "connection_id"?: string;
+  "columns"?: number;
+  "rows"?: number;
   "request_id": string;
   "terminal_id": string;
   "terminal_number"?: number;
@@ -1511,6 +1569,7 @@ export type protocol_SFTPDropItem = {
 };
 
 export type protocol_FileMetadata = {
+  "attributes"?: string;
   "uid": number;
   "gid": number;
   "mode": number;
@@ -1523,6 +1582,13 @@ export type protocol_SecretItem = {
   "target": protocol_SecretTarget;
 };
 
+export type protocol_KubeExecReview = {
+  "program": string;
+  "args": (Array<string> | null);
+  "environment": (Array<string> | null);
+  "digest": string;
+};
+
 export type redact_MappingContext = {
   "before": string;
   "after": string;
@@ -1532,6 +1598,7 @@ export type redact_MappingContext = {
 };
 
 export type protocol_KubeReview = {
+  "diff"?: string;
   "id": string;
   "caller": string;
   "context": string;

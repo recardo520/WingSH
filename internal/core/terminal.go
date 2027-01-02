@@ -65,6 +65,8 @@ func (r *terminalRuntime) registerLocked(next *liveTerminal) error {
 }
 
 type liveTerminal struct {
+	openRequest            *terminalAttachRequest
+	openPolicy             string
 	secretRuntime          *secretRuntime
 	secretStream           redact.SecretStream
 	workspaceAuthorization *store.WorkspaceSession
@@ -185,8 +187,9 @@ func (c *Core) terminalOpen(p protocol.TerminalParams, gui bool, auth *store.Wor
 	if c.closed || lc == nil || lc.conn == nil || lc.view.State != "ready" {
 		return protocol.TerminalView{}, protocol.Fail("CONNECTION_UNAVAILABLE", "创建终端需要 ready 连接")
 	}
-	if !gui && c.hostState.hosts[host].Policy != "auto" {
-		return protocol.TerminalView{}, protocol.Fail("PERMISSION_DENIED", "AI 终端仅在 auto 策略下开放")
+	policy := c.hostState.hosts[host].Policy
+	if !gui && policy != "auto" && policy != "confirm" {
+		return protocol.TerminalView{}, protocol.Fail("PERMISSION_DENIED", "此主机禁止 AI 创建终端")
 	}
 	if !gui {
 		if err := c.validateConnectRequestLocked(p.ConnectRequestID, host, auth); err != nil {
@@ -218,12 +221,32 @@ func (c *Core) terminalOpen(p protocol.TerminalParams, gui bool, auth *store.Wor
 		t.view.WriteEpoch = 1
 	}
 	t.workspaceAuthorization = auth
+	t.openPolicy = policy
 	// Reserve the slot and shutdown worker before releasing the registry lock.
 	// Metadata admission performs no network action and must not stall queries.
 	if err := c.terminalState.registerLocked(t); err != nil {
 		cancel()
 		model.Close()
 		return protocol.TerminalView{}, err
+	}
+	if !gui && policy == "confirm" {
+		c.expireTerminalRequestsLocked(time.Now())
+		if len(c.terminalState.terminalAttachRequests) >= 128 {
+			c.terminalState.removeLocked(t.view.ID)
+			cancel()
+			model.Close()
+			return protocol.TerminalView{}, protocol.Fail("QUOTA_EXCEEDED", "终端审批数量已达上限")
+		}
+		t.view.State, t.view.AIAuthorized = "pending_approval", false
+		identity, _ := executionDigest(c.hostState.hosts[host], protocol.Execution{}, p.ConnectionID)
+		r := &terminalAttachRequest{open: t, identity: identity, authorization: auth, workspace: p.WorkspaceID, hostPolicy: policy, tokenKey: t.boundToken, token: protocol.ID("resume"), lastPoll: time.Now(), view: protocol.TerminalAttachRequestItem{
+			RequestID: protocol.ID("termreq"), Operation: "open", ConnectionID: p.ConnectionID, Columns: p.Columns, Rows: p.Rows,
+			TerminalID: t.view.ID, TerminalNumber: t.view.Number, HostID: host, Caller: p.Caller, SessionID: p.SessionID, RequestedMode: "control", State: "pending", CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(2 * time.Minute),
+		}}
+		if c.terminalState.terminalAttachRequests == nil {
+			c.terminalState.terminalAttachRequests = map[string]*terminalAttachRequest{}
+		}
+		c.terminalState.terminalAttachRequests[r.view.RequestID], t.openRequest = r, r
 	}
 	t.history = protocol.TerminalSession{Terminal: t.view, HostName: c.hostState.hosts[host].Name, Address: c.hostState.hosts[host].Address, User: c.hostState.hosts[host].User, Port: c.hostState.hosts[host].Port, Columns: p.Columns, Rows: p.Rows}
 	c.workers.Add(1)
@@ -291,6 +314,9 @@ func (c *Core) runTerminal(ctx context.Context, t *liveTerminal, lc *liveConnect
 	var runErr error
 	outputComplete := false
 	defer func() { c.finishTerminal(t, runErr, outputComplete) }()
+	if runErr = c.waitTerminalOpen(ctx, t); runErr != nil {
+		return
+	}
 	prepare, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	session, release, err := lc.conn.Session(prepare)
@@ -319,7 +345,7 @@ func (c *Core) runTerminal(ctx context.Context, t *liveTerminal, lc *liveConnect
 		return
 	}
 	c.mu.Lock()
-	allowed := !c.closed && ctx.Err() == nil && t.view.State == "opening" && (!t.view.CreatedByAI || c.hostState.hosts[t.view.HostID].Policy == "auto" && t.view.InputOwner == "ai") && lc.conn.Host.TrustedKey == c.hostState.hosts[t.view.HostID].TrustedKey && (lc.conn.Host.JumpHostID == "" || lc.jumpFingerprint == c.hostState.hosts[lc.conn.Host.JumpHostID].Fingerprint)
+	allowed := !c.closed && ctx.Err() == nil && t.view.State == "opening" && (!t.view.CreatedByAI || c.hostState.hosts[t.view.HostID].Policy == t.openPolicy && t.view.AIAuthorized && t.view.InputOwner == "ai") && lc.conn.Host.TrustedKey == c.hostState.hosts[t.view.HostID].TrustedKey && (lc.conn.Host.JumpHostID == "" || lc.jumpFingerprint == c.hostState.hosts[lc.conn.Host.JumpHostID].Fingerprint)
 	c.mu.Unlock()
 	if !allowed {
 		unlock()

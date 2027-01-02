@@ -41,7 +41,18 @@ func validKubePolicy(v string) bool { return v == "deny" || v == "confirm" || v 
 
 func (c *Core) ImportKube(src protocol.KubeSource, digest string, b protocol.KubeBinding) (protocol.KubeBinding, error) {
 	var empty protocol.KubeBinding
-	if (src.Context != "" && src.Context != b.Context) || b.ID != "" || b.WorkspaceID == "" || len(b.Namespaces) < 1 || len(b.Namespaces) > 64 || !validKubePolicy(b.ReadPolicy) || !validKubePolicy(b.LogPolicy) {
+	if len(b.Resources) > 64 {
+		return empty, protocol.Fail("INVALID_ARGUMENT", "Too many resource scopes")
+	}
+	for _, resource := range b.Resources {
+		name, group, _ := strings.Cut(resource, ".")
+		if !kube.Label(name) || group != "" && !kube.ValidResourceName(group) {
+			return empty, protocol.Fail("INVALID_ARGUMENT", "Expected explicit resource names and API groups")
+		}
+	}
+	slices.Sort(b.Resources)
+	b.Resources = slices.Compact(b.Resources)
+	if (src.Context != "" && src.Context != b.Context) || b.ID != "" || b.WorkspaceID == "" || len(b.Namespaces) < 1 || len(b.Namespaces) > 64 || !validKubePolicy(b.ReadPolicy) || !validKubePolicy(b.LogPolicy) || !validKubePolicy(b.ScalePolicy) || !validKubePolicy(b.TerminalPolicy) || !validKubePolicy(b.MutationPolicy) {
 		return empty, protocol.Fail("INVALID_ARGUMENT", "Invalid Kubernetes binding")
 	}
 	for _, ns := range b.Namespaces {
@@ -111,10 +122,10 @@ func (c *Core) kubeTarget(q protocol.KubeQuery, ai bool) (protocol.KubeBinding, 
 	var zero protocol.KubeBinding
 	denied := protocol.Fail("PERMISSION_DENIED", "Cluster, namespace or operation is not authorized")
 	target := q
-	if q.Resource == "terminal" || q.Resource == "follow" {
+	if q.Version == "" && (q.Resource == "terminal" || q.Resource == "follow") {
 		target.Resource = "logs"
 	}
-	if q.Resource == "scale" {
+	if q.Version == "" && q.Resource == "scale" {
 		target.Resource = "deployments"
 	}
 	if err := kube.Validate(target); err != nil {
@@ -129,14 +140,23 @@ func (c *Core) kubeTarget(q protocol.KubeQuery, ai bool) (protocol.KubeBinding, 
 			continue
 		}
 		policy := b.ReadPolicy
-		if q.Resource == "logs" || q.Resource == "follow" {
-			policy = b.LogPolicy
+		if q.Version != "" && !slices.Contains(b.Resources, kube.ResourceKey(q)) {
+			return zero, "", denied
 		}
-		if q.Resource == "terminal" || q.Resource == "scale" {
-			if (q.Resource == "terminal" && !b.TerminalEnabled) || (q.Resource == "scale" && !b.ScaleEnabled) {
+		if q.Operation != "" {
+			if !slices.Contains([]string{"create", "update", "patch", "delete"}, q.Operation) || q.Version == "" {
 				return zero, "", denied
 			}
-			policy = "confirm"
+			policy = b.MutationPolicy
+		}
+		if q.Version == "" && (q.Resource == "logs" || q.Resource == "follow") {
+			policy = b.LogPolicy
+		}
+		if q.Version == "" && (q.Resource == "terminal" || q.Resource == "scale") {
+			policy = b.ScalePolicy
+			if q.Resource == "terminal" {
+				policy = b.TerminalPolicy
+			}
 		}
 		if ai && (!validKubePolicy(policy) || policy == "deny") {
 			return zero, "", denied
@@ -165,6 +185,9 @@ func (c *Core) ReadKube(q protocol.KubeQuery) (protocol.KubeResult, error) {
 
 func (c *Core) readKube(ctx context.Context, q protocol.KubeQuery, caller string, ai bool) (protocol.KubeResult, error) {
 	var zero protocol.KubeResult
+	if q.Operation != "" || q.Control {
+		return zero, protocol.Fail("INVALID_ARGUMENT", "Read accepts no mutation or control request")
+	}
 	if err := kube.Validate(q); err != nil {
 		return zero, err
 	}
@@ -193,7 +216,7 @@ func (c *Core) readKube(ctx context.Context, q protocol.KubeQuery, caller string
 	if err != nil {
 		return zero, err
 	}
-	if ai || !b.ScaleEnabled {
+	if ai || b.ScalePolicy == "deny" {
 		for i := range result.Items {
 			result.Items[i].Revision = ""
 		}
@@ -220,7 +243,7 @@ func (c *Core) readKube(ctx context.Context, q protocol.KubeQuery, caller string
 }
 
 func sameKubeBinding(a, b protocol.KubeBinding) bool {
-	return a.ID == b.ID && a.WorkspaceID == b.WorkspaceID && a.Context == b.Context && a.ReadPolicy == b.ReadPolicy && a.LogPolicy == b.LogPolicy && a.ScaleEnabled == b.ScaleEnabled && a.TerminalEnabled == b.TerminalEnabled && slices.Equal(a.Namespaces, b.Namespaces)
+	return a.ID == b.ID && a.WorkspaceID == b.WorkspaceID && a.Context == b.Context && a.ReadPolicy == b.ReadPolicy && a.LogPolicy == b.LogPolicy && a.ScalePolicy == b.ScalePolicy && a.TerminalPolicy == b.TerminalPolicy && a.MutationPolicy == b.MutationPolicy && slices.Equal(a.Resources, b.Resources) && slices.Equal(a.Namespaces, b.Namespaces)
 }
 
 func (c *Core) filterKube(ctx context.Context, b protocol.KubeBinding, s kube.Snapshot, r *protocol.KubeResult) error {
@@ -327,7 +350,14 @@ func (c *Core) kubeConfig(op *kubeOperation, b protocol.KubeBinding) (kube.Snaps
 	if json.Unmarshal(data, &sealed) != nil || !sameKubeBinding(sealed.Binding, b) {
 		return kube.Snapshot{}, protocol.Fail("CONFIG_CONFLICT", "Cluster binding mismatch")
 	}
-	return sealed.Config, nil
+	resolved, err := kube.ResolveAuth(op.ctx, sealed.Config)
+	if err != nil {
+		return kube.Snapshot{}, err
+	}
+	if err := c.checkKube(op); err != nil {
+		return kube.Snapshot{}, err
+	}
+	return resolved, nil
 }
 func (c *Core) kubeAudit(r protocol.KubeReview, action string) error {
 	q := r.Query

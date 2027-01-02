@@ -83,6 +83,9 @@ func (c *Core) TerminalSession(p protocol.TerminalParams) (protocol.TerminalView
 		return protocol.TerminalView{}, protocol.Fail("PERMISSION_DENIED", "终端未授权给此 CLI 会话")
 	}
 	v := c.terminalView(t, false)
+	if r := t.openRequest; r != nil && r.view.State == "pending" {
+		r.lastPoll = time.Now()
+	}
 	if v.InputOwner == "ai" {
 		v.InputLease = t.view.InputLease
 	} else {

@@ -2,6 +2,8 @@ package protocol
 
 const KubeOpsCapability = "k8s-ops-v1"
 const KubeCapability = "k8s-read-v1"
+const KubePolicyCapability = "k8s-policy-v2"
+const KubeResourceCapability = "k8s-resources-v1"
 
 // Desktop-only picker state. Never persist paths or accept these via Agent RPC.
 type KubeSource struct {
@@ -11,20 +13,31 @@ type KubeSource struct {
 	CA           string `json:"ca,omitempty"`
 	Cert         string `json:"cert,omitempty"`
 	Key          string `json:"key,omitempty"`
+	Token        string `json:"token,omitempty"`
+	TrustExec    bool   `json:"trust_exec,omitempty"`
+	ExecReview   string `json:"exec_review,omitempty"`
 }
 
 // Preview describes required file roles, not referenced paths or credentials.
 type KubeContext struct {
-	Name              string   `json:"name"`
-	Cluster           string   `json:"cluster"`
-	User              string   `json:"user"`
-	Namespace         string   `json:"namespace"`
-	Server            string   `json:"server"`
-	CA                string   `json:"ca"`
-	Auth              string   `json:"auth"`
-	Blocked           string   `json:"blocked,omitempty"`
-	Files             []string `json:"files,omitempty"`
-	ClientFingerprint string   `json:"client_fingerprint,omitempty"`
+	Exec              *KubeExecReview `json:"exec,omitempty"`
+	Name              string          `json:"name"`
+	Cluster           string          `json:"cluster"`
+	User              string          `json:"user"`
+	Namespace         string          `json:"namespace"`
+	Server            string          `json:"server"`
+	CA                string          `json:"ca"`
+	Auth              string          `json:"auth"`
+	Blocked           string          `json:"blocked,omitempty"`
+	Files             []string        `json:"files,omitempty"`
+	ClientFingerprint string          `json:"client_fingerprint,omitempty"`
+}
+
+type KubeExecReview struct {
+	Program     string   `json:"program"`
+	Args        []string `json:"args"`
+	Environment []string `json:"environment"`
+	Digest      string   `json:"digest"`
 }
 
 type KubePreview struct {
@@ -33,17 +46,24 @@ type KubePreview struct {
 }
 
 type KubeBinding struct {
-	ID              string   `json:"id"`
-	WorkspaceID     string   `json:"workspace_id"`
-	Context         string   `json:"context"`
-	Namespaces      []string `json:"namespaces"`
-	ReadPolicy      string   `json:"read_policy"`
-	ScaleEnabled    bool     `json:"scale_enabled,omitempty"`
-	TerminalEnabled bool     `json:"terminal_enabled,omitempty"`
-	LogPolicy       string   `json:"log_policy"`
+	ID             string   `json:"id"`
+	WorkspaceID    string   `json:"workspace_id"`
+	Context        string   `json:"context"`
+	Namespaces     []string `json:"namespaces"`
+	ReadPolicy     string   `json:"read_policy"`
+	ScalePolicy    string   `json:"scale_policy"`
+	TerminalPolicy string   `json:"terminal_policy"`
+	MutationPolicy string   `json:"mutation_policy"`
+	Resources      []string `json:"resources,omitempty"`
+	LogPolicy      string   `json:"log_policy"`
 }
 
 type KubeQuery struct {
+	Group       string `json:"group,omitempty"`
+	Version     string `json:"version,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Operation   string `json:"operation,omitempty"`
+	Control     bool   `json:"control,omitempty"`
 	PageToken   string `json:"page_token,omitempty"`
 	WorkspaceID string `json:"workspace_id"`
 	ClusterID   string `json:"cluster_id"`
@@ -54,12 +74,15 @@ type KubeQuery struct {
 }
 
 type KubeResource struct {
-	Revision   string   `json:"revision,omitempty"`
-	Name       string   `json:"name"`
-	State      string   `json:"state"`
-	Ready      int      `json:"ready"`
-	Desired    int      `json:"desired"`
-	Containers []string `json:"containers,omitempty"`
+	Kind            string   `json:"kind,omitempty"`
+	UID             string   `json:"uid,omitempty"`
+	ResourceVersion string   `json:"resource_version,omitempty"`
+	Revision        string   `json:"revision,omitempty"`
+	Name            string   `json:"name"`
+	State           string   `json:"state"`
+	Ready           int      `json:"ready"`
+	Desired         int      `json:"desired"`
+	Containers      []string `json:"containers,omitempty"`
 }
 type KubeResult struct {
 	NextPageToken string         `json:"next_page_token,omitempty"`
@@ -72,6 +95,7 @@ type KubeResult struct {
 }
 
 type KubeReview struct {
+	Diff       string    `json:"diff,omitempty"`
 	ID         string    `json:"id"`
 	Caller     string    `json:"caller"`
 	Context    string    `json:"context"`
@@ -83,6 +107,22 @@ type KubeReview struct {
 	Desired    int       `json:"desired"`
 	Session    string    `json:"session,omitempty"`
 	ExpiresAt  string    `json:"expires_at"`
+}
+
+type KubeMutationRequest struct {
+	Query  KubeQuery `json:"query"`
+	Key    string    `json:"key"`
+	Object string    `json:"object,omitempty"`
+}
+
+type KubeMutation struct {
+	ID       string    `json:"id"`
+	Query    KubeQuery `json:"query"`
+	Digest   string    `json:"digest"`
+	State    string    `json:"state"`
+	UID      string    `json:"uid,omitempty"`
+	Version  string    `json:"resource_version,omitempty"`
+	Readback string    `json:"readback,omitempty"`
 }
 
 type KubeScaleRequest struct {

@@ -105,7 +105,7 @@ func defaultRPC(r protocol.Request) (any, *protocol.Error) {
 	case "terminals.list":
 		return protocol.Page[protocol.TerminalView]{Items: []protocol.TerminalView{}}, nil
 	case "status":
-		return map[string]any{"app_version": "test", "accepting_jobs": true, "project_authorized": true, "workspace_name": "fixture", "connection_count": 1, "active_terminal_count": 0}, nil
+		return map[string]any{"app_version": "test", "capabilities": cliCapabilities(), "accepting_jobs": true, "project_authorized": true, "workspace_name": "fixture", "connection_count": 1, "active_terminal_count": 0}, nil
 	}
 	return nil, protocol.Fail("CAPABILITY_UNSUPPORTED", r.Method)
 }

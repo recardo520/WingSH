@@ -6,7 +6,12 @@ import (
 	"fmt"
 )
 
-const schemaVersion = 7
+const schemaVersion = 9
+
+const kubeMutationSchema = `CREATE TABLE IF NOT EXISTS kube_mutations(
+ id TEXT PRIMARY KEY, binding TEXT NOT NULL REFERENCES kube_bindings(id) ON DELETE CASCADE,
+ state TEXT NOT NULL, body BLOB NOT NULL);
+ CREATE INDEX IF NOT EXISTS kube_mutations_pending ON kube_mutations(state,binding);`
 
 const fileResultSchema = `CREATE TABLE IF NOT EXISTS file_change_results(
  change_id TEXT PRIMARY KEY REFERENCES file_changes(id) ON DELETE CASCADE,
@@ -35,7 +40,7 @@ const secretSchema = `CREATE TABLE IF NOT EXISTS project_secrets(
  id INTEGER PRIMARY KEY CHECK(id=1), account TEXT NOT NULL, sealed BLOB NOT NULL);`
 
 const controlSchema = `CREATE TABLE app_schema(version INTEGER NOT NULL);
-INSERT INTO app_schema VALUES(7);
+INSERT INTO app_schema VALUES(9);
 CREATE TABLE hosts(id TEXT PRIMARY KEY, body BLOB NOT NULL, trusted_key TEXT NOT NULL DEFAULT '');
 CREATE TABLE jobs(id TEXT PRIMARY KEY, host_id TEXT NOT NULL, idem_key TEXT NOT NULL UNIQUE, submission_digest TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, body BLOB NOT NULL, script_cipher BLOB, audit_expires_at TEXT, archived INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX jobs_order ON jobs(created_at DESC,id DESC);
@@ -95,7 +100,7 @@ func initializeSchema(db *sql.DB, aead cipher.AEAD) error {
 		return err
 	}
 	if tables == 0 {
-		if _, err = tx.Exec(controlSchema + appPrivacySchema + secretSchema + proxySchema + kubeSchema + kubeScaleSchema + fileResultSchema); err != nil {
+		if _, err = tx.Exec(controlSchema + appPrivacySchema + secretSchema + proxySchema + kubeSchema + kubeScaleSchema + fileResultSchema + kubeMutationSchema); err != nil {
 			return err
 		}
 		if _, err = writePrivacy(tx, aead, DefaultPrivacy()); err != nil {
@@ -145,6 +150,19 @@ func initializeSchema(db *sql.DB, aead cipher.AEAD) error {
 				AND NOT EXISTS(SELECT 1 FROM jobs WHERE idem_key=file_uploads.idem_key)
 				AND NOT EXISTS(SELECT 1 FROM job_tombstones WHERE idem_key=file_uploads.idem_key);
 				UPDATE app_schema SET version=7`); err != nil {
+				return err
+			}
+		}
+		if version < 8 {
+			if _, err = tx.Exec(kubeMutationSchema + "UPDATE app_schema SET version=8"); err != nil {
+				return fmt.Errorf("upgrade authorization receipts: %w", err)
+			}
+		}
+		if version < 9 {
+			if err = migrateKubePolicies(tx, aead); err != nil {
+				return fmt.Errorf("upgrade cluster policies: %w", err)
+			}
+			if _, err = tx.Exec("UPDATE app_schema SET version=9"); err != nil {
 				return err
 			}
 		}

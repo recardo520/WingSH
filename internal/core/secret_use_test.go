@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -8,13 +9,111 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 	"wingsh/internal/credential"
 	"wingsh/internal/protocol"
 )
+
+func TestSecretReviewFollowsJobAuthorization(t *testing.T) {
+	for _, kind := range []string{"env", "file", "sudo", "http", "postgres"} {
+		t.Run(kind, func(t *testing.T) {
+			entry := secretEntry{ID: "secret", Workspace: "workspace", Environment: "production", Key: "OPS", Policy: "follow", Version: 1, Revision: 2, Sealed: []byte{1}}
+			use := secretChange{Workspace: entry.Workspace, Environment: entry.Environment, Trust: "trust", Refs: []secretReference{{ID: entry.ID, Key: entry.Key, Version: entry.Version, Revision: entry.Revision}}}
+			if kind == "env" || kind == "file" {
+				use.Spec.Path = "/tmp/new-target"
+				if kind == "env" {
+					use.Refs[0].Field = "PASSWORD"
+				}
+			} else {
+				use.Kind, use.Command = kind, "new-operation"
+			}
+			for _, known := range []bool{false, true} {
+				for _, policy := range []string{"", "follow", "confirm", "deny", "invalid"} {
+					t.Run(policy+"/remembered="+strconv.FormatBool(known), func(t *testing.T) {
+						cat := secretCatalog{Entries: []secretEntry{entry}}
+						cat.Entries[0].Policy = policy
+						v := use
+						v.Refs = append([]secretReference(nil), use.Refs...)
+						if known {
+							v.Refs[0].Grant = "grant"
+							cat.Entries[0].Grants = []secretBinding{{ID: "grant", Host: "host", Trust: v.Trust, Target: v.target(v.Refs[0])}}
+						}
+						review, err := v.requiresReview(cat, "host", false)
+						if policy == "deny" || policy == "invalid" {
+							if err == nil {
+								t.Fatal("invalid or denied policy accepted")
+							}
+						} else if err != nil || review != (policy == "confirm") {
+							t.Fatalf("review=%t error=%v, policy=%q", review, err, policy)
+						}
+					})
+				}
+			}
+			for _, field := range []string{"version", "revision", "identity", "grant"} {
+				cat := secretCatalog{Entries: []secretEntry{entry}}
+				v := use
+				v.Refs = append([]secretReference(nil), use.Refs...)
+				switch field {
+				case "version":
+					cat.Entries[0].Version++
+				case "revision":
+					cat.Entries[0].Revision++
+				case "identity":
+					cat.Entries[0].ID = "replacement"
+				case "grant":
+					v.Refs[0].Grant = "revoked"
+				}
+				if _, err := v.requiresReview(cat, "host", false); err == nil {
+					t.Fatalf("stale %s accepted", field)
+				}
+			}
+			missing := use
+			missing.Refs = []secretReference{{Key: "MISSING", CreateType: "password"}}
+			if review, err := missing.requiresReview(secretCatalog{}, "host", true); err != nil || !review {
+				t.Fatalf("missing secret must require review, got review=%t error=%v", review, err)
+			}
+			if _, err := missing.requiresReview(secretCatalog{}, "host", false); err == nil {
+				t.Fatal("missing secret accepted at execution")
+			}
+		})
+	}
+}
+
+func TestMixedSecretPoliciesRequireStrictestDecision(t *testing.T) {
+	use := secretChange{Workspace: "w", Environment: "prod", Refs: []secretReference{{ID: "one", Key: "ONE", Version: 1}, {ID: "two", Key: "TWO", Version: 1}}}
+	cat := secretCatalog{Entries: []secretEntry{{ID: "one", Key: "ONE", Workspace: "w", Environment: "prod", Version: 1, Policy: "follow", Sealed: []byte{1}}, {ID: "two", Key: "TWO", Workspace: "w", Environment: "prod", Version: 1, Policy: "confirm", Sealed: []byte{2}}}}
+	if review, err := use.requiresReview(cat, "host", false); err != nil || !review {
+		t.Fatal("confirmation on one key was ignored", err)
+	}
+	cat.Entries[1].Policy = "deny"
+	if _, err := use.requiresReview(cat, "host", false); err == nil {
+		t.Fatal("denial on one key was ignored")
+	}
+}
+
+func createLocalTestSecret(t *testing.T, c *Core, token, environment, kind string) (SecretSummary, string) {
+	t.Helper()
+	response := accessRPC(c, token, "secrets.request", protocol.SecretParams{Environment: environment, IdempotencyKey: protocol.ID("local-secret"), Items: []protocol.SecretItem{{Key: "AUTH", Type: kind, Purpose: "isolated authorization test"}}})
+	if !response.OK {
+		t.Fatal(response.Error)
+	}
+	value := protocol.ID("synthetic-value")
+	if err := c.DecideProjectSecrets(SecretDecision{ID: response.Data.(protocol.SecretStatus).RequestID, Action: "save", Values: map[string]string{"AUTH": value}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range c.secretOverview().Entries {
+		if entry.Key == "AUTH" && entry.Environment == environment {
+			return entry, value
+		}
+	}
+	t.Fatal("local secret not saved")
+	return SecretSummary{}, ""
+}
 
 func TestLocalSecretRequest(t *testing.T) {
 	c, workspace := secretBundleDevice(t)
@@ -67,15 +166,35 @@ func TestLocalSecretRequest(t *testing.T) {
 func TestSudoSecretApproval(t *testing.T) {
 	password := protocol.ID("canary")
 	handler := func(command string, ch ssh.Channel) uint32 {
-		if !strings.HasPrefix(command, "/usr/bin/sudo -k -S -p wingsh_") || !strings.HasSuffix(command, " -u root -- /usr/bin/systemctl restart demo") || strings.Contains(command, password) {
+		fields := strings.Fields(command)
+		if len(fields) < 10 || !strings.HasPrefix(command, "/usr/bin/sudo -k -S -p '") || !strings.Contains(command, " -- /usr/bin/python3 -I -c ") || strings.Contains(command, password) {
 			return 11
 		}
-		marker := strings.Fields(command)[4]
+		marker := strings.Trim(fields[4], "'")
 		io.WriteString(ch.Stderr(), marker[:8])
 		io.WriteString(ch.Stderr(), marker[8:])
-		data, err := io.ReadAll(ch)
-		if err != nil || string(data) != password+"\n" {
+		reader := bufio.NewReader(ch)
+		line, err := reader.ReadString('\n')
+		if err != nil || line != password+"\n" {
 			return 12
+		}
+		ready := strings.Trim(fields[len(fields)-2], "'")
+		io.WriteString(ch.Stderr(), ready)
+		length, err := reader.ReadString('\n')
+		if err != nil {
+			return 13
+		}
+		size, err := strconv.Atoi(strings.TrimSpace(length))
+		if err != nil || size > 1<<20 {
+			return 14
+		}
+		data := make([]byte, size)
+		if _, err := io.ReadFull(reader, data); err != nil {
+			return 15
+		}
+		var spec protocol.SudoExecution
+		if json.Unmarshal(data, &spec) != nil || spec.Script != "/usr/bin/systemctl restart demo" || len(spec.Stdin) != 0 || bytes.Contains(data, []byte(password)) {
+			return 16
 		}
 		io.WriteString(ch, password[:8])
 		io.WriteString(ch, password[8:]+"\n")
@@ -95,12 +214,22 @@ func TestSudoSecretApproval(t *testing.T) {
 	if _, err = c.SetApprovalGrant(h.host.ID, 15); err != nil {
 		t.Fatal(err)
 	}
+	for _, structured := range []bool{false, true} {
+		p := protocol.StartParams{ConnectionID: h.connID, Mode: "sudo", Script: "/usr/bin/systemctl restart demo", SudoSecret: "OPS", SudoEnvironment: "test", ProvisionPurpose: "demo", IdempotencyKey: protocol.ID("obsolete")}
+		if structured {
+			p.Sudo = &protocol.SudoExecution{User: "root", Argv: []string{"/usr/bin/systemctl", "restart", "demo"}}
+		}
+		response := accessRPC(c, token, "jobs.start", p)
+		if response.OK || response.Error == nil || response.Error.Code != "INVALID_ARGUMENT" {
+			t.Fatal("accepted unstructured or conflicting sudo input", response.Error)
+		}
+	}
 	for _, action := range []string{"job_save", "job_once"} {
 		name := "OPS"
 		if action == "job_save" {
 			name = "SAVE_ONLY"
 		}
-		r := accessRPC(c, token, "jobs.start", protocol.StartParams{ConnectionID: h.connID, Mode: "sudo", Script: "/usr/bin/systemctl restart demo", SudoSecret: name, SudoEnvironment: "test", ProvisionPurpose: "demo", IdempotencyKey: protocol.ID("test"), RunTimeoutMS: 3000})
+		r := accessRPC(c, token, "jobs.start", protocol.StartParams{ConnectionID: h.connID, Mode: "sudo", Sudo: &protocol.SudoExecution{User: "root", Script: "/usr/bin/systemctl restart demo", Interpreter: "/bin/sh"}, SudoSecret: name, SudoEnvironment: "test", ProvisionPurpose: "demo", IdempotencyKey: protocol.ID("test"), RunTimeoutMS: 3000})
 		if !r.OK {
 			t.Fatal(r.Error)
 		}
@@ -130,12 +259,22 @@ func TestSudoSecretApproval(t *testing.T) {
 			t.Fatal("combined approval failed", done.State, done.Error)
 		}
 	}
+	if err = c.RevokeApprovalGrant(h.host.ID); err != nil {
+		t.Fatal(err)
+	}
 	start := func(script string) protocol.Response {
-		return accessRPC(c, token, "jobs.start", protocol.StartParams{ConnectionID: h.connID, Mode: "sudo", Script: script, IdempotencyKey: protocol.ID("test"), SudoEnvironment: "test", SudoSecret: "OPS", RunTimeoutMS: 3000})
+		return accessRPC(c, token, "jobs.start", protocol.StartParams{ConnectionID: h.connID, Mode: "sudo", Sudo: &protocol.SudoExecution{User: "root", Script: script, Interpreter: "/bin/sh"}, IdempotencyKey: protocol.ID("test"), SudoEnvironment: "test", SudoSecret: "OPS", RunTimeoutMS: 3000})
 	}
 	cmd := "/usr/bin/systemctl restart demo"
-	if start(cmd+"; id").OK || start("/bin/sh").OK {
-		t.Fatal("unrestricted sudo")
+	for _, script := range []string{cmd + "; id", "/bin/sh"} {
+		response := start(script)
+		if !response.OK || response.Data.(protocol.Job).State != "pending_approval" {
+			t.Fatal("new operation did not require exact review", response.Error)
+		}
+		job := response.Data.(protocol.Job)
+		if _, err := c.Approve(job.ID, job.ExecutionDigest, false); err != nil {
+			t.Fatal(err)
+		}
 	}
 	submit := func(pending bool) protocol.Job {
 		t.Helper()
@@ -181,7 +320,13 @@ func TestSudoSecretApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	verify(j)
+	if _, err = c.SetApprovalGrant(h.host.ID, 15); err != nil {
+		t.Fatal(err)
+	}
 	verify(submit(false))
+	if err = c.RevokeApprovalGrant(h.host.ID); err != nil {
+		t.Fatal(err)
+	}
 	r := start("/usr/bin/systemctl restart other")
 	if !r.OK || r.Data.(protocol.Job).State != "pending_approval" {
 		t.Fatal("scope widened")
@@ -203,6 +348,104 @@ func TestSudoSecretApproval(t *testing.T) {
 	}
 }
 
+func TestSudoAutoHostFollowsSecretPolicyForNewCommands(t *testing.T) {
+	password := protocol.ID("sudo-password")
+	var executions int
+	handler := func(command string, ch ssh.Channel) uint32 {
+		fields := strings.Fields(command)
+		if len(fields) < 10 || !strings.HasPrefix(command, "/usr/bin/sudo -k -S -p '") || strings.Contains(command, password) {
+			return 11
+		}
+		prompt := strings.Trim(fields[4], "'")
+		io.WriteString(ch.Stderr(), prompt)
+		reader := bufio.NewReader(ch)
+		if line, err := reader.ReadString('\n'); err != nil || line != password+"\n" {
+			return 12
+		}
+		ready := strings.Trim(fields[len(fields)-2], "'")
+		io.WriteString(ch.Stderr(), ready)
+		length, err := reader.ReadString('\n')
+		if err != nil {
+			return 13
+		}
+		size, err := strconv.Atoi(strings.TrimSpace(length))
+		if err != nil || size > 1<<20 {
+			return 14
+		}
+		data := make([]byte, size)
+		if _, err = io.ReadFull(reader, data); err != nil {
+			return 15
+		}
+		var spec protocol.SudoExecution
+		if json.Unmarshal(data, &spec) != nil || len(spec.Argv) == 0 || bytes.Contains(data, []byte(password)) {
+			return 16
+		}
+		executions++
+		io.WriteString(ch, "ok\n")
+		return 0
+	}
+	h := startSFTPLoopbackWithExec(t, "auto", 3, handler)
+	c := h.core
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		t.Fatal(err)
+	}
+	c.secrets.key = func(string, bool) (cipher.AEAD, error) { return credential.Cipher(key) }
+	w, err := c.SaveWorkspace(WorkspaceInput{Name: "sudo-auto", HostIDs: []string{h.host.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Repeat("f", 64)
+	grantAccess(t, c, token, w.ID, t.TempDir())
+	if err = c.DecideProjectSecrets(SecretDecision{
+		ID: w.ID, Environment: "production", Key: "OPS", Type: "password", Purpose: "approved sudo authentication",
+		Action: "create", Values: map[string]string{"OPS": password},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	start := func(argv ...string) protocol.Job {
+		t.Helper()
+		response := accessRPC(c, token, "jobs.start", protocol.StartParams{
+			ConnectionID: h.connID, Mode: "sudo", Sudo: &protocol.SudoExecution{User: "root", Argv: argv},
+			SudoSecret: "OPS", SudoEnvironment: "production", IdempotencyKey: protocol.ID("sudo-auto"), RunTimeoutMS: 3000,
+		})
+		if !response.OK {
+			t.Fatal(response.Error)
+		}
+		job := response.Data.(protocol.Job)
+		if job.State == "pending_approval" {
+			t.Fatal("automatic host with follow policy unexpectedly required command approval")
+		}
+		return job
+	}
+	for _, argv := range [][]string{{"/usr/bin/id", "-u"}, {"/usr/bin/uname", "-s"}} {
+		job := start(argv...)
+		if done := waitJob(t, c, job.ID); done.State != "succeeded" {
+			t.Fatalf("automatic sudo failed for %v: %s %v", argv, done.State, done.Error)
+		}
+	}
+	if executions != 2 {
+		t.Fatalf("executed %d commands, want 2", executions)
+	}
+
+	entry := c.secretOverview().Entries[0]
+	if err = c.DecideProjectSecrets(SecretDecision{ID: entry.ID, Version: entry.Version, Action: "policy", Policy: "confirm"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	response := accessRPC(c, token, "jobs.start", protocol.StartParams{
+		ConnectionID: h.connID, Mode: "sudo", Sudo: &protocol.SudoExecution{User: "root", Argv: []string{"/usr/bin/uptime"}},
+		SudoSecret: "OPS", SudoEnvironment: "production", IdempotencyKey: protocol.ID("sudo-secret-confirm"), RunTimeoutMS: 3000,
+	})
+	if !response.OK || response.Data.(protocol.Job).State != "pending_approval" {
+		t.Fatal("explicit secret confirmation did not require approval", response.Error)
+	}
+	job := response.Data.(protocol.Job)
+	if _, err = c.Approve(job.ID, job.ExecutionDigest, false); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestProjectSecretCombinedFile(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("requires Linux SFTP metadata checks")
@@ -212,7 +455,7 @@ func TestProjectSecretCombinedFile(t *testing.T) {
 	path := p.Items[0].Target.Path
 	apply := func() protocol.Job {
 		t.Helper()
-		r := accessRPC(c, token, "secrets.apply", protocol.SecretParams{Review: true, ProvisionPurpose: "database access", Environment: p.Environment, HostID: p.HostID, ConnectionID: h.connID, Path: path, Fields: map[string]string{"TOKEN": "TOKEN", "PASS": "PASS"}, IdempotencyKey: protocol.ID("write")})
+		r := accessRPC(c, token, "secrets.apply", protocol.SecretParams{ProvisionPurpose: "database access", Environment: p.Environment, HostID: p.HostID, ConnectionID: h.connID, Path: path, Fields: map[string]string{"TOKEN": "TOKEN", "PASS": "PASS"}, IdempotencyKey: protocol.ID("write")})
 		if !r.OK {
 			t.Fatal(r.Error)
 		}
@@ -256,26 +499,172 @@ func TestProjectSecretCombinedFile(t *testing.T) {
 	}
 }
 
+func TestProjectSecretNewTargetsFollowHostAuthorization(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("requires Linux SFTP metadata checks")
+	}
+	for _, authorization := range []string{"auto", "confirm", "temporary", "inspection-only"} {
+		t.Run(authorization, func(t *testing.T) {
+			policy := "confirm"
+			if authorization == "auto" {
+				policy = "auto"
+			}
+			h, token, p := secretFixture(t, policy)
+			c := h.core
+			_, value := createLocalTestSecret(t, c, token, p.Environment, "text")
+			if authorization == "temporary" {
+				if _, err := c.SetApprovalGrant(h.host.ID, 15); err != nil {
+					t.Fatal(err)
+				}
+			} else if authorization == "inspection-only" {
+				if _, err := c.SetInspectionGrant(h.host.ID, []string{"disk"}, 15); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, suffix := range []string{".acceptance-one", ".acceptance-two", ".whole-file"} {
+				target := p.Items[0].Target.Path + suffix
+				params := protocol.SecretParams{Environment: p.Environment, HostID: p.HostID, ConnectionID: h.connID, Path: target, Fields: map[string]string{"PASSWORD": "AUTH"}, IdempotencyKey: protocol.ID("new-secret-target")}
+				want := "PASSWORD=" + value + "\n"
+				if suffix == ".whole-file" {
+					params.Fields, params.From, want = nil, "AUTH", value
+				}
+				response := accessRPC(c, token, "secrets.apply", params)
+				if !response.OK {
+					t.Fatal(response.Error)
+				}
+				job := response.Data.(protocol.Job)
+				pending := authorization == "confirm" || authorization == "inspection-only"
+				if (job.State == "pending_approval") != pending {
+					t.Fatalf("authorization=%s state=%s", authorization, job.State)
+				}
+				if pending {
+					if _, err := os.Stat(target); !os.IsNotExist(err) {
+						t.Fatal("unapproved write touched target", err)
+					}
+					if _, err := c.Approve(job.ID, job.ExecutionDigest, true); err != nil {
+						t.Fatal(err)
+					}
+				}
+				done := waitJob(t, c, job.ID)
+				if done.State != "succeeded" || done.FileEvidence == nil || done.FileEvidence.State != "applied" {
+					t.Fatal("project-secret write failed", done.State, done.Error)
+				}
+				got, err := os.ReadFile(target)
+				if err != nil || string(got) != want {
+					t.Fatal("project-secret file contents mismatch", err)
+				}
+				if !c.secrets.protected(p.HostID, target) || len(c.secretOverview().Entries[0].Locations) != 0 {
+					t.Fatal("protection missing or scope persisted without a request")
+				}
+			}
+		})
+	}
+}
+
+func TestProjectSecretQueuedUsesRespectRevocation(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("requires Linux SFTP metadata checks")
+	}
+	for _, action := range []string{"revoke", "confirm", "deny", "replace", "delete", "temporary-revoke", "temporary-expire"} {
+		t.Run(action, func(t *testing.T) {
+			policy := "auto"
+			if strings.HasPrefix(action, "temporary-") {
+				policy = "confirm"
+			}
+			h, token, p := secretFixture(t, policy)
+			c := h.core
+			entry, value := createLocalTestSecret(t, c, token, p.Environment, "text")
+			if policy == "confirm" {
+				if _, err := c.SetApprovalGrant(h.host.ID, 15); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c.mu.Lock()
+			c.jobState.scheduler.scheduling = true
+			c.mu.Unlock()
+			params := protocol.SecretParams{Environment: p.Environment, HostID: p.HostID, ConnectionID: h.connID, Path: p.Items[0].Target.Path + ".queued", Fields: map[string]string{"PASSWORD": entry.Key}, IdempotencyKey: protocol.ID("queued-secret")}
+			response := accessRPC(c, token, "secrets.apply", params)
+			if !response.OK || response.Data.(protocol.Job).State != "queued" {
+				t.Fatal("expected automatically authorized queued write", response)
+			}
+			job := response.Data.(protocol.Job)
+			decision := SecretDecision{ID: entry.ID, Version: entry.Version, Action: action}
+			switch action {
+			case "confirm", "deny":
+				decision.Action, decision.Policy = "policy", action
+			case "replace":
+				decision.Values = map[string]string{entry.Key: protocol.ID("replacement")}
+			case "temporary-revoke":
+				if err := c.RevokeApprovalGrant(h.host.ID); err != nil {
+					t.Fatal(err)
+				}
+			case "temporary-expire":
+				c.mu.Lock()
+				grant := c.hostState.approvalGrants[h.host.ID]
+				grant.ExpiresAt = time.Now().Add(-time.Second)
+				c.hostState.approvalGrants[h.host.ID] = grant
+				c.mu.Unlock()
+				c.expireApprovalGrants()
+			}
+			if !strings.HasPrefix(action, "temporary-") {
+				if err := c.DecideProjectSecrets(decision, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c.mu.Lock()
+			c.jobState.scheduler.scheduling = false
+			c.schedule()
+			c.mu.Unlock()
+			done := waitJob(t, c, job.ID)
+			if done.Started || done.State != "failed" && done.State != "cancelled" {
+				t.Fatal("invalidated write executed", done.State, done.Error)
+			}
+			if _, err := os.Stat(params.Path); !os.IsNotExist(err) {
+				t.Fatal("invalidated write touched the target", err)
+			}
+			if action == "revoke" {
+				// Revoking remembered scopes fences the frozen task. It does not
+				// silently change follow to deny for a freshly authorized operation.
+				params.IdempotencyKey = protocol.ID("fresh-secret")
+				response = accessRPC(c, token, "secrets.apply", params)
+				if !response.OK || response.Data.(protocol.Job).State == "pending_approval" {
+					t.Fatal("fresh follow-host request required target approval", response)
+				}
+				if fresh := waitJob(t, c, response.Data.(protocol.Job).ID); fresh.State != "succeeded" {
+					t.Fatal("fresh follow-host write failed", fresh.State, fresh.Error)
+				}
+				if got, err := os.ReadFile(params.Path); err != nil || string(got) != "PASSWORD="+value+"\n" {
+					t.Fatal("fresh follow-host write had wrong content", err)
+				}
+			}
+		})
+	}
+}
+
 func TestSudoPromptRejectsAmbiguousInput(t *testing.T) {
 	for _, tc := range []struct {
 		chunks []string
 		want   int
+		closed bool
 	}{
-		{[]string{"notice", "fresh-marker"}, 0},
-		{[]string{"fresh-", "wrong"}, 0},
-		{[]string{"fresh-marker extra"}, 0},
-		{[]string{"fresh-", "marker", "fresh-marker"}, 1},
+		{[]string{"notice", "fresh-marker", "another prompt"}, 1, true},
+		{[]string{"fresh-", "wrong"}, 0, false},
+		{[]string{"fresh-marker extra"}, 1, true},
+		{[]string{"fresh-", "marker", "fresh-marker"}, 1, true},
 	} {
 		pr, pw := io.Pipe()
 		calls := 0
-		w := sudoPrompt{marker: []byte("fresh-marker"), stdin: pw, stderr: io.Discard, authenticate: func(io.Writer) error { calls++; return nil }}
+		w := sudoTransport{prompt: []byte("fresh-marker"), ready: []byte("payload-ready"), stdin: pw, stderr: io.Discard, authenticate: func(io.Writer) error { calls++; return nil }, deliver: func(io.Writer) error { t.Fatal("ambiguous dialogue delivered business payload"); return nil }}
 		for _, chunk := range tc.chunks {
 			if _, err := w.Write([]byte(chunk)); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if calls != tc.want || !w.done {
+		if calls != tc.want || w.done != tc.closed {
 			t.Fatalf("unexpected authentication count %d for %q", calls, tc.chunks)
+		}
+		if !tc.closed {
+			pw.Close()
 		}
 		if _, err := pr.Read(make([]byte, 1)); err != io.EOF {
 			t.Fatal("authentication input left open")

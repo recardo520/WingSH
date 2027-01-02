@@ -23,6 +23,61 @@
 .pv-map-list {
   overflow: hidden;
 }
+.pv-map-group-shell {
+  display: contents;
+}
+.pv-map-group {
+  padding: var(--space-14) var(--space-16);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  transition: background var(--motion-quick) var(--ease);
+}
+.pv-map-group:last-child {
+  border-bottom: 0;
+}
+.pv-map-group:hover {
+  background: var(--bg-hover);
+}
+.pv-map-group-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-6) var(--space-8);
+  color: var(--ink-2);
+  font-size: var(--text-small);
+}
+.pv-group-source {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-6) var(--space-8);
+  margin-left: auto;
+}
+.pv-output-label {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+.pv-group-categories {
+  color: var(--ink-3);
+}
+.pv-map-group-items {
+  border-top: 1px solid var(--line);
+}
+.pv-map-group-items .pv-map-item {
+  padding: var(--space-10) 0;
+}
+.pv-map-group-items .pv-map-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.pv-map-group-items .pv-map-item:hover {
+  background: transparent;
+}
+.pv-ctx-box-grouped .pv-ctx-code {
+  padding: var(--space-2) var(--space-10) 0;
+}
 .pv-map-item {
   padding: var(--space-14) var(--space-16);
   border-bottom: 1px solid var(--line);
@@ -241,7 +296,7 @@
 @container privacy (max-width: 680px) {
   .pv-mappings-filters > input { flex-basis: 100%; max-width: none; }
   .pv-mappings-filters .mapping-scope { flex: 1 1 100px; min-width: 0; max-width: none; }
-  .pv-map-item { padding: var(--space-12); }
+  .pv-map-item, .pv-map-group { padding: var(--space-12); }
   .pv-map-head {
     flex-direction: column;
     align-items: flex-start;

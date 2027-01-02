@@ -24,6 +24,9 @@ func ValidResourceName(s string) bool {
 	return true
 }
 func endpoint(q protocol.KubeQuery) (string, error) {
+	if q.Version != "" {
+		return ResourcePath(q)
+	}
 	invalid := protocol.Fail("INVALID_ARGUMENT", "Expected an explicit namespace and supported Kubernetes target")
 	if !Label(q.Namespace) || len(q.PageToken) > 64 {
 		return "", invalid
@@ -53,6 +56,9 @@ func Validate(q protocol.KubeQuery) error { _, err := endpoint(q); return err }
 // Build an isolated transport. In particular, do not use ambient proxies,
 // redirect credentials, or retain TLS sessions after a binding is removed.
 func ReadAPI(ctx context.Context, s Snapshot, q protocol.KubeQuery, continuation string) (protocol.KubeResult, string, error) {
+	if q.Version != "" {
+		return ReadResources(ctx, s, q, continuation)
+	}
 	result := protocol.KubeResult{ClusterID: q.ClusterID, Namespace: q.Namespace, Resource: q.Resource, Items: []protocol.KubeResource{}}
 	path, err := endpoint(q)
 	if err != nil {

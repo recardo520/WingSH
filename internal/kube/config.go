@@ -1,5 +1,5 @@
-// Package kube handles only static credentials and fixed Kubernetes API operations.
-// Never load ambient configuration, credential plugins or referenced files.
+// Package kube loads only selected, reviewed cluster identities. Import and
+// preview never execute credential plugins or open unselected credential files.
 package kube
 
 import (
@@ -30,6 +30,7 @@ type Snapshot struct {
 	Server        string
 	CA, Cert, Key []byte
 	Token         string
+	Exec          *TrustedExec
 }
 
 var label = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
@@ -108,7 +109,7 @@ func parseSource(raw []byte, src protocol.KubeSource) (protocol.KubePreview, map
 	if external && src.ConfigDigest != preview.Digest {
 		return empty, nil, errors.New("Kubeconfig changed; select it again")
 	}
-	if !external && (src.CA != "" || src.Cert != "" || src.Key != "" || src.ConfigDigest != "") {
+	if !external && (src.CA != "" || src.Cert != "" || src.Key != "" || src.Token != "" || src.TrustExec || src.ExecReview != "" || src.ConfigDigest != "") {
 		return empty, nil, badFile
 	}
 	selected := map[string]Snapshot{}
@@ -129,7 +130,7 @@ func parseSource(raw []byte, src protocol.KubeSource) (protocol.KubePreview, map
 		cluster, user := clusters[x.Cluster], users[x.AuthInfo]
 		snap, reason := inspect(&item, cluster, user)
 		if external && src.Context == entry.Name {
-			if reason != "external_files" {
+			if reason != "external_files" && reason != "auth_review" {
 				return empty, nil, badFile
 			}
 			// Only the user-picked paths can supply bytes. Never try the paths
@@ -143,6 +144,24 @@ func parseSource(raw []byte, src protocol.KubeSource) (protocol.KubePreview, map
 			snap, reason = inspect(&item, cluster, user)
 			item.Files = roles
 		}
+		if snap.Exec != nil && (reason == "auth_review" || reason == "") {
+			review, err := inspectExec(src.Path, entry.Name, preview.Digest, snap)
+			if err != nil {
+				item.Blocked = "exec_unavailable"
+				preview.Contexts = append(preview.Contexts, item)
+				continue
+			}
+			item.Exec = review
+			if external && src.Context == entry.Name && src.TrustExec && src.ExecReview == review.Digest {
+				snap.Exec.Program, snap.Exec.Review = review.Program, review.Digest
+				snap.Exec.ConfigDigest, snap.Exec.Context = preview.Digest, entry.Name
+				snap.Exec.SourceFile = src.Path
+				reason = ""
+			}
+			if external && src.Context == entry.Name {
+				preview.Digest, _ = protocol.Digest([]string{preview.Digest, review.Digest})
+			}
+		}
 		item.Blocked = reason
 		if reason == "" && (!external || src.Context == entry.Name) {
 			selected[entry.Name] = snap
@@ -155,6 +174,29 @@ func parseSource(raw []byte, src protocol.KubeSource) (protocol.KubePreview, map
 	return preview, selected, nil
 }
 func inspect(item *protocol.KubeContext, c v1.Cluster, u v1.AuthInfo) (Snapshot, string) {
+	if u.Exec != nil || u.TokenFile != "" {
+		if u.Exec != nil && u.TokenFile != "" || u.Token != "" || u.Username != "" || u.Password != "" || u.AuthProvider != nil || len(u.ClientCertificateData) != 0 || u.ClientCertificate != "" || len(u.ClientKeyData) != 0 || u.ClientKey != "" {
+			return Snapshot{}, "unsupported_auth"
+		}
+		copy := u
+		copy.Exec, copy.TokenFile, copy.Token = nil, "", "wingsh-managed-auth"
+		s, reason := inspect(item, c, copy)
+		s.Token = ""
+		if u.TokenFile != "" {
+			item.Auth = "token_file"
+			item.Files = append(item.Files, "token")
+			if reason == "" {
+				reason = "external_files"
+			}
+		} else {
+			item.Auth = "exec"
+			s.Exec = &TrustedExec{Config: *u.Exec}
+			if reason == "" {
+				reason = "auth_review"
+			}
+		}
+		return s, reason
+	}
 	var s Snapshot
 	server, err := url.Parse(c.Server)
 	if err != nil || server.Scheme != "https" || server.Hostname() == "" || server.User != nil || server.RawQuery != "" || server.ForceQuery || server.Fragment != "" || server.RawPath != "" || (server.Path != "" && server.Path != "/") || !validName(server.Host) || c.InsecureSkipTLSVerify || c.ProxyURL != "" || c.TLSServerName != "" {
@@ -236,7 +278,7 @@ func applyFiles(src protocol.KubeSource, c *v1.Cluster, u *v1.AuthInfo) (string,
 		{src.Cert, &u.ClientCertificate, &u.ClientCertificateData, 1 << 20},
 		{src.Key, &u.ClientKey, &u.ClientKeyData, 64 << 10},
 	}
-	var hashes [3][32]byte
+	var hashes [4][32]byte
 	for i, f := range files {
 		if (*f.ref == "") != (f.path == "") {
 			return "", invalid
@@ -256,6 +298,23 @@ func applyFiles(src protocol.KubeSource, c *v1.Cluster, u *v1.AuthInfo) (string,
 		*f.ref = ""
 		*f.data = raw
 	}
+	if u.TokenFile != "" {
+		if src.Token == "" {
+			return "", invalid
+		}
+		raw, err := readFile(src.Token, 16385)
+		if err != nil {
+			return "", invalid
+		}
+		defer clear(raw)
+		hashes[3] = sha256.Sum256(raw)
+		u.Token, u.TokenFile = strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r"), ""
+	} else if src.Token != "" {
+		return "", invalid
+	}
+	// The selected paths and bytes define the review. The act of approving it
+	// must not change its digest or recursively include the previous review.
+	src.TrustExec, src.ExecReview = false, ""
 	return protocol.Digest([]any{src, hashes})
 }
 

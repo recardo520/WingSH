@@ -16,6 +16,7 @@ export type Approval = {
   | { kind: "job"; request: Job }
   | { kind: "workspace"; request: WorkspaceAccessRequest }
   | { kind: "secret"; request: core_SecretPrompt }
+  | { kind: "terminal"; request: import("../../api").TerminalAttachRequestItem }
 );
 
 const Queue = createContext<Approval[]>([]);
@@ -29,6 +30,7 @@ export function ApprovalQueueProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const jobs = useCoreDataStore((s) => s.snapshot?.pending_approvals);
   const kube = useCoreDataStore(s => s.snapshot?.pending_kube);
+  const terminals = useCoreDataStore(s => s.snapshot?.pending_terminal_requests);
   const access = useCoreDataStore((s) => s.snapshot?.pending_workspace_requests);
   const secrets = useCoreDataStore((s) => s.snapshot?.project_secrets);
   const hosts = useCoreDataStore((s) => s.hostMap);
@@ -38,6 +40,11 @@ export function ApprovalQueueProvider({ children }: { children: ReactNode }) {
   const pending = useMemo<Approval[]>(() => {
     const list: Approval[] = [];
     const now = Date.now();
+    for (const r of terminals ?? []) {
+      if (r.operation !== "open" || r.state !== "pending" || !(Date.parse(r.expires_at) > now)) continue;
+      list.push({ kind: "terminal", request: r, key: "terminal:" + r.request_id, hostId: r.host_id, expiresAt: r.expires_at,
+        title: t("创建并控制终端", "Create and control terminal"), subtitle: hosts.get(r.host_id)?.name ?? r.host_id });
+    }
     for (const r of kube ?? []) {
       if (Date.parse(r.expires_at) <= now) continue;
       list.push({kind: "kube", request: r, key: "kube:" + r.id, expiresAt: r.expires_at,
@@ -81,7 +88,7 @@ export function ApprovalQueueProvider({ children }: { children: ReactNode }) {
     // A successful decision must not reappear if the next snapshot fails.
     const handled = new Set(history.map((row) => row.key));
     return list.filter((item) => !handled.has(item.key));
-  }, [access, kube, secrets, jobs, hosts, t, expiryTick, history]);
+  }, [access, kube, terminals, secrets, jobs, hosts, t, expiryTick, history]);
 
   useEffect(() => {
     if (secrets?.locked)

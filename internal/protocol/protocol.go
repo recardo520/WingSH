@@ -13,8 +13,8 @@ import (
 // calls. Callers add it to terminal/job waiting rather than shorten that wait.
 const PrivacyReadTimeout = 70 * time.Second
 
-const Version = "1.1"
-const AppVersion = "1.1.1"
+const Version = "1.2"
+const AppVersion = "1.1.2"
 const MaxScriptBytes = 4 << 20
 const MaxRequestBytes = 6 << 20
 
@@ -98,6 +98,9 @@ type Connection struct {
 }
 
 type StartParams struct {
+	PrivilegedFile   *FileParams       `json:"privileged_file,omitempty"`
+	CredentialUse    *CredentialUse    `json:"credential_use,omitempty"`
+	Sudo             *SudoExecution    `json:"sudo,omitempty"`
 	ProvisionPurpose string            `json:"provision_purpose,omitempty"`
 	SudoSecret       string            `json:"sudo_secret,omitempty"`
 	SudoEnvironment  string            `json:"sudo_environment,omitempty"`
@@ -181,12 +184,15 @@ func (j Job) Unresolved() bool {
 }
 
 type Execution struct {
-	SecretDigest    string   `json:"secret_digest,omitempty"`
-	SudoSecret      string   `json:"sudo_secret,omitempty"`
-	SudoEnvironment string   `json:"sudo_environment,omitempty"`
-	ExecProtocol    string   `json:"exec_protocol,omitempty"`
-	InterpreterArgs []string `json:"interpreter_args,omitempty"`
-	Supervision     string   `json:"supervision,omitempty"`
+	PrivilegedFile  *FileParams    `json:"privileged_file,omitempty"`
+	CredentialUse   *CredentialUse `json:"credential_use,omitempty"`
+	Sudo            *SudoExecution `json:"sudo,omitempty"`
+	SecretDigest    string         `json:"secret_digest,omitempty"`
+	SudoSecret      string         `json:"sudo_secret,omitempty"`
+	SudoEnvironment string         `json:"sudo_environment,omitempty"`
+	ExecProtocol    string         `json:"exec_protocol,omitempty"`
+	InterpreterArgs []string       `json:"interpreter_args,omitempty"`
+	Supervision     string         `json:"supervision,omitempty"`
 	// Set only by the desktop file submission path, never by StartParams/IPC.
 	DesktopFile     bool         `json:"desktop_file,omitempty"`
 	FileApply       *FileApply   `json:"file_apply,omitempty"`
@@ -476,7 +482,7 @@ type TerminalPage struct {
 // IsSubmission identifies operations whose acknowledgement carries a durable job ID.
 func IsSubmission(method string) bool {
 	switch method {
-	case "secrets.apply", "jobs.start", "file.change.create", "file.rollback", "file.upload.commit":
+	case "secrets.apply", "jobs.start", "file.change.create", "file.rollback", "file.upload.commit", "file.privileged":
 		return true
 	}
 	return false

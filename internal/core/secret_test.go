@@ -101,8 +101,15 @@ func TestProjectSecretBoundary(t *testing.T) {
 	args.Path = path
 	args.ConnectionID = h.connID
 	args.Fields = map[string]string{"OTHER": "API_KEY"}
+	entry := c.secretOverview().Entries[0]
+	if err := c.DecideProjectSecrets(SecretDecision{ID: entry.ID, Version: entry.Version, Action: "policy", Policy: "deny"}, nil); err != nil {
+		t.Fatal(err)
+	}
 	if r = accessRPC(c, token, "secrets.apply", args); r.OK || r.Error.Code != "PERMISSION_DENIED" {
-		t.Fatal("field substitution", r.Error)
+		t.Fatal("denied secret accepted on auto host", r.Error)
+	}
+	if err := c.DecideProjectSecrets(SecretDecision{ID: entry.ID, Version: entry.Version, Action: "policy", Policy: "follow"}, nil); err != nil {
+		t.Fatal(err)
 	}
 	_, b, err := c.db.SecretCatalog()
 	if err != nil || bytes.Contains(b, []byte(value)) {
@@ -132,8 +139,11 @@ func TestProjectSecretBoundary(t *testing.T) {
 		t.Fatal("partial revocation did not invalidate target", revoked)
 	}
 	args.Fields = map[string]string{"SHOP_TOKEN": "API_KEY"}
+	if err := c.DecideProjectSecrets(SecretDecision{ID: e.ID, Version: e.Version + 1, Action: "policy", Policy: "deny"}, nil); err != nil {
+		t.Fatal(err)
+	}
 	if r = accessRPC(c, token, "secrets.apply", args); r.OK {
-		t.Fatal("revoked grant reused")
+		t.Fatal("denied key reused after revocation")
 	}
 	c.secrets.key = func(string, bool) (cipher.AEAD, error) { return nil, secretLocked() }
 	if err = c.loadSecrets(); err != nil {
@@ -240,7 +250,7 @@ func TestProjectSecretDotenv(t *testing.T) {
 	if e != nil || string(got) != "# comment\r\nPORT=1\r\nDB=new\r\nTOKEN=example-key\r\n" {
 		t.Fatal("unexpected edit", e)
 	}
-	for _, in := range []string{"DB=1\nDB=2\n", "DB=$(other)", "DB=\"hello\"", "DB=x\rY=3"} {
+	for _, in := range []string{"DB=1\nDB=2\n", "DB=$(other)", "DB=\"$hello\"", "DB=x\rY=3"} {
 		if _, e = setSecretFields([]byte(in), values); e == nil {
 			t.Fatal("accepted ambiguous input")
 		}

@@ -18,6 +18,14 @@ func (c *Core) run(t *task, remote *sshconn.Connection) {
 		c.runSFTPFile(t, remote)
 		return
 	}
+	if t.execution.CredentialUse != nil {
+		c.runCredentialUse(t)
+		return
+	}
+	if t.execution.PrivilegedFile != nil {
+		c.runPrivilegedFile(t, remote)
+		return
+	}
 	c.runExec(t, remote)
 }
 
@@ -45,6 +53,11 @@ func (c *Core) authorizeCommit(t *task, change *secretChange, dispatch func() er
 	}
 	if t.execution.SudoSecret != "" {
 		if err := c.checkSudoTask(t); err != nil {
+			return false, err
+		}
+	}
+	if t.execution.CredentialUse != nil {
+		if err := c.checkSecretTask(t, t.execution.CredentialUse.Key); err != nil {
 			return false, err
 		}
 	}

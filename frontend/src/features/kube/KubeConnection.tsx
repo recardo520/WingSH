@@ -69,13 +69,15 @@ export function KubeConnection({ binding: b }: { binding: Binding }) {
                   <dt>{t("AI 容器日志", "AI container logs")}</dt>
                   <dd>{labels[b.log_policy]}</dd>
                   <dt>{t("扩缩容", "Scaling")}</dt>
-                  <dd>{b.scale_enabled ? t("逐次审批", "Ask each time") : t("关闭", "Off")}</dd>
+                  <dd>{labels[b.scale_policy]}</dd>
                   <dt>{t("Pod 终端", "Pod terminal")}</dt>
                   <dd>
-                    {b.terminal_enabled
-                      ? t("会话与输入分别审批", "Review session and input separately")
-                      : t("关闭", "Off")}
+                    {labels[b.terminal_policy]}
                   </dd>
+                  <dt>{t("通用资源变更", "Resource mutations")}</dt>
+                  <dd>{labels[b.mutation_policy ?? "deny"]}</dd>
+                  <dt>{t("额外资源范围", "Additional resources")}</dt>
+                  <dd>{b.resources?.join(", ") || "—"}</dd>
                 </>
               )}
             </dl>

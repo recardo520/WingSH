@@ -78,7 +78,7 @@ function ResourceRow({
           )}
         </td>
       )}
-      {(kind === "pods" || (kind === "deployments" && binding.scale_enabled)) && (
+      {(kind === "pods" || (kind === "deployments" && binding.scale_policy !== "deny")) && (
         <td>
           <div className="kube-actions">
             {kind === "deployments" && item.revision && scale && (
@@ -96,7 +96,7 @@ function ResourceRow({
                     <Button variant="plain" size="sm" onClick={() => open("follow")}>
                       {t("实时日志", "Live logs")}
                     </Button>
-                    {binding.terminal_enabled && (
+                    {binding.terminal_policy !== "deny" && (
                       <Button size="sm" onClick={() => open("terminal")}>
                         {t("终端", "Terminal")}
                       </Button>
@@ -189,10 +189,10 @@ export function KubeDetail({ binding: b, visible: active }: { binding: Binding; 
             {t("AI 日志", "AI logs")} <strong>{policy(b.log_policy)}</strong>
           </span>
           <span>
-            {t("扩缩容", "Scaling")} <strong>{b.scale_enabled ? t("逐次审批", "Review") : t("关闭", "Off")}</strong>
+            {t("扩缩容", "Scaling")} <strong>{policy(b.scale_policy)}</strong>
           </span>
           <span>
-            {t("终端", "Terminal")} <strong>{b.terminal_enabled ? t("逐次审批", "Review") : t("关闭", "Off")}</strong>
+            {t("终端", "Terminal")} <strong>{policy(b.terminal_policy)}</strong>
           </span>
         </div>
         <Toolbar className="kube-toolbar">
@@ -283,7 +283,7 @@ export function KubeDetail({ binding: b, visible: active }: { binding: Binding; 
                     <th scope="col">{kind === "services" ? t("类型", "Type") : t("状态", "Status")}</th>
                     {kind !== "services" && <th scope="col">{t("就绪", "Ready")}</th>}
                     {kind === "pods" && <th scope="col">{t("容器", "Container")}</th>}
-                    {(kind === "pods" || (kind === "deployments" && b.scale_enabled)) && (
+                    {(kind === "pods" || (kind === "deployments" && b.scale_policy !== "deny")) && (
                       <th scope="col" className="kube-end">{t("操作", "Actions")}</th>
                     )}
                   </>}

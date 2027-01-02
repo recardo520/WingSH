@@ -37,9 +37,9 @@ Review requests in one inbox, watch commands run, and take over the terminal or 
 
 ![Codex checking service health, request logs and disk usage in a terminal you can take over](docs/images/wingsh-terminal.png)
 
-### Deploy secrets by name
+### Use secrets by name
 
-Project Vault encrypts and stores passwords, API keys, and private keys on your computer. Your agent requests `DB_PASSWORD` by name. Once authorized, WingSH writes the value to the server’s `.env` file without you pasting it into chat.
+Project Vault encrypts usernames and passwords, API keys, and private keys on your computer. Your agent passes key names. Username and password entries save, rotate and revoke both fields together. HTTPS Basic and PostgreSQL authentication can use the complete entry without creating a file or passing the username separately. Follow-host secrets on automatic hosts allow new targets without per-target review. Sudo, HTTPS, and PostgreSQL authentication use values in controlled memory. Configuration deployment can write to an explicit file. You never need to paste values into chat. Generic command injection through secret environment variables or business stdin is currently unavailable.
 
 ### Mask server output locally
 

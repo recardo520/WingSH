@@ -324,6 +324,8 @@ func (s *Service) PickSSHFile(purpose, currentPath string) (string, error) {
 		title = s.tr("选择 Kubernetes 客户端证书", "Select Kubernetes client certificate")
 	case "kube_key":
 		title = s.tr("选择 Kubernetes 客户端私钥", "Select Kubernetes client private key")
+	case "kube_token":
+		title = s.tr("选择 Kubernetes Token 文件", "Select Kubernetes token file")
 	case "kubeconfig":
 		title = s.tr("选择 Kubeconfig", "Choose Kubeconfig")
 	case "config":

@@ -5,6 +5,7 @@ import {
   desktopCall,
   errorText,
   type Host,
+  type PrivacyMappingEntry,
   type PrivacyMappingPage,
   type PrivacyMappingReveal,
 } from "../../api";
@@ -22,6 +23,32 @@ import {
 
 const PAGE_SIZE = 25;
 const REVEAL_TTL_MS = 15_000;
+
+type MappingGroup = {
+  key: string;
+  items: PrivacyMappingEntry[];
+};
+
+function groupMappingItems(items: PrivacyMappingEntry[]): MappingGroup[] {
+  const groups: MappingGroup[] = [];
+  const byKey = new Map<string, MappingGroup>();
+  for (const item of items) {
+    const context = item.context;
+    // A row without committed output context cannot be safely associated with
+    // another row, so keep it as its own entry.
+    const key = context?.host_id && context.channel && context.source_id
+      ? [context.host_id, context.channel, context.source_id, item.last_seen_at].join("\u0000")
+      : `mapping:${item.alias}`;
+    let group = byKey.get(key);
+    if (!group) {
+      group = { key, items: [] };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups;
+}
 
 export function PrivacyMappingsTab({
   visible,
@@ -275,6 +302,53 @@ export function PrivacyMappingsTab({
 
   const items = page?.items ?? [];
   const total = page?.total ?? 0;
+  const groups = groupMappingItems(items);
+  const renderContext = (item: PrivacyMappingEntry, grouped = false) => {
+    const shown = revealed[item.alias];
+    if (!item.context) {
+      return (
+        <div className="pv-no-ctx">
+          <span>{t("暂无已保留的上下文", "No retained context")}</span>
+          <span className="num">
+            {t("最近命中 {time}", "Last seen {time}", {
+              time: formatShortTime(item.last_seen_at),
+            })}
+          </span>
+        </div>
+      );
+    }
+    const sourceHost = hosts.find((host) => host.id === item.context?.host_id)?.name || item.context.host_id;
+    const showSourceHost = Boolean(sourceHost) && !(item.hosts.length === 1 && item.hosts[0] === sourceHost);
+    return (
+      <div className={`pv-ctx-box${grouped ? " pv-ctx-box-grouped" : ""}`}>
+        {!grouped && (
+          <div className="pv-ctx-meta">
+            <div className="pv-ctx-meta-left">
+              {showSourceHost && (
+                <>
+                  <span>{sourceHost}</span>
+                  <span className="pv-meta-sep" aria-hidden="true">·</span>
+                </>
+              )}
+              <span>{channelLabel(item.context.channel)}</span>
+              {item.context.channel === "job_output" && item.context.source_id && hosts.some((host) => host.id === item.context?.host_id) && <LinkButton onClick={() => openHostTasks(item.context!.host_id, item.context!.source_id)}>{t("查看来源任务", "View source job")}</LinkButton>}
+            </div>
+            <span className="num pv-ctx-time">{formatShortTime(item.last_seen_at)}</span>
+          </div>
+        )}
+        <code
+          className="mono pv-ctx-code"
+          aria-label={t("已脱敏的命中上下文", "Redacted match context")}
+        >
+          {item.context.before}
+          <mark className={shown ? "is-revealed" : ""}>
+            {t("[此敏感值]", "[REDACTED]")}
+          </mark>
+          {item.context.after}
+        </code>
+      </div>
+    );
+  };
 
   return (
     <div className="pv-mappings-wrap" aria-busy={loading}>
@@ -398,249 +472,235 @@ export function PrivacyMappingsTab({
           role="list"
           aria-label={t("本次会话替换明细", "Session alias mappings")}
         >
-          {items.map((item) => {
-            const observedHosts = hosts.filter((host) => item.host_ids?.includes(host.id));
-            const canAllow = !item.restricted && observedHosts.length > 0 &&
-              (item.category === "pii" || item.category === "network");
-            const cat = categoryMeta(item.category);
-            const shown = revealed[item.alias];
-            const revErr = revealErrors[item.alias] ? renderMessage(revealErrors[item.alias], locale) : "";
-            const isRevealing = revealBusy === item.alias;
-            const isCopied = copiedKey === `privacy-alias:${item.alias}`;
-            const sourceHost = item.context
-              ? hosts.find((host) => host.id === item.context?.host_id)?.name ||
-                item.context.host_id
-              : "";
-            const showSourceHost =
-              Boolean(sourceHost) &&
-              !(item.hosts.length === 1 && item.hosts[0] === sourceHost);
-            const hostSummary =
-              item.hosts.length > 0
-                ? `${item.hosts.join(isEn ? ", " : "、")}${item.hosts_truncated ? t(" 等", " …") : ""}`
-                : "—";
-
+          {groups.map((group) => {
+            const grouped = group.items.length > 1;
+            const representative = group.items[0];
+            const categories = [...new Set(group.items.map((item) => categoryMeta(item.category).label))];
             return (
               <article
-                key={item.alias}
+                key={group.key}
                 role="listitem"
-                className="pv-map-item"
+                className={grouped ? "pv-map-group" : "pv-map-group-shell"}
               >
-                <div className="pv-map-head">
-                  <div className="pv-map-head-left">
-                    <span className="pv-cat-pill">
-                      <i className="pv-dot" style={{ background: cat.color }} />
-                      {cat.label}
-                    </span>
-                    <ButtonBase
-                      className="pv-alias-chip mono"
-                      title={t(
-                        "点击复制安全代号：{alias}",
-                        "Click to copy alias: {alias}",
-                        { alias: item.alias },
-                      )}
-                      onClick={() => void copyText(item.alias, message("已复制安全代号", "Copied alias"), `privacy-alias:${item.alias}`)}
-                    >
-                      <span className="pv-alias-text">{item.alias}</span>
-                      <span className="pv-alias-copy">
-                        {isCopied ? t("已复制", "Copied") : t("复制", "Copy")}
-                      </span>
-                    </ButtonBase>
-                    <span
-                      className={`pv-scope-tag ${item.restricted ? "restricted" : ""}`}
-                    >
-                      {item.restricted
-                        ? t("仅来源主机", "Source host only")
-                        : t("受保护主机共享", "Shared across protected hosts")}
-                    </span>
-                    <span className="pv-hosts-inline" title={hostSummary}>
-                      {hostSummary}
-                    </span>
+                {grouped && (
+                  <div className="pv-map-group-head">
+                    <span className="pv-output-label">{t("同一段文本输出", "Same text output")}</span>
                     <span className="pv-meta-sep" aria-hidden="true">·</span>
-                    <span
-                      className={`pv-engine-tag ${["model", "model_only", "rule+model"].includes(item.origin_engine) ? "model" : ""}`}
-                    >
-                      {engineLabel(item.origin_engine, modelBackend)}
-                    </span>
-                  </div>
-
-                  <div className="pv-map-head-right">
-                    <span className="pv-map-counts mono num">
-                      <span>
-                        {t("拦 {n}", "Redacted {n}", {
-                          n: formatCount(item.hit_count),
-                        })}
+                    <span>{t("包含 {n} 个敏感值", "{n} sensitive values", { n: formatCount(group.items.length) })}</span>
+                    <span className="pv-group-categories">{categories.join(isEn ? ", " : "、")}</span>
+                    {representative.context && (
+                      <span className="pv-group-source">
+                        {channelLabel(representative.context.channel)}
+                        {representative.context.channel === "job_output" && representative.context.source_id && hosts.some((host) => host.id === representative.context?.host_id) && <LinkButton onClick={() => openHostTasks(representative.context!.host_id, representative.context!.source_id)}>{t("查看来源任务", "View source job")}</LinkButton>}
+                        <span className="num pv-ctx-time">{formatShortTime(representative.last_seen_at)}</span>
                       </span>
-                      <span className="pv-restore-inline">
-                        {t("还 {n}", "Restored {n}", {
-                          n: formatCount(item.restore_count),
-                        })}
-                      </span>
-                    </span>
-                    {canAllow && (
-                      <Button
-                        size="sm"
-                        disabled={allowBusy}
-                        title={t(
-                          "仅支持对个人隐私（PII）与网络/主机类别的误报加入例外，不豁免凭据与自定义敏感词",
-                          "Only false positives in PII and Network/Host categories can be allowlisted; secrets and custom terms cannot be exempted.",
-                        )}
-                        onClick={() => {
-                          if (allowConfirmAlias === item.alias) {
-                            setAllowConfirmAlias("");
-                          } else {
-                            setAllowConfirmAlias(item.alias);
-                            setAllowScopeHostId(observedHosts.find((host) => host.id === item.context?.host_id)?.id ?? observedHosts[0].id);
-                          }
-                        }}
-                      >
-                        {t("加入例外…", "Allowlist…")}
-                      </Button>
-                    )}
-                    {shown ? (
-                      <Button
-                        size="sm" variant="warn" className="pv-reveal-toggle"
-                        onClick={() => hideAlias(item.alias)}
-                      >
-                        {t("隐藏原值", "Hide original")}
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm" className="pv-reveal-toggle"
-                        loading={isRevealing} disabled={Boolean(revealBusy)}
-                        onClick={() => void revealAlias(item.alias)}
-                      >
-                        {isRevealing
-                          ? t("读取中…", "Loading…")
-                          : t("查看原值", "Reveal")}
-                      </Button>
                     )}
                   </div>
-                </div>
+                )}
+                <div className={grouped ? "pv-map-group-items" : undefined}>
+                  {group.items.map((item) => {
+                    const observedHosts = hosts.filter((host) => item.host_ids?.includes(host.id));
+                    const canAllow = !item.restricted && observedHosts.length > 0 &&
+                      (item.category === "pii" || item.category === "network");
+                    const cat = categoryMeta(item.category);
+                    const shown = revealed[item.alias];
+                    const revErr = revealErrors[item.alias] ? renderMessage(revealErrors[item.alias], locale) : "";
+                    const isRevealing = revealBusy === item.alias;
+                    const isCopied = copiedKey === `privacy-alias:${item.alias}`;
+                    const hostSummary =
+                      item.hosts.length > 0
+                        ? `${item.hosts.join(isEn ? ", " : "、")}${item.hosts_truncated ? t(" 等", " …") : ""}`
+                        : "—";
 
-                {item.context ? (
-                  <div className="pv-ctx-box">
-                    <div className="pv-ctx-meta">
-                      <div className="pv-ctx-meta-left">
-                        {showSourceHost && (
-                          <>
-                            <span>{sourceHost}</span>
+                    return (
+                      <article
+                        key={item.alias}
+                        role={grouped ? "group" : undefined}
+                        className={`pv-map-item${grouped ? " pv-map-item-nested" : ""}`}
+                      >
+                        <div className="pv-map-head">
+                          <div className="pv-map-head-left">
+                            <span className="pv-cat-pill">
+                              <i className="pv-dot" style={{ background: cat.color }} />
+                              {cat.label}
+                            </span>
+                            <ButtonBase
+                              className="pv-alias-chip mono"
+                              title={t(
+                                "点击复制安全代号：{alias}",
+                                "Click to copy alias: {alias}",
+                                { alias: item.alias },
+                              )}
+                              onClick={() => void copyText(item.alias, message("已复制安全代号", "Copied alias"), `privacy-alias:${item.alias}`)}
+                            >
+                              <span className="pv-alias-text">{item.alias}</span>
+                              <span className="pv-alias-copy">
+                                {isCopied ? t("已复制", "Copied") : t("复制", "Copy")}
+                              </span>
+                            </ButtonBase>
+                            <span
+                              className={`pv-scope-tag ${item.restricted ? "restricted" : ""}`}
+                            >
+                              {item.restricted
+                                ? t("仅来源主机", "Source host only")
+                                : t("受保护主机共享", "Shared across protected hosts")}
+                            </span>
+                            <span className="pv-hosts-inline" title={hostSummary}>
+                              {hostSummary}
+                            </span>
                             <span className="pv-meta-sep" aria-hidden="true">·</span>
-                          </>
+                            <span
+                              className={`pv-engine-tag ${["model", "model_only", "rule+model"].includes(item.origin_engine) ? "model" : ""}`}
+                            >
+                              {engineLabel(item.origin_engine, modelBackend)}
+                            </span>
+                          </div>
+
+                          <div className="pv-map-head-right">
+                            <span className="pv-map-counts mono num">
+                              <span>
+                                {t("拦 {n}", "Redacted {n}", {
+                                  n: formatCount(item.hit_count),
+                                })}
+                              </span>
+                              <span className="pv-restore-inline">
+                                {t("还 {n}", "Restored {n}", {
+                                  n: formatCount(item.restore_count),
+                                })}
+                              </span>
+                            </span>
+                            {canAllow && (
+                              <Button
+                                size="sm"
+                                disabled={allowBusy}
+                                title={t(
+                                  "仅支持对个人隐私（PII）与网络/主机类别的误报加入例外，不豁免凭据与自定义敏感词",
+                                  "Only false positives in PII and Network/Host categories can be allowlisted; secrets and custom terms cannot be exempted.",
+                                )}
+                                onClick={() => {
+                                  if (allowConfirmAlias === item.alias) {
+                                    setAllowConfirmAlias("");
+                                  } else {
+                                    setAllowConfirmAlias(item.alias);
+                                    setAllowScopeHostId(observedHosts.find((host) => host.id === item.context?.host_id)?.id ?? observedHosts[0].id);
+                                  }
+                                }}
+                              >
+                                {t("加入例外…", "Allowlist…")}
+                              </Button>
+                            )}
+                            {shown ? (
+                              <Button
+                                size="sm" variant="warn" className="pv-reveal-toggle"
+                                onClick={() => hideAlias(item.alias)}
+                              >
+                                {t("隐藏原值", "Hide original")}
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm" className="pv-reveal-toggle"
+                                loading={isRevealing} disabled={Boolean(revealBusy)}
+                                onClick={() => void revealAlias(item.alias)}
+                              >
+                                {isRevealing
+                                  ? t("读取中…", "Loading…")
+                                  : t("查看原值", "Reveal")}
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        {grouped ? renderContext(item, true) : renderContext(item)}
+
+                        {shown && (
+                          <div className="pv-reveal-strip">
+                            <div className="pv-reveal-strip-left">
+                              <span className="pv-reveal-label">
+                                {t("敏感原值", "Original value")}
+                              </span>
+                              <code className="mono pv-reveal-val">{shown.value}</code>
+                            </div>
+                            <div className="pv-reveal-strip-right">
+                              <span className="footnote num">
+                                {t("{n} 字节", "{n} B", { n: shown.length })}
+                                {shown.truncated ? t("（已截断）", " (truncated)") : ""}
+                              </span>
+                              <Button
+                                size="sm"
+                                onClick={() => hideAlias(item.alias)}
+                              >
+                                {t("隐藏", "Hide")}
+                              </Button>
+                            </div>
+                          </div>
                         )}
-                        <span>{channelLabel(item.context.channel)}</span>
-                        {item.context.channel === "job_output" && item.context.source_id && hosts.some((host) => host.id === item.context?.host_id) && <LinkButton onClick={() => openHostTasks(item.context!.host_id, item.context!.source_id)}>{t("查看来源任务", "View source job")}</LinkButton>}
-                      </div>
-                      <span className="num pv-ctx-time">
-                        {formatShortTime(item.last_seen_at)}
-                      </span>
-                    </div>
-                    <code
-                      className="mono pv-ctx-code"
-                      aria-label={t("已脱敏的命中上下文", "Redacted match context")}
-                    >
-                      {item.context.before}
-                      <mark className={shown ? "is-revealed" : ""}>
-                        {t("[此敏感值]", "[REDACTED]")}
-                      </mark>
-                      {item.context.after}
-                    </code>
-                  </div>
-                ) : (
-                  <div className="pv-no-ctx">
-                    <span>{t("暂无已保留的上下文", "No retained context")}</span>
-                    <span className="num">
-                      {t("最近命中 {time}", "Last seen {time}", {
-                        time: formatShortTime(item.last_seen_at),
-                      })}
-                    </span>
-                  </div>
-                )}
 
-                {shown && (
-                  <div className="pv-reveal-strip">
-                    <div className="pv-reveal-strip-left">
-                      <span className="pv-reveal-label">
-                        {t("敏感原值", "Original value")}
-                      </span>
-                      <code className="mono pv-reveal-val">{shown.value}</code>
-                    </div>
-                    <div className="pv-reveal-strip-right">
-                      <span className="footnote num">
-                        {t("{n} 字节", "{n} B", { n: shown.length })}
-                        {shown.truncated ? t("（已截断）", " (truncated)") : ""}
-                      </span>
-                      <Button
-                        size="sm"
-                        onClick={() => hideAlias(item.alias)}
-                      >
-                        {t("隐藏", "Hide")}
-                      </Button>
-                    </div>
-                  </div>
-                )}
+                        {allowConfirmAlias === item.alias &&
+                          canAllow && (
+                            <div className="msg-notice" role="status" style={{ marginTop: "var(--space-8)", marginBottom: 0 }}>
+                              <div style={{ marginBottom: "var(--space-6)" }}>
+                                {isEn ? (
+                                  <>
+                                    Add the original value for{" "}
+                                    <code className="mono">{item.alias}</code> to this
+                                    category&apos;s exact allowlist (applies to PII and
+                                    Network detection only):
+                                  </>
+                                ) : (
+                                  <>
+                                    将代号 <code className="mono">{item.alias}</code>{" "}
+                                    对应的原值加入当前类别的精确白名单（仅对 PII
+                                    与网络识别生效）：
+                                  </>
+                                )}
+                              </div>
+                              <Toolbar layout="inline">
+                                <Select
+                                  compact className="mapping-scope"
+                                  aria-label={t("例外生效范围", "Allowlist scope")}
+                                  value={allowScopeHostId}
+                                  disabled={allowBusy}
+                                  onChange={(e) => setAllowScopeHostId(e.target.value)}
+                                >
+                                  {observedHosts.map((h) => (
+                                    <option key={h.id} value={h.id}>
+                                      {t("仅主机：{name}", "Host only: {name}", {
+                                        name: h.name,
+                                      })}
+                                    </option>
+                                  ))}
+                                </Select>
+                                <Button
+                                  variant="primary" size="sm"
+                                  loading={allowBusy} disabled={!observedHosts.some((host) => host.id === allowScopeHostId)}
+                                  onClick={() =>
+                                    void addAllowFromAlias(item.alias, allowScopeHostId)
+                                  }
+                                >
+                                  {allowBusy
+                                    ? t("保存中…", "Saving…")
+                                    : t("确认加入例外", "Add to allowlist")}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  disabled={allowBusy}
+                                  onClick={() => setAllowConfirmAlias("")}
+                                >
+                                  {t("取消", "Cancel")}
+                                </Button>
+                              </Toolbar>
+                            </div>
+                          )}
 
-                {allowConfirmAlias === item.alias &&
-                  canAllow && (
-                    <div className="msg-notice" role="status" style={{ marginTop: "var(--space-8)", marginBottom: 0 }}>
-                      <div style={{ marginBottom: "var(--space-6)" }}>
-                        {isEn ? (
-                          <>
-                            Add the original value for{" "}
-                            <code className="mono">{item.alias}</code> to this
-                            category&apos;s exact allowlist (applies to PII and
-                            Network detection only):
-                          </>
-                        ) : (
-                          <>
-                            将代号 <code className="mono">{item.alias}</code>{" "}
-                            对应的原值加入当前类别的精确白名单（仅对 PII
-                            与网络识别生效）：
-                          </>
+                        {revErr && (
+                          <div className="msg-error" role="alert">
+                            {translateBackendText(revErr, locale)}
+                          </div>
                         )}
-                      </div>
-                      <Toolbar layout="inline">
-                        <Select
-                          compact className="mapping-scope"
-                          aria-label={t("例外生效范围", "Allowlist scope")}
-                          value={allowScopeHostId}
-                          disabled={allowBusy}
-                          onChange={(e) => setAllowScopeHostId(e.target.value)}
-                        >
-                          {observedHosts.map((h) => (
-                            <option key={h.id} value={h.id}>
-                              {t("仅主机：{name}", "Host only: {name}", {
-                                name: h.name,
-                              })}
-                            </option>
-                          ))}
-                        </Select>
-                        <Button
-                          variant="primary" size="sm"
-                          loading={allowBusy} disabled={!observedHosts.some((host) => host.id === allowScopeHostId)}
-                          onClick={() =>
-                            void addAllowFromAlias(item.alias, allowScopeHostId)
-                          }
-                        >
-                          {allowBusy
-                            ? t("保存中…", "Saving…")
-                            : t("确认加入例外", "Add to allowlist")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={allowBusy}
-                          onClick={() => setAllowConfirmAlias("")}
-                        >
-                          {t("取消", "Cancel")}
-                        </Button>
-                      </Toolbar>
-                    </div>
-                  )}
-
-                {revErr && (
-                  <div className="msg-error" role="alert">
-                    {translateBackendText(revErr, locale)}
-                  </div>
-                )}
+                      </article>
+                    );
+                  })}
+                </div>
               </article>
             );
           })}

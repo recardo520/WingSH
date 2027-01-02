@@ -28,7 +28,6 @@ type SecretManifest struct {
 }
 type SecretParams struct {
 	ProvisionPurpose string            `json:"provision_purpose,omitempty"`
-	Review           bool              `json:"review,omitempty"`
 	RequestID        string            `json:"request_id,omitempty"`
 	HostID           string            `json:"host_id"`
 	WorkspaceID      string            `json:"workspace_id,omitempty"`
@@ -82,7 +81,7 @@ func validPurpose(purpose string) bool {
 }
 
 func ValidSecretDefinition(environment, key, kind, purpose string) bool {
-	return envName.MatchString(environment) && secretName.MatchString(key) && (kind == "text" || kind == "password" || kind == "token" || kind == "api_key" || SecretFileType(kind)) && validPurpose(purpose)
+	return envName.MatchString(environment) && secretName.MatchString(key) && (kind == "text" || kind == "password" || kind == "account_password" || kind == "token" || kind == "api_key" || SecretFileType(kind)) && validPurpose(purpose)
 }
 
 func (m SecretManifest) Validate() error {
@@ -107,6 +106,9 @@ func (m SecretManifest) validateTargets(remote bool) error {
 				return secretInvalid()
 			}
 			continue
+		}
+		if it.Type == "account_password" {
+			return secretInvalid()
 		}
 		if !validTargetPath(t.Path) || fields[t] || kinds[t.Path] != "" && kinds[t.Path] != t.Kind {
 			return secretInvalid()
@@ -137,7 +139,7 @@ func (p SecretParams) Validate(method string) error {
 		return secretInvalid()
 	}
 	if method == "secrets.apply" {
-		if p.ProvisionPurpose != "" && (!p.Review || !validPurpose(p.ProvisionPurpose)) {
+		if p.ProvisionPurpose != "" && !validPurpose(p.ProvisionPurpose) {
 			return secretInvalid()
 		}
 		if len(p.Items) != 0 || !validTargetPath(p.Path) || len(p.Fields) > 32 {
@@ -159,7 +161,7 @@ func (p SecretParams) Validate(method string) error {
 		}
 		return nil
 	}
-	if p.ProvisionPurpose != "" || p.Review || p.Path != "" || p.From != "" || len(p.Fields) != 0 || p.ConnectionID != "" || p.ConnectRequestID != "" {
+	if p.ProvisionPurpose != "" || p.Path != "" || p.From != "" || len(p.Fields) != 0 || p.ConnectionID != "" || p.ConnectRequestID != "" {
 		return secretInvalid()
 	}
 	if method == "secrets.list" {
@@ -227,13 +229,9 @@ func DecodeSecretJSON(raw []byte, dst any) error {
 	return nil
 }
 
-// The initial sudo capability is deliberately limited to non-interactive
-// service operations. Do not turn this into a general shell interpolator.
-var sudoService = regexp.MustCompile("^(?:/usr)?/bin/systemctl (?:start|stop|restart|reload|try-restart) [A-Za-z0-9_][A-Za-z0-9_@.-]{0,199}$")
-
 func ValidateSudo(environment, key, command string) error {
-	if !envName.MatchString(environment) || !secretName.MatchString(key) || !sudoService.MatchString(command) || strings.Contains(command, "sx-") {
-		return Fail("INVALID_ARGUMENT", "受控 sudo 需要环境、机密键名和完整的 systemctl 服务操作（start、stop、restart、reload、try-restart）")
+	if !envName.MatchString(environment) || !secretName.MatchString(key) || len(command) == 0 || len(command) > MaxScriptBytes || !utf8.ValidString(command) || strings.ContainsRune(command, 0) || strings.Contains(command, "sx-") {
+		return Fail("INVALID_ARGUMENT", "受控 sudo 需要有效的环境、机密键名和冻结的执行内容")
 	}
 	return nil
 }

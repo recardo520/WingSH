@@ -44,6 +44,15 @@ const makeMappings = () => Array.from({ length: 27 }, (_, i) => ({
   restricted: i % 3 !== 1,
   hosts: i % 2 === 0 ? ['生产网关-01'] : ['生产网关-01', '交易库-主'],
   host_ids: i % 2 === 0 ? ['h1'] : ['h1', 'h2'],
+  ...(i < 3 ? {
+    context: {
+      before: 'output line ' + (i + 1) + ' starts before ',
+      after: ' and ends after sensitive value ' + (i + 1),
+      host_id: 'h1',
+      channel: 'job_output',
+      source_id: i < 2 ? 'job-same-output' : 'job-other-output',
+    },
+  } : {}),
   hosts_truncated: i === 0,
   last_seen_at: '2026-11-27T08:15:00Z',
 }));
@@ -139,9 +148,27 @@ export const Call = {
  if (method === 'SetLanguage') return;
     if (method === 'DecideProjectSecrets') {
       state.decisionCount = (state.decisionCount ?? 0) + 1;
-      const { id, action, values, files, environment, key, type, purpose, version } = args[0];
+      const { id, action, values, credentials, files, environment, key, type, purpose, version } = args[0];
+      if (action === 'create' && type === 'account_password') {
+        if (id !== 'w1' || key !== 'BUSINESS_ACCOUNT' || environment !== 'stage-1' || purpose !== '账号认证' || values || files ||
+            credentials?.[key]?.username !== 'synthetic-operator' || credentials?.[key]?.password !== 'synthetic-password') throw Error('invalid account create');
+        if (state.failAccountSave) throw Error('账号保存失败');
+        if (state.deferAccountSave) await new Promise(resolve => { state.finishAccountSave = resolve; });
+        state.projectSecrets.entries.push({id:'entryAccount',workspace:id,environment,key,type,purpose,version:1});
+        return;
+      }
+      if (id === 'entryAccount') {
+        const entry = state.projectSecrets.entries.find(e => e.id === id);
+        if (version !== entry.version || values || files) throw Error('invalid account decision');
+        if (action === 'replace' && credentials?.BUSINESS_ACCOUNT?.username === 'synthetic-next-operator' && credentials?.BUSINESS_ACCOUNT?.password === 'synthetic-next-password') entry.version++;
+        else if (action === 'policy' && !credentials) entry.policy = args[0].policy;
+        else if (action === 'delete' && !credentials) state.projectSecrets.entries = state.projectSecrets.entries.filter(e => e.id !== id);
+        else throw Error('invalid account edit');
+        return;
+      }
       if (id === 'local-only') {
-        if (action !== 'save' || values.OPS_PASS !== 'synthetic-local' || files[0] !== 'OPS_CERT') throw Error('invalid local save');
+        if (action !== 'save' || values.OPS_PASS !== 'synthetic-local' || files[0] !== 'OPS_CERT' || values.OPS_ACCOUNT ||
+            credentials?.OPS_ACCOUNT?.username !== 'synthetic-local-operator' || credentials?.OPS_ACCOUNT?.password !== 'synthetic-local-password') throw Error('invalid local save');
         state.projectSecrets.requests = [];
         return;
       }
@@ -487,20 +514,23 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.equal(await conflict.isChecked(),false);
     await conflict.check();
     await importDialog.getByRole('button',{name:'导入并覆盖 1 项'}).click();
-    await page.getByText('已导入 2 项机密，部署前需重新授权。').waitFor();
+    await page.getByText('已导入 2 项机密。未导入使用范围，后续操作按主机和机密策略判断。').waitFor();
     assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('test-passphrase') || document.body.innerText.includes('test-passphrase')),false);
 
     const secrets = page.locator('.project-secrets');
     await page.evaluate(() => {
       const f=window.privacyDashFixture;
       f.projectSecrets.requests=[{id:'local-only',caller:'codex',workspace:'w1',environment:'test',host:'',
-        items:[{key:'OPS_PASS',type:'password',purpose:'local password'},{key:'OPS_CERT',type:'certificate',purpose:'certificate'}]}];
+        items:[{key:'OPS_PASS',type:'password',purpose:'local password'},{key:'OPS_CERT',type:'certificate',purpose:'certificate'},
+          {key:'OPS_ACCOUNT',type:'account_password',purpose:'business account'}]}];
       f.emit();
     });
     await approvals.getByRole('button',{name:/^待处理/}).click();
     await secretReview.click();
     const localDialog=page.getByRole('dialog',{name:'创建机密',exact:true});
     await localDialog.getByLabel('OPS_PASS',{exact:true}).fill('synthetic-local');
+    await localDialog.getByLabel('账号',{exact:true}).fill('synthetic-local-operator');
+    await localDialog.getByLabel('密码',{exact:true}).fill('synthetic-local-password');
     assert.equal(await localDialog.getByText(/目标主机|写入文件|允许写入/).count(),0);
     await localDialog.getByRole('button',{name:'填写并保存'}).click();
     await localDialog.waitFor({state:'detached'});
@@ -539,7 +569,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
       ];
       f.emit();
     });
-    await secrets.getByRole('button', {name:'已授权 · 1'}).click();
+    await secrets.getByRole('button', {name:'已记住范围 · 1'}).click();
     await secrets.getByText('/srv/staging/.env → TOKEN').waitFor();
     await page.setViewportSize({width:600, height:560});
     assert.equal(await secrets.locator('table').evaluate(table =>
@@ -559,12 +589,65 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await editor.getByLabel('新机密内容').fill('synthetic-new');
     await editor.getByRole('button', {name:'替换机密'}).click();
     await secrets.getByText('v2', {exact:true}).waitFor();
-    await editSecret('撤销授权');
-    await editor.getByRole('button', {name:'撤销授权'}).click();
-    await secrets.getByText('未授权', {exact:true}).waitFor();
+    await editSecret('撤销已记住的范围');
+    await editor.getByRole('button', {name:'撤销已记住的范围'}).click();
+    await secrets.getByText('未记住范围', {exact:true}).waitFor();
     await editSecret('删除');
     await editor.getByRole('button', {name:'删除机密'}).click();
     await secrets.getByRole('button', {name:'SHOP_KEY 的操作'}).waitFor();
+    await addSecret.click();
+    await editor.getByLabel('环境名').fill('stage-1');
+    await editor.getByLabel('类型').selectOption('account_password');
+    await editor.getByLabel('键名').fill('BUSINESS_ACCOUNT');
+    await editor.getByLabel('用途').fill('账号认证');
+    await editor.getByLabel('账号', {exact:true}).fill('synthetic-operator');
+    const accountPassword = editor.getByLabel('密码', {exact:true});
+    assert.equal(await accountPassword.getAttribute('type'), 'password');
+    assert.equal(await editor.getByLabel('机密内容').isVisible(), false);
+    const decisionsBeforeIncomplete = await page.evaluate(() => window.privacyDashFixture.decisionCount);
+    await editor.getByRole('button', {name:'保存机密'}).click();
+    assert.equal(await page.evaluate(() => window.privacyDashFixture.decisionCount), decisionsBeforeIncomplete);
+    await accountPassword.fill('synthetic-password');
+    await page.setViewportSize({width:480,height:630});
+    assert.equal(await editor.locator('.dialog-body').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    await editor.screenshot({path:path.join(output,'secret-account-editor.png')});
+    await page.setViewportSize({width:1280,height:860});
+    await page.evaluate(() => { window.privacyDashFixture.failAccountSave = true; });
+    await editor.getByRole('button', {name:'保存机密'}).click();
+    await editor.getByRole('alert').filter({hasText:'账号保存失败'}).waitFor();
+    assert.equal(await editor.getByLabel('账号', {exact:true}).inputValue(), 'synthetic-operator');
+    assert.equal(await accountPassword.inputValue(), 'synthetic-password');
+    await page.evaluate(() => {
+      window.privacyDashFixture.failAccountSave = false;
+      window.privacyDashFixture.deferAccountSave = true;
+    });
+    await editor.getByRole('button', {name:'保存机密'}).click();
+    await page.waitForFunction(() => !!window.privacyDashFixture.finishAccountSave);
+    assert.equal(await editor.getByLabel('账号', {exact:true}).isDisabled(), true);
+    assert.equal(await accountPassword.isDisabled(), true);
+    await page.evaluate(() => window.privacyDashFixture.finishAccountSave());
+    const accountActions = secrets.getByRole('button', {name:'BUSINESS_ACCOUNT 的操作'});
+    await accountActions.waitFor();
+    await secrets.getByText('账号密码', {exact:true}).first().waitFor();
+    assert.equal(await page.evaluate(() => /synthetic-(operator|password)/.test(JSON.stringify(localStorage) + document.body.innerText)), false);
+    await accountActions.click();
+    await page.locator('.popover-menu').getByRole('button', {name:'替换',exact:true}).click();
+    assert.equal(await editor.getByLabel('账号', {exact:true}).inputValue(), '');
+    assert.equal(await accountPassword.inputValue(), '');
+    await editor.getByLabel('账号', {exact:true}).fill('synthetic-next-operator');
+    await accountPassword.fill('synthetic-next-password');
+    await editor.getByRole('button', {name:'替换机密'}).click();
+    await secrets.getByText('v2', {exact:true}).waitFor();
+    await accountActions.click();
+    await page.locator('.popover-menu').getByRole('button', {name:'审批策略',exact:true}).click();
+    await editor.getByLabel('AI 使用策略').selectOption('confirm');
+    await editor.getByRole('button', {name:'保存策略'}).click();
+    await secrets.getByRole('button', {name:'始终审批'}).waitFor();
+    await accountActions.click();
+    await page.locator('.popover-menu').getByRole('button', {name:'删除',exact:true}).click();
+    await editor.getByRole('button', {name:'删除机密'}).click();
+    await accountActions.waitFor({state:'detached'});
+    assert.equal(await page.evaluate(() => /synthetic-(next-operator|next-password)/.test(JSON.stringify(localStorage) + document.body.innerText)), false);
     await addSecret.click();
     await editor.getByLabel('键名').fill('DISCARD_ME');
     await editor.getByRole('button', {name:'取消'}).click();
@@ -724,6 +807,12 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     // 6. Mappings tab: pagination + masked default + on-demand reveal + hide + clear on leave + automatic alias management
     await cockpit.getByRole('tab', { name: /替换明细/ }).click();
     await cockpit.getByText('sx-sec-aaaaaaaaaaab').waitFor();
+    const outputGroup = cockpit.locator('.pv-map-group');
+    await outputGroup.getByText('同一段文本输出', { exact: true }).waitFor();
+    assert.equal(await outputGroup.count(), 1);
+    assert.equal(await outputGroup.locator('.pv-map-item').count(), 2);
+    assert.equal(await outputGroup.locator('.pv-ctx-code').count(), 2);
+    assert.equal(await outputGroup.getByRole('button', { name: '查看来源任务', exact: true }).count(), 1);
     const metadataRow = cockpit.locator('.pv-map-item').filter({ hasText: 'sx-meta-aaaaaaaaaaae' });
     await metadataRow.getByText('主机元信息', { exact: true }).waitFor();
     assert.equal(await metadataRow.getByText('凭据与密钥', { exact: true }).count(), 0);

@@ -67,6 +67,9 @@ func (c *Core) openClusterStream(ctx context.Context, q protocol.KubeQuery, call
 		return zero, err
 	}
 	r := op.review
+	if q.Resource == "terminal" && q.Control {
+		r.Action = "open_control"
+	}
 	// Logs require approval before any API access; interactive sessions
 	// additionally show the exact running instance before opening exec.
 	if q.Resource == "terminal" {
@@ -111,7 +114,9 @@ func (c *Core) openClusterStream(ctx context.Context, q protocol.KubeQuery, call
 				st.screen.Close()
 			}
 		}()
-		if !ai {
+		if ai && q.Control {
+			v.Owner = "ai"
+		} else if !ai {
 			v.Owner = "desktop"
 		}
 	}
@@ -348,7 +353,7 @@ func (c *Core) clusterAction(ctx context.Context, p protocol.KubeStreamRequest, 
 		r := review.review
 		r.Action = "control"
 		r.Identity = op.review.Identity + " / " + p.ID
-		if err = c.approveKube(review, r, true); err != nil {
+		if err = c.approveKube(review, r, st.binding.TerminalPolicy == "confirm"); err != nil {
 			return zero, err
 		}
 	}

@@ -13,6 +13,8 @@ import (
 )
 
 type terminalAttachRequest struct {
+	open          *liveTerminal
+	identity      string
 	authorization *store.WorkspaceSession
 	view          protocol.TerminalAttachRequestItem
 	token         string
@@ -504,6 +506,9 @@ func (c *Core) RespondTerminalRequest(id, decision string) (protocol.TerminalAtt
 	termID := r.view.TerminalID
 	t := c.terminalState.terminals[termID]
 	c.mu.Unlock()
+	if r.open != nil {
+		return c.respondTerminalOpen(r, decision)
+	}
 
 	if t == nil {
 		c.mu.Lock()

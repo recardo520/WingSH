@@ -84,7 +84,11 @@ func (c *Connection) OpenOrdinarySFTP(ctx context.Context, transfer bool) (*sftp
 // WithOrdinarySFTP runs fn against a dedicated ordinary-channel SFTP client and
 // guarantees closing only that session on completion or context cancellation.
 func (c *Connection) WithOrdinarySFTP(ctx context.Context, transfer bool, fn func(*sftp.Client) error) error {
-	client, release, err := c.OpenOrdinarySFTP(ctx, transfer)
+	open := func() (*sftp.Client, func(), error) { return c.OpenOrdinarySFTP(ctx, transfer) }
+	if access, ok := fileAccess(ctx); ok {
+		open = func() (*sftp.Client, func(), error) { return access.Open(ctx) }
+	}
+	client, release, err := open()
 	if err != nil {
 		return err
 	}

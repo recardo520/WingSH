@@ -23,6 +23,8 @@ import { useDecision } from "./useDecision";
 function useMessageText(row: ApprovalSummary) {
   const { t } = useI18n();
   switch (row.category) {
+    case "terminal":
+      return { category: t("终端创建", "Terminal creation"), title: t("申请创建并控制终端", "Create and control terminal"), action: t("核对终端", "Review terminal") };
     case "kube":
       return {category: "Kubernetes", title: row.jobTitle ?? "Kubernetes", action: t("核对目标","Review target")};
     case "workspace":
@@ -106,7 +108,7 @@ function MessageContent({ row }: { row: ApprovalSummary }) {
   );
 }
 
-const icons = { kube: "serverPlus", workspace: "sessionAccess", secret: "secretKey", command: "terminal", file: "file" } as const;
+const icons = { terminal: "terminal", kube: "serverPlus", workspace: "sessionAccess", secret: "secretKey", command: "terminal", file: "file" } as const;
 
 function MessageRow({
   row,
@@ -208,15 +210,18 @@ function RequestMessage({ item, active }: { item: Approval; active: boolean }) {
   const access = item.kind === "workspace" ? item.request : undefined;
   const suggested = access && workspaces?.find((w) => w.id === access.suggested_workspace_id);
   const summary: ApprovalSummary =
-    item.kind === "kube"
+    item.kind === "terminal"
+      ? { category: "terminal", key: item.key, caller: item.request.caller, host: host?.name ?? item.request.host_id,
+          production: host?.production, session: item.request.session_id, jobTitle: t("创建终端 #{n} 并授予输入控制", "Create terminal #{n} with input control", { n: item.request.terminal_number }) }
+      : item.kind === "kube"
       ? { category: "kube", key: item.key, caller: item.request.caller, environment: item.request.context,
           jobTitle: item.request.action === "scale"
             ? t("扩缩容", "Scale") + " · " + item.request.query.namespace + "/" + item.request.deployment + " · " + item.request.before + " → " + item.request.desired
             : [item.request.action === "control" ? t("终端控制权","Terminal control")
-              : item.request.action === "terminal" ? t("Pod 终端","Pod terminal")
+              : ["terminal", "open_control"].includes(item.request.action ?? "") ? t("Pod 终端","Pod terminal")
               : item.request.action === "follow" ? t("实时日志","Live logs")
               : item.request.query.resource === "logs" ? t("容器日志","Container logs")
-              : item.request.query.resource, item.request.query.namespace, item.request.query.pod, item.request.query.container].filter(Boolean).join(" / "),
+              : [item.request.query.operation, item.request.query.resource, item.request.query.name].filter(Boolean).join(" "), item.request.query.namespace, item.request.query.pod, item.request.query.container].filter(Boolean).join(" / "),
           project: workspaces?.find(w => w.id === item.request.query.workspace_id)?.name ?? item.request.query.workspace_id }
       : item.kind === "workspace"
       ? {
@@ -290,7 +295,31 @@ function RequestMessage({ item, active }: { item: Approval; active: boolean }) {
             className={`approval-detail ${item.kind}-approval`}
             titleBadge={<ApprovalCountdown expiresAt={expiresAt} />}
           >
-            {item.kind === "kube" ? (
+            {item.kind === "terminal" ? (
+              <>
+                <div className="dialog-body kube-stack">
+                  <MessageContent row={summary} />
+                  <dl className="approval-facts">
+                    <dt>{t("会话", "Session")}</dt><dd><code>{item.request.session_id}</code></dd>
+                    <dt>{t("连接", "Connection")}</dt><dd><code>{item.request.connection_id}</code></dd>
+                    <dt>{t("终端", "Terminal")}</dt><dd><code>{item.request.terminal_id}</code> · {item.request.columns} × {item.request.rows}</dd>
+                  </dl>
+                  <p>{t("批准后创建远端交互会话，并允许当前 AI 会话读取屏幕、输入命令。人工接管或收回授权会立即停止 AI 输入。", "Approval opens a remote session and allows this AI session to read and send input. Human takeover or revocation immediately stops AI input.")}</p>
+                </div>
+                <div className="dialog-foot approval-actions">
+                  {state.error && <p role="alert">{state.error}</p>}
+                  {(["reject", "allow"] as const).map(decision => (
+                    <Button key={decision} variant={decision === "allow" ? "primary" : "danger"} loading={state.pending === decision} disabled={state.busy}
+                      onClick={() => void state.decide(decision, async () => {
+                        const result = await desktopCall("RespondTerminalRequest", item.request.request_id, decision);
+                        if ((decision === "allow" && result.error) || result.request?.state !== (decision === "allow" ? "approved" : "rejected")) throw new Error(result.error?.message ?? t("终端申请已失效", "Terminal request expired"));
+                      })}>
+                      {decision === "allow" ? t("允许创建与控制", "Allow creation and control") : t("拒绝", "Reject")}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            ) : item.kind === "kube" ? (
               <>
                 <div className="dialog-body kube-stack">
                 <MessageContent row={summary}/>
@@ -302,11 +331,16 @@ function RequestMessage({ item, active }: { item: Approval; active: boolean }) {
                   {!item.request.query.pod && !item.request.deployment && <><dt>{t("资源","Resource")}</dt><dd>{item.request.query.resource}</dd></>}
                   <dt>{t("集群 ID","Cluster ID")}</dt><dd><code>{item.request.query.cluster_id}</code></dd>
                 </dl>
-                {item.request.action==="scale" ? <>
+                {item.request.diff ? <>
+                  <strong>{t("资源变更预检已通过", "Resource preflight passed")}</strong>
+                  <pre>{item.request.diff}</pre>
+                  <p>{t("请核对隐私过滤后的请求对象、变更字段和前后摘要。批准绑定完整载荷，目标身份或版本变化会停止写入。", "Review the filtered request object, changed fields and before/after digests. Approval binds the complete payload. Identity or version changes stop the write.")}</p>
+                </> : item.request.action==="scale" ? <>
                   <strong className="kube-delta">{t("副本数","Replicas")}　{item.request.before} → {item.request.desired}</strong>
                   <p>{t("集群预检已通过，尚未写入。", "Cluster preflight passed. No write sent yet.")}</p>
                   <p className={stopAll?"msg-error":undefined}>{item.request.desired===0?t("缩容至零将停止所有副本。","Scaling to zero stops all replicas."):t("仅允许本次副本数变更。目标或版本变化将停止写入。","Approve only this replica change. A changed version or target aborts the write.")}</p>
                 </> : <p>{item.request.action==="control"?t("允许 AI 在此终端剩余会话内输入任意命令，可能访问挂载凭据。人工接管后 AI 读写立即停止。","Allow arbitrary AI input for the rest of this session, including potential access to mounted credentials. Takeover ends AI access."):
+                  item.request.action==="open_control"?t("创建容器终端并允许 AI 读取和输入，最长 10 分钟。人工接管立即停止 AI 读写。", "Create a Pod terminal with AI screen and input access for up to 10 minutes. Human takeover stops AI access."):
                   item.request.action==="terminal"?t("打开容器 /bin/sh 并允许 AI 读取屏幕，最长 10 分钟。输入需另行授权，终端可能访问挂载凭据。","Open /bin/sh and allow AI screen reads for up to 10 minutes. Input requires separate approval. The shell may access mounted credentials."):
                   item.request.action==="follow"?t("允许 AI 跟踪容器脱敏日志，最长 10 分钟，最多 4 MiB。","Allow live filtered logs for up to 10 minutes or 4 MiB."):
                   item.request.query.resource === "logs" ? t("允许 AI 读取该容器最近一小时内的脱敏日志样本。","Allow a filtered sample of this container’s logs from the last hour.") : t("允许 AI 读取一次资源摘要。","Allow a single resource summary request.")}</p>}

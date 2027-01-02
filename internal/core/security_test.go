@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"testing"
 	"time"
 
@@ -27,6 +28,16 @@ func securityCore(t *testing.T) *Core {
 	}
 	t.Cleanup(func() { c.Close(); db.Close() })
 	return c
+}
+
+func TestRPCRejectsDifferentProtocolVersions(t *testing.T) {
+	c := securityCore(t)
+	for _, version := range []string{"", "1.0", "1.1", "1.2.1", "2.0"} {
+		r := c.RPC(context.Background(), protocol.Request{ProtocolVersion: version, RequestID: "version-check", Caller: "codex", Method: "jobs.start"})
+		if r.OK || r.Error == nil || r.Error.Code != "PROTOCOL_MISMATCH" {
+			t.Fatalf("accepted protocol %q: %+v", version, r)
+		}
+	}
 }
 
 func TestPolicyRevocationWithActiveConnection(t *testing.T) {

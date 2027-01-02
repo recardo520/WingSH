@@ -16,14 +16,16 @@ import (
 
 func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error {
 	connection := fs.String("connection", "", "Connection ID")
+	sudoSecret := fs.String("sudo-secret", "", "Vault password key for privileged text file access")
+	environment := fs.String("environment", "", "Vault environment for --sudo-secret")
+	runAs := fs.String("run-as", "root", "Privileged file identity")
 	var file, out, key, sha string
 	var binary bool
 	var mode uint
 	if command == "file get" {
 		fs.StringVar(&out, "out", "", "New local path; never overwrites an existing file")
-	} else {
-		fs.StringVar(&key, "idempotency-key", "", "Submission idempotency key")
 	}
+	fs.StringVar(&key, "idempotency-key", "", "Submission idempotency key")
 	if command != "file rollback" {
 		fs.StringVar(&sha, "if-sha256", "", "Require a matching remote SHA-256 before proceeding")
 	}
@@ -37,6 +39,16 @@ func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error
 		fs.UintVar(&mode, "mode", 0, "New file permissions (default 0600)")
 	}
 	return func(args []string) error {
+		privileged := *sudoSecret != ""
+		if command == "file get" && !privileged && present(fs, "idempotency-key") {
+			return invalid("--idempotency-key on file get requires --sudo-secret")
+		}
+		if privileged != (*environment != "") || !privileged && present(fs, "run-as") {
+			return invalid("--sudo-secret and --environment are required together; --run-as requires them")
+		}
+		if privileged && (binary || out != "") {
+			return invalid("Privileged files support text only and return a job receipt; read the FilePage from job output")
+		}
 		if mode > 0777 {
 			return invalid("Mode must be 0001-0777; 0 preserves existing permissions or defaults to 0600")
 		}
@@ -97,7 +109,7 @@ func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error
 		}
 		method := "file.read"
 		lookupKey := ""
-		if command != "file get" {
+		if command != "file get" || privileged {
 			lookupKey = key
 			if key == "" {
 				key = protocol.ID("file")
@@ -109,6 +121,12 @@ func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error
 			c.operationKey = key
 			fmt.Fprintln(c.errOut, "idempotency_key="+key)
 		}
+		if privileged {
+			if err := c.requireCapability(protocol.FilePrivilegeCapability); err != nil {
+				return err
+			}
+			method = "file.privileged"
+		}
 		conn, reused, err := c.priorConnection(lookupKey, args[0], contextValue(*connection, present(fs, "connection"), "WINGSH_CONNECTION", ""))
 		if err == nil && !reused {
 			conn, err = c.selectConnection(args[0], *connection, connectionOptions{explicit: present(fs, "connection"), requireReady: true, method: method, key: key})
@@ -117,12 +135,23 @@ func (c *cli) fileCommand(fs *flag.FlagSet, command string) func([]string) error
 			return err
 		}
 		p := protocol.FileParams{ConnectionID: conn.ID, ConnectRequestID: conn.ConnectRequestID, WorkspaceID: c.workspaceID(), Path: args[1], Binary: binary, ExpectedSHA256: sha, Mode: uint32(mode)}
-		if command == "file get" {
+		if command == "file get" && !privileged {
 			return c.downloadFile(p, out)
 		}
 		p.IdempotencyKey = key
 		var job protocol.Job
-		if command == "file rollback" {
+		if privileged {
+			p.Action = strings.TrimPrefix(command, "file ")
+			p.SudoSecret, p.SudoEnvironment, p.RunAs = *sudoSecret, *environment, *runAs
+			if p.Action == "rollback" {
+				p.ID, p.Path = args[1], ""
+			} else if p.Action == "patch" {
+				p.Patch = string(text)
+			} else if p.Action == "put" {
+				p.Text = string(text)
+			}
+			err = c.call("file.privileged", p, &job, time.Minute)
+		} else if command == "file rollback" {
 			p.ID = args[1]
 			p.Path = ""
 			err = c.call("file.rollback", p, &job, time.Minute)

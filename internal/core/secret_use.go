@@ -9,7 +9,12 @@ import (
 
 func (v secretChange) target(ref secretReference) protocol.SecretTarget {
 	if v.Command != "" {
-		return protocol.SecretTarget{Kind: "sudo", Path: v.Command}
+		if v.Kind == "http" || v.Kind == "postgres" {
+			digest, _ := protocol.Digest(v.Command)
+			return protocol.SecretTarget{Kind: v.Kind, Path: digest}
+		}
+		digest, _ := protocol.Digest(v.Command)
+		return protocol.SecretTarget{Kind: "sudo", Path: "sudo/v2 " + digest}
 	}
 	if ref.Field != "" {
 		return protocol.SecretTarget{Kind: "env", Path: v.Spec.Path, Field: ref.Field}
@@ -31,14 +36,17 @@ func (v secretChange) missing() []protocol.SecretItem {
 	return items
 }
 
+// Follow inherits the job's host authorization, including temporary grants.
+// New targets are frozen and checked, but do not add a separate approval gate.
 func (v secretChange) requiresReview(cat secretCatalog, host string, allowMissing bool) (bool, error) {
 	if err := v.check(cat, host, allowMissing); err != nil {
 		return false, err
 	}
-	review := v.newScope()
+	review := false
 	for _, ref := range v.Refs {
 		e := cat.find(v.Workspace, v.Environment, ref.Key)
 		if e == nil {
+			review = true
 			continue
 		}
 		if e.Policy == "confirm" {
@@ -54,7 +62,7 @@ func (v secretChange) requiresReview(cat secretCatalog, host string, allowMissin
 // Freeze the exact use under the host gate before host auto-run and temporary
 // approvals are evaluated. Never keep file plaintext in the scheduled task.
 func (c *Core) secretAdmission(p protocol.StartParams, host string, auth *store.WorkspaceSession) (*secretChange, bool, error) {
-	if p.SudoSecret == "" && (p.FileApply == nil || !p.FileApply.ProjectSecret) {
+	if p.SudoSecret == "" && p.CredentialUse == nil && (p.FileApply == nil || !p.FileApply.ProjectSecret) {
 		return nil, false, nil
 	}
 	if auth == nil || auth.WorkspaceID != p.WorkspaceID {
@@ -71,13 +79,42 @@ func (c *Core) secretAdmission(p protocol.StartParams, host string, auth *store.
 		return nil, false, secretLocked()
 	}
 	var v secretChange
-	if p.SudoSecret != "" {
-		e := s.catalog.find(p.WorkspaceID, p.SudoEnvironment, p.SudoSecret)
-		v = secretChange{Workspace: p.WorkspaceID, Environment: p.SudoEnvironment, Trust: trust, Command: "sudo -u root -- " + p.Script}
+	if p.SudoSecret != "" || p.CredentialUse != nil {
+		key, environment := p.SudoSecret, p.SudoEnvironment
+		if p.CredentialUse != nil {
+			key, environment = p.CredentialUse.Key, p.CredentialUse.Environment
+		}
+		e := s.catalog.find(p.WorkspaceID, environment, key)
+		v = secretChange{Workspace: p.WorkspaceID, Environment: environment, Trust: trust}
+		switch {
+		case p.Sudo != nil:
+			v.Command = p.Sudo.Display()
+		case p.PrivilegedFile != nil:
+			v.Command = p.PrivilegedFile.PrivilegedDisplay()
+		case p.CredentialUse != nil:
+			v.Kind, v.Command = p.CredentialUse.Kind, p.CredentialUse.Display()
+		default:
+			return nil, false, secretDenied()
+		}
 		if e == nil && p.ProvisionPurpose != "" {
 			v.Refs = []secretReference{{ID: protocol.ID("sec"), Key: p.SudoSecret, Version: 1, CreateType: "password", Purpose: p.ProvisionPurpose}}
 		} else {
-			if e == nil || (e.Type != "password" && e.Type != "text") {
+			if e == nil {
+				return nil, false, secretDenied()
+			}
+			if p.CredentialUse != nil {
+				if e.Type != "account_password" && e.Type != "password" && e.Type != "text" && e.Type != "token" && e.Type != "api_key" {
+					return nil, false, secretDenied()
+				}
+				needsAccount := p.CredentialUse.Kind == "postgres" || p.CredentialUse.Auth == "basic"
+				if e.Type == "account_password" {
+					if !needsAccount || p.CredentialUse.User != "" {
+						return nil, false, protocol.Fail("INVALID_ARGUMENT", "账号密码条目用于 HTTPS Basic 或 PostgreSQL，账号从条目读取，请省略 --user")
+					}
+				} else if needsAccount && p.CredentialUse.User == "" {
+					return nil, false, protocol.Fail("INVALID_ARGUMENT", "单值密码认证需要提供 --user，或改为引用账号密码条目")
+				}
+			} else if e.Type != "password" && e.Type != "text" {
 				return nil, false, secretDenied()
 			}
 			ref := secretReference{ID: e.ID, Key: e.Key, Version: e.Version, Revision: e.Revision}
@@ -116,7 +153,7 @@ func (v secretChange) verifyTask(t *task) error {
 func (c *Core) activateSecretUse(t *task) error {
 	v := t.secretUse
 	if v == nil {
-		if t.execution.SecretDigest != "" || t.execution.SudoSecret != "" || t.execution.FileApply != nil && t.execution.FileApply.ProjectSecret {
+		if t.execution.SecretDigest != "" || t.execution.SudoSecret != "" || t.execution.CredentialUse != nil || t.execution.FileApply != nil && t.execution.FileApply.ProjectSecret {
 			return secretDenied()
 		}
 		return nil
@@ -138,7 +175,8 @@ func (c *Core) activateSecretUse(t *task) error {
 		return secretDenied()
 	}
 	c.mu.Lock()
-	valid := !c.closed && t.job.State == "preparing" && c.trustMatches(t) && c.grantAllows(t) && (t.secretApproved || c.hostState.hosts[host].Policy == "auto" || t.job.ApprovalGrantID != "")
+	hostPolicy := c.hostState.hosts[host].Policy
+	valid := !c.closed && t.job.State == "preparing" && c.trustMatches(t) && c.grantAllows(t) && (t.secretApproved || hostPolicy == "auto" || t.job.ApprovalGrantID != "")
 	c.mu.Unlock()
 	if !valid {
 		return secretDenied()
@@ -164,7 +202,8 @@ func (c *Core) activateSecretUse(t *task) error {
 		}
 		e := next.find(v.Workspace, v.Environment, ref.Key)
 		target := v.target(ref)
-		if target.Kind != "sudo" && next.conflicts(host, target) {
+		isFile := target.Kind == "env" || target.Kind == "file"
+		if isFile && next.conflicts(host, target) {
 			return protocol.Fail("FILE_CONFLICT", "目标已有其他写入授权，请先撤销旧绑定")
 		}
 		if !slices.Contains(e.Hosts, host) {
@@ -172,7 +211,7 @@ func (c *Core) activateSecretUse(t *task) error {
 			changed = true
 		}
 		binding := secretBinding{Host: host, Trust: trust, Target: target}
-		if target.Kind != "sudo" && !slices.ContainsFunc(e.Paths, func(loc secretBinding) bool { return loc.Host == host && loc.Target == target }) {
+		if isFile && !slices.ContainsFunc(e.Paths, func(loc secretBinding) bool { return loc.Host == host && loc.Target == target }) {
 			e.Paths = append(e.Paths, binding)
 			changed = true
 		}
@@ -189,11 +228,14 @@ func (c *Core) activateSecretUse(t *task) error {
 	if err != nil {
 		return err
 	}
-	action := "once"
+	action, caller := "auto", t.job.Caller
+	if t.secretApproved {
+		action, caller = "once", "desktop"
+	}
 	if t.rememberScope {
 		action = "remember"
 	}
-	return c.commitSecrets(next, a, action, t.job.ID, host, "desktop")
+	return c.commitSecrets(next, a, action, t.job.ID, host, caller)
 }
 
 func (cat secretCatalog) conflicts(host string, target protocol.SecretTarget) bool {
@@ -249,7 +291,7 @@ func (c *Core) provisionJob(t *task, d SecretDecision, files map[string][]byte) 
 		}
 		count++
 	}
-	if count == 0 || len(d.Values)+len(files) != count {
+	if count == 0 || len(d.Values)+len(d.Credentials)+len(files) != count {
 		return secretDenied()
 	}
 	return c.commitSecrets(next, a, "save", t.job.ID, host, "desktop")

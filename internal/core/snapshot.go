@@ -180,6 +180,10 @@ func (c *Core) Details(id string) (Details, error) {
 		detail.Execution = t.execution
 		if u := t.secretUse; u != nil && u.Command != "" {
 			detail.SecretReview = &SecretReview{Missing: u.missing(), NewScope: u.newScope(), Workspace: u.Workspace, Environment: u.Environment, Fields: []string{t.execution.SudoSecret}}
+			if t.execution.CredentialUse != nil {
+				detail.SecretReview.Fields = []string{t.execution.CredentialUse.Key}
+				detail.SecretReview.Path = t.execution.CredentialUse.URL
+			}
 		}
 		detail.Execution.Env = append([]string(nil), t.execution.Env...)
 		detail.RestoredAliases = t.restoredAliases

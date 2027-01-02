@@ -6,6 +6,7 @@ import { useI18n } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
 import { isSecretFile, secretKinds, secretPolicies } from "./secretKinds";
 import { Modal } from "../../shared/patterns/Modal";
+import { AccountPasswordFields } from "./AccountPasswordFields";
 
 export type SecretEdit =
   | { action: "create"; workspace: string; environment?: string }
@@ -32,12 +33,13 @@ export function SecretEditor({ edit, projectName, busy, error, clearError, close
   const action = edit.action;
   const entry = edit.action === "create" ? undefined : edit.entry;
   const isFile = isSecretFile(entry?.type ?? kind);
+  const isAccount = (entry?.type ?? kind) === "account_password";
   const writesValue = action === "create" || action === "replace";
   const title = {
     policy: t("审批策略", "Approval policy"),
     create: t("新增机密", "New secret"),
     replace: t("替换机密", "Replace secret"),
-    revoke: t("撤销授权", "Revoke access"),
+    revoke: t("撤销已记住的范围", "Revoke remembered scopes"),
     delete: t("删除机密", "Delete secret"),
   }[action];
 
@@ -64,6 +66,10 @@ export function SecretEditor({ edit, projectName, busy, error, clearError, close
     if (action === "policy") input.policy = String(data.get("policy"));
     if (writesValue) {
       if (isFile) input.files = [key];
+      else if (isAccount) input.credentials = { [key]: {
+        username: String(data.get("credential.username") ?? ""),
+        password: String(data.get("credential.password") ?? ""),
+      } };
       else input.values = { [key]: String(data.get("secret")) };
     }
     void decide(input);
@@ -105,19 +111,22 @@ export function SecretEditor({ edit, projectName, busy, error, clearError, close
             {Object.entries(secretPolicies(t)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
         </FormField>}
-        {writesValue && <FormField wrapLabel label={action === "create" ? t("机密内容", "Secret value") : t("新机密内容", "New secret value")} hidden={isFile}>
-          <Input name="secret" type="password" required disabled={busy || isFile} autoComplete="new-password" spellCheck={false} />
+        {writesValue && isAccount && <AccountPasswordFields name="credential" disabled={busy} />}
+        {writesValue && <FormField wrapLabel label={action === "create" ? t("机密内容", "Secret value") : t("新机密内容", "New secret value")} hidden={isFile || isAccount}>
+          <Input name="secret" type="password" required disabled={busy || isFile || isAccount} autoComplete="new-password" spellCheck={false} />
         </FormField>}
         {writesValue && isFile && <div className="secret-file-note">
           <Icon name="file" />{t("保存时选择本机文件，大小不超过 16 MiB。", "Choose a local file up to 16 MiB when saving.")}
         </div>}
         <div className="secret-explanation">
           <Icon name="lock" className="sm" />
-          <span>{action === "policy" ? t("只能收紧主机权限。禁止 AI 使用会撤销此键的已有授权。", "Host restrictions always apply. Blocking AI revokes existing grants.")
-            : action === "create" ? t("仅在本机加密保存，不授予写入权限。", "Encrypted locally. No write permission is granted.")
-            : action === "replace" ? t("替换本机值，保留授权。不会自动更新服务器。", "Replace locally and keep grants. Server files will not change.")
+          <span>{action === "policy" ? t("跟随主机会沿用主机的自动执行或审批设置，包括有效的临时免确认。始终审批会逐次确认。禁止 AI 使用会阻止后续使用并撤销已记住的范围。", "Follow host inherits host execution policy and valid temporary grants. Always ask requires confirmation each time. Blocking AI prevents further use and revokes remembered scopes.")
+            : action === "create" ? t("仅在本机加密保存，不执行远程操作。后续使用默认跟随主机策略。", "Encrypted locally without running remote operations. Future use follows host policy by default.")
+            : action === "replace" ? (isAccount
+              ? t("账号与密码一起替换，保留使用策略。不会自动修改远端账号。", "Replace both username and password, keeping the usage policy. Remote accounts will not change.")
+              : t("替换本机值，保留授权。不会自动更新服务器。", "Replace locally and keep grants. Server files will not change."))
             : action === "delete" ? t("删除本机条目并撤销授权。已有服务器副本不变，曾获授权的旧值加密保留，仅用于脱敏。", "Delete the entry and revoke grants. Server copies remain. Previously authorized values are retained encrypted for masking only.")
-            : t("撤销此键的全部使用授权，不删除服务器文件。", "Revoke all grants for this key. Server files remain.")}</span>
+            : t("清除已记住的范围并使尚未执行的旧任务失效。后续新操作仍按主机和机密策略判断。要停止 AI 使用，请选择「禁止 AI 使用」。服务器文件保持不变。", "Clear remembered scopes and invalidate unstarted tasks. New operations still follow host and secret policies. Choose Block AI use to stop further use. Server files remain.")}</span>
         </div>
       </div>
       {error && !discard && <div role="alert">{error}</div>}

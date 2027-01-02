@@ -34,6 +34,7 @@ type secretReference struct {
 	Revision, Version     int
 }
 type secretChange struct {
+	Kind                          string
 	Command                       string
 	Workspace, Environment, Trust string
 	Refs                          []secretReference
@@ -62,18 +63,87 @@ func (v secretChange) check(cat secretCatalog, host string, allowMissing bool) e
 }
 
 var bareEnvValue = regexp.MustCompile("^[A-Za-z0-9_./:@%+,=~-]+$")
-var envAssignment = regexp.MustCompile("^([A-Za-z_][A-Za-z0-9_]*)=([A-Za-z0-9_./:@%+,=~-]*)$")
+var envAssignment = regexp.MustCompile(`^[\t ]*(?:export[\t ]+)?([A-Za-z_][A-Za-z0-9_]*)[\t ]*=[\t ]*`)
+
+// Parse data without evaluating shell syntax. Return byte offsets so comments,
+// indentation, unrelated values and line endings survive a field update.
+func dotenvAssignment(line []byte) (key string, start, end int, ok bool) {
+	m := envAssignment.FindSubmatchIndex(line)
+	if m == nil {
+		return
+	}
+	key, start = string(line[m[2]:m[3]]), m[1]
+	end = start
+	if start < len(line) && (line[start] == '\'' || line[start] == '"') {
+		quote := line[start]
+		for end = start + 1; end < len(line); end++ {
+			ch := line[end]
+			if quote == '"' && ch == '\\' {
+				end++
+				if end >= len(line) || !strings.ContainsRune("\\\"$`nrt", rune(line[end])) {
+					return key, start, end, false
+				}
+				continue
+			}
+			if ch == quote {
+				end++
+				break
+			}
+			if quote == '"' && (ch == '$' || ch == '`') {
+				return key, start, end, false
+			}
+		}
+		if end > len(line) || end <= start+1 || line[end-1] != quote {
+			return key, start, end, false
+		}
+	} else {
+		for end < len(line) && line[end] != '#' {
+			if strings.ContainsRune("$`\\\"'", rune(line[end])) {
+				return key, start, end, false
+			}
+			end++
+		}
+		for end > start && (line[end-1] == ' ' || line[end-1] == '\t') {
+			end--
+		}
+	}
+	tail := bytes.TrimLeft(line[end:], " \t")
+	ok = len(tail) == 0 || tail[0] == '#'
+	return
+}
+
+func dotenvValue(v []byte) ([]byte, bool) {
+	if !utf8.Valid(v) || bytes.ContainsAny(v, "\x00\r\n") {
+		return nil, false
+	}
+	if len(v) == 0 || bareEnvValue.Match(v) {
+		return bytes.Clone(v), true
+	}
+	if !bytes.ContainsRune(v, '\'') {
+		return append(append([]byte{'\''}, v...), '\''), true
+	}
+	value := strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`").Replace(string(v))
+	return []byte(`"` + value + `"`), true
+}
 
 func setSecretFields(original []byte, values map[string][]byte) ([]byte, error) {
-	invalid := protocol.Fail("INVALID_ARGUMENT", "仅支持无歧义的单行 dotenv 赋值；复杂配置请申请整文件写入")
+	invalid := protocol.Fail("INVALID_ARGUMENT", "dotenv 包含重复键、变量展开或有歧义的单行赋值，未修改文件")
 	if len(original) > protocol.MaxTextFileBytes || !utf8.Valid(original) || bytes.IndexByte(original, 0) >= 0 {
 		return nil, invalid
 	}
-	for _, v := range values {
-		if !bareEnvValue.Match(v) {
+	encoded := make(map[string][]byte, len(values))
+	for k, v := range values {
+		var ok bool
+		encoded[k], ok = dotenvValue(v)
+		if !ok || !envName.MatchString(k) {
 			return nil, invalid
 		}
 	}
+	defer func() {
+		for _, v := range encoded {
+			clear(v)
+		}
+	}()
 	var out bytes.Buffer
 	seen := map[string]bool{}
 	newline := "\n"
@@ -98,15 +168,15 @@ func setSecretFields(original []byte, values map[string][]byte) ([]byte, error) 
 		if len(trimmed) == 0 || trimmed[0] == '#' {
 			out.Write(line)
 		} else {
-			m := envAssignment.FindSubmatch(line)
-			if m == nil || seen[string(m[1])] {
+			key, start, stop, ok := dotenvAssignment(line)
+			if !ok || seen[key] {
 				return nil, invalid
 			}
-			key := string(m[1])
 			seen[key] = true
-			if v, ok := values[key]; ok {
-				out.WriteString(key + "=")
+			if v, ok := encoded[key]; ok {
+				out.Write(line[:start])
 				out.Write(v)
+				out.Write(line[stop:])
 			} else {
 				out.Write(line)
 			}
@@ -125,7 +195,7 @@ func setSecretFields(original []byte, values map[string][]byte) ([]byte, error) 
 			out.WriteString(newline)
 		}
 		out.WriteString(k + "=")
-		out.Write(values[k])
+		out.Write(encoded[k])
 		out.WriteString(newline)
 	}
 	if out.Len() > protocol.MaxTextFileBytes {
@@ -203,7 +273,6 @@ func (c *Core) applySecrets(ctx context.Context, p protocol.SecretParams, caller
 	defer unlockFiles()
 	var empty protocol.Job
 	submitted := p
-	submitted.Review = false // Approval routing does not change the operation identity.
 	submitted.ConnectionID = ""
 	submitted.ConnectRequestID = ""
 	digest, err := protocol.Digest(submitted)
@@ -265,7 +334,7 @@ func (c *Core) applySecrets(ctx context.Context, p protocol.SecretParams, caller
 			v.Refs = append(v.Refs, ref)
 			continue
 		}
-		if e == nil || e.Policy == "deny" || field != "" && protocol.SecretFileType(e.Type) {
+		if e == nil || e.Policy == "deny" || e.Type == "account_password" || field != "" && protocol.SecretFileType(e.Type) {
 			return empty, secretDenied()
 		}
 		target := protocol.SecretTarget{Kind: "file", Path: p.Path}
@@ -273,11 +342,7 @@ func (c *Core) applySecrets(ctx context.Context, p protocol.SecretParams, caller
 			target.Kind = "env"
 			target.Field = field
 		}
-		grant := e.grant(host, trust, target)
-		if grant == "" && !p.Review {
-			return empty, secretDenied()
-		}
-		v.Refs = append(v.Refs, secretReference{ID: e.ID, Grant: grant, Key: key, Field: field, Version: e.Version, Revision: e.Revision})
+		v.Refs = append(v.Refs, secretReference{ID: e.ID, Grant: e.grant(host, trust, target), Key: key, Field: field, Version: e.Version, Revision: e.Revision})
 	}
 	slices.SortFunc(v.Refs, func(a, b secretReference) int { return strings.Compare(a.Field, b.Field) })
 	before, metadata, err := remote.ReadEditableFile(ctx, p.Path)

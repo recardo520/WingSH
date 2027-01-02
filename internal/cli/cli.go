@@ -20,7 +20,7 @@ import (
 )
 
 func cliCapabilities() []string {
-	return []string{"agent-recovery-v1", "private-terminal-leases", "structured-inspection", "secret-request-lookup", "remote-file-hash", "describe-v1", "secret-wait", protocol.PendingCapability, protocol.KubeCapability, protocol.KubeOpsCapability}
+	return []string{"agent-recovery-v2", "private-terminal-leases", "terminal-open-review", "structured-inspection", "secret-request-lookup", "remote-file-hash", "describe-v1", "secret-wait", protocol.SudoCapability, protocol.CredentialUseCapability, protocol.FilePrivilegeCapability, protocol.PendingCapability, protocol.KubeCapability, protocol.KubeOpsCapability, protocol.KubePolicyCapability, protocol.KubeResourceCapability}
 }
 
 type cli struct {
@@ -242,7 +242,7 @@ func (c *cli) execute(args []string) error {
 	}
 	command := args[leading]
 	rest := args[leading+1:]
-	if command == "k8s" || command == "term" || command == "report" || command == "file" || command == "secrets" {
+	if command == "auth" || command == "k8s" || command == "term" || command == "report" || command == "file" || command == "secrets" {
 		if len(rest) == 0 {
 			return invalid("Missing " + command + " subcommand")
 		}
@@ -457,8 +457,12 @@ func present(fs *flag.FlagSet, name string) bool {
 func (c *cli) registerCommand(fs *flag.FlagSet, command string) func([]string) error {
 	var action func([]string) error
 	switch command {
+	case "auth http", "auth postgres":
+		return c.credentialCommand(fs, command)
 	case "describe":
 		action = c.describe
+	case "k8s get", "k8s create", "k8s update", "k8s patch", "k8s delete", "k8s mutation-receipt":
+		return c.kubeResourceCommand(fs, command)
 	case "k8s clusters", "k8s list", "k8s logs", "k8s follow", "k8s terminal", "k8s scale", "k8s receipt", "k8s poll", "k8s control", "k8s input", "k8s close":
 		action = c.kubeCommand(fs, command)
 	case "pending":

@@ -35,7 +35,7 @@ export function TerminalAttachBanner() {
   const [errById, setErrById] = useState<Record<string, string>>({});
 
   const requests = (pendingTerminalRequests ?? []).filter(
-    (r) => r.state === "pending",
+    (r) => r.state === "pending" && r.operation !== "open",
   );
 
   if (!requests.length) return null;
@@ -102,7 +102,7 @@ export function TerminalAttachBanner() {
           >
             <Icon name="terminal" className="sm" />
             <span className="global-alert-text" role={requests.length === 1 ? "alert" : undefined}>
-              <strong><AICaller caller={req.caller} /></strong> {t("请求接管 ", "requested control of ")}
+              <strong><AICaller caller={req.caller} /></strong> {req.operation === "open" ? t("请求创建并控制 ", "requested creation and control of ") : t("请求接管 ", "requested control of ")}
               <strong>
                 {t("{host} 终端 #{num}", "{host} terminal #{num}", { host: hostName, num })}
               </strong>
@@ -129,7 +129,7 @@ export function TerminalAttachBanner() {
               </Button>
               <Button variant="primary" size="sm" loading={decision === "allow"} disabled={pending !== null}
                 onClick={() => void respond(req, "allow")}>
-                {decision === "allow" ? t("处理中…", "Working…") : t("允许接管", "Allow takeover")}
+                {decision === "allow" ? t("处理中…", "Working…") : req.operation === "open" ? t("允许创建与控制", "Allow creation and control") : t("允许接管", "Allow takeover")}
               </Button>
               <Button
                 variant="danger" size="sm"

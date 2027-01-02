@@ -404,6 +404,9 @@ func jobPage(ctx context.Context, q snapshotReader, p protocol.ListParams, where
 const ExecUndispatched = "preparing_exec_undispatched_v1"
 
 func (s *Store) Recover() error {
+	if _, err := s.db.Exec("UPDATE kube_mutations SET state='interrupted' WHERE state='pending'"); err != nil {
+		return err
+	}
 	// Dispatch is always preceded by a durable transition to unknown.
 	if _, err := s.db.Exec("UPDATE kube_scales SET state='interrupted' WHERE state='pending'"); err != nil {
 		return err

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"crypto/cipher"
+	"encoding/json"
 	"slices"
 	"unicode/utf8"
 
@@ -38,17 +39,18 @@ type SecretSummary struct {
 	Locations   []SecretLocation `json:"locations,omitempty"`
 }
 type SecretDecision struct {
-	Digest      string            `json:"digest,omitempty"`
-	Policy      string            `json:"policy,omitempty"`
-	Environment string            `json:"environment,omitempty"`
-	Key         string            `json:"key,omitempty"`
-	Type        string            `json:"type,omitempty"`
-	Purpose     string            `json:"purpose,omitempty"`
-	ID          string            `json:"id"`
-	Action      string            `json:"action"`
-	Version     int               `json:"version,omitempty"`
-	Values      map[string]string `json:"values,omitempty"`
-	Files       []string          `json:"files,omitempty"`
+	Digest      string                           `json:"digest,omitempty"`
+	Policy      string                           `json:"policy,omitempty"`
+	Environment string                           `json:"environment,omitempty"`
+	Key         string                           `json:"key,omitempty"`
+	Type        string                           `json:"type,omitempty"`
+	Purpose     string                           `json:"purpose,omitempty"`
+	ID          string                           `json:"id"`
+	Action      string                           `json:"action"`
+	Version     int                              `json:"version,omitempty"`
+	Values      map[string]string                `json:"values,omitempty"`
+	Credentials map[string]SecretAccountPassword `json:"credentials,omitempty"`
+	Files       []string                         `json:"files,omitempty"`
 }
 
 func (c *Core) secretOverview() SecretOverview {
@@ -370,17 +372,54 @@ func validSecretValue(kind string, b []byte) bool {
 	if protocol.SecretFileType(kind) {
 		return len(b) <= protocol.MaxFileBytes
 	}
+	if kind == "account_password" {
+		_, err := decodeAccountPassword(b)
+		return err == nil
+	}
 	return len(b) <= protocol.MaxTextFileBytes && utf8.Valid(b) && !slices.Contains(b, byte(0))
 }
 
-func (d SecretDecision) provision(cat *secretCatalog, a cipher.AEAD, files map[string][]byte, workspace, env, id string, item protocol.SecretItem) (*secretEntry, error) {
-	b := files[item.Key]
-	if !protocol.SecretFileType(item.Type) {
-		b = []byte(d.Values[item.Key])
-		defer clear(b)
+func (d SecretDecision) value(key, kind string, files map[string][]byte) ([]byte, error) {
+	_, text := d.Values[key]
+	credential, account := d.Credentials[key]
+	_, file := files[key]
+	bad := protocol.Fail("INVALID_ARGUMENT", "请填写与机密类型匹配的完整内容")
+	if protocol.SecretFileType(kind) {
+		if text || account || !validSecretValue(kind, files[key]) {
+			return nil, bad
+		}
+		return files[key], nil
 	}
-	if !validSecretValue(item.Type, b) {
-		return nil, protocol.Fail("INVALID_ARGUMENT", "请填写全部缺失值，检查类型和大小")
+	var b []byte
+	if kind == "account_password" {
+		if !account || text || file || !credential.valid() {
+			return nil, bad
+		}
+		var err error
+		b, err = json.Marshal(credential)
+		if err != nil {
+			return nil, bad
+		}
+	} else {
+		if !text || account || file {
+			return nil, bad
+		}
+		b = []byte(d.Values[key])
+	}
+	if !validSecretValue(kind, b) {
+		clear(b)
+		return nil, bad
+	}
+	return b, nil
+}
+
+func (d SecretDecision) provision(cat *secretCatalog, a cipher.AEAD, files map[string][]byte, workspace, env, id string, item protocol.SecretItem) (*secretEntry, error) {
+	b, err := d.value(item.Key, item.Type, files)
+	if err != nil {
+		return nil, err
+	}
+	if !protocol.SecretFileType(item.Type) {
+		defer clear(b)
 	}
 	entry := secretEntry{ID: id, Workspace: workspace, Environment: env, Key: item.Key, Type: item.Type, Purpose: item.Purpose, Version: 1}
 	entry.Sealed = a.Seal(nil, nil, b, entry.aad(1))
@@ -388,8 +427,8 @@ func (d SecretDecision) provision(cat *secretCatalog, a cipher.AEAD, files map[s
 	return &cat.Entries[len(cat.Entries)-1], nil
 }
 
-// Desktop decisions are serialized with file preparation. A new binding is
-// never inferred from host auto-approval, a caller tag or a session token.
+// Desktop decisions are serialized with file preparation. Remembered scopes
+// require a desktop decision. Follow-host execution does not create such grants.
 func (c *Core) DecideProjectSecrets(d SecretDecision, files map[string][]byte) error {
 	switch d.Action {
 	case "job_save", "job_once", "job_remember":
@@ -404,7 +443,7 @@ func (c *Core) DecideProjectSecrets(d SecretDecision, files map[string][]byte) e
 		if _, err := c.db.Workspace(d.ID); err != nil {
 			return err
 		}
-		if len(d.Values)+len(files) != 1 || !protocol.ValidSecretDefinition(d.Environment, d.Key, d.Type, d.Purpose) {
+		if len(d.Values)+len(d.Credentials)+len(files) != 1 || !protocol.ValidSecretDefinition(d.Environment, d.Key, d.Type, d.Purpose) {
 			return protocol.Fail("INVALID_ARGUMENT", "请检查环境、键名、机密类型和用途")
 		}
 	}
@@ -514,7 +553,7 @@ func (c *Core) DecideProjectSecrets(d SecretDecision, files map[string][]byte) e
 					}
 					r.Grants = append(r.Grants, v.grant(host, trust, item.Target))
 				}
-				if used != len(d.Values)+len(files) {
+				if used != len(d.Values)+len(d.Credentials)+len(files) {
 					return protocol.Fail("FILE_CONFLICT", "配置已变化，请刷新后确认")
 				}
 			}
@@ -540,13 +579,15 @@ func (c *Core) DecideProjectSecrets(d SecretDecision, files map[string][]byte) e
 			if d.Action != "revoke" {
 				e.retireValue()
 				if d.Action == "replace" {
-					b := files[e.Key]
-					if !protocol.SecretFileType(e.Type) {
-						b = []byte(d.Values[e.Key])
-						defer clear(b)
+					if len(d.Values)+len(d.Credentials)+len(files) != 1 {
+						return protocol.Fail("INVALID_ARGUMENT", "请只提交当前条目的完整内容")
 					}
-					if !validSecretValue(e.Type, b) {
-						return protocol.Fail("INVALID_ARGUMENT", "机密内容为空或大小超限")
+					b, err := d.value(e.Key, e.Type, files)
+					if err != nil {
+						return err
+					}
+					if !protocol.SecretFileType(e.Type) {
+						defer clear(b)
 					}
 					e.Sealed = a.Seal(nil, nil, b, e.aad(e.Version))
 				}

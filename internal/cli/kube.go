@@ -13,8 +13,15 @@ import (
 
 func (c *cli) kubeCommand(fs *flag.FlagSet, command string) func([]string) error {
 	var key, pageToken string
+	var group, version string
+	var control bool
+	if command == "k8s terminal" {
+		fs.BoolVar(&control, "control", false, "Request session creation and AI input in the same approval")
+	}
 	if command == "k8s list" {
 		fs.StringVar(&pageToken, "page-token", "", "next_page_token from the same list query")
+		fs.StringVar(&group, "group", "", "API group for an explicitly authorized additional resource")
+		fs.StringVar(&version, "api-version", "", "API version for a generic metadata query")
 	}
 	if command == "k8s receipt" {
 		fs.StringVar(&key, "key", "", "Original scale idempotency key")
@@ -37,17 +44,19 @@ func (c *cli) kubeCommand(fs *flag.FlagSet, command string) func([]string) error
 			}
 			params, value = &q, &bindings
 		case "list":
-			if len(args) != 3 || !(args[2] == "pods" || args[2] == "deployments" || args[2] == "statefulsets" || args[2] == "services") {
+			if len(args) != 3 || version == "" && !(args[2] == "pods" || args[2] == "deployments" || args[2] == "statefulsets" || args[2] == "services") || group != "" && version == "" {
 				return invalid("Expected CLUSTER_ID NAMESPACE pods|deployments|statefulsets|services")
 			}
 			q.ClusterID, q.Namespace, q.Resource = args[0], args[1], args[2]
 			q.PageToken = pageToken
+			q.Group, q.Version = group, version
 			method, params, value = "k8s.read", &q, &result
 		case "logs", "follow", "terminal":
 			if len(args) != 4 {
 				return invalid("Expected CLUSTER_ID NAMESPACE POD CONTAINER")
 			}
 			q.ClusterID, q.Namespace, q.Resource, q.Pod, q.Container = args[0], args[1], action, args[2], args[3]
+			q.Control = control
 			if action == "logs" {
 				method, params, value = "k8s.read", &q, &result
 			} else {
@@ -105,6 +114,16 @@ func (c *cli) kubeCommand(fs *flag.FlagSet, command string) func([]string) error
 		}
 		if err := c.ensureWorkspace(); err != nil {
 			return err
+		}
+		if q.Version != "" {
+			if err := c.requireCapability(protocol.KubeResourceCapability); err != nil {
+				return err
+			}
+		}
+		if q.Control {
+			if err := c.requireCapability(protocol.KubePolicyCapability); err != nil {
+				return err
+			}
 		}
 		q.WorkspaceID = c.workspaceID()
 		err := c.call(method, params, value, 95*time.Second)
