@@ -351,7 +351,7 @@ func TestAgentlessFileConfirmedCommitSurvivesCancellation(t *testing.T) {
 	}
 }
 
-func TestAgentlessRejectsExtendedMetadata(t *testing.T) {
+func TestAgentlessLinuxFileMetadata(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux ACL/xattr tools fixture")
 	}
@@ -360,11 +360,6 @@ func TestAgentlessRejectsExtendedMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tool := range []string{"setfacl", "setfattr"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			t.Skip("requires ACL/xattr tools")
-		}
-	}
 	for _, kind := range []string{"acl", "xattr", "special-mode"} {
 		t.Run(kind, func(t *testing.T) {
 			name := filepath.Join(dir, kind)
@@ -372,30 +367,69 @@ func TestAgentlessRejectsExtendedMetadata(t *testing.T) {
 				t.Fatal(err)
 			}
 			var cmd *exec.Cmd
+			var inspect []string
 			switch kind {
 			case "acl":
 				cmd = exec.Command("setfacl", "-m", "u:12345:r", name)
+				inspect = []string{"getfacl", "-cn", name}
 			case "xattr":
 				cmd = exec.Command("setfattr", "-n", "user.fixture", "-v", "preserve-me", name)
+				inspect = []string{"getfattr", "--only-values", "-n", "user.fixture", name}
 			case "special-mode":
 				if err := os.Chmod(name, 0600|os.ModeSetuid); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if cmd != nil {
+				if errors.Is(cmd.Err, exec.ErrNotFound) {
+					t.Skip("requires " + cmd.Args[0])
+				}
 				if out, err := cmd.CombinedOutput(); err != nil {
 					if strings.Contains(string(out), "Operation not supported") {
-						t.Skip("fixture filesystem does not support this metadata; verified separately on an ACL-capable filesystem")
+						t.Skip("fixture filesystem does not support this metadata")
 					}
 					t.Fatal(string(out), err)
 				}
 			}
-			_, err := h.core.FileCreate(context.Background(), protocol.FileParams{ConnectionID: h.connID, Path: name, Text: "changed", IdempotencyKey: kind}, "test", false)
-			if err == nil || asError(err).Code != "CAPABILITY_UNSUPPORTED" {
+			// Inspect the actual filesystem independently of WingSH's metadata digest.
+			readAttributes := func() string {
+				t.Helper()
+				out, err := exec.Command(inspect[0], inspect[1:]...).Output()
+				if err != nil || len(out) == 0 {
+					t.Fatalf("could not read %s: %v", kind, err)
+				}
+				return string(out)
+			}
+			original, err := os.Stat(name)
+			if err != nil {
 				t.Fatal(err)
 			}
+			var before string
+			if kind != "special-mode" {
+				before = readAttributes()
+			}
+			job, err := h.core.FileCreate(context.Background(), protocol.FileParams{ConnectionID: h.connID, Path: name, Text: "changed", IdempotencyKey: kind}, "test", false)
 			if data, err := os.ReadFile(name); err != nil || string(data) != "original" {
-				t.Fatal(string(data), err)
+				t.Fatal("file changed before approval", err)
+			}
+			if kind == "special-mode" {
+				if err == nil || asError(err).Code != "CAPABILITY_UNSUPPORTED" {
+					t.Fatal("special mode was not rejected", err)
+				}
+				return
+			}
+			if err != nil || job.State != "pending_approval" || readAttributes() != before {
+				t.Fatalf("unexpected state before approval: %s %v", job.State, err)
+			}
+			if done := approveFile(t, h.core, job); done.State != "succeeded" || done.FileEvidence == nil || done.FileEvidence.State != "applied" {
+				t.Fatal("file write failed", done.State, done.Error)
+			}
+			if data, err := os.ReadFile(name); err != nil || string(data) != "changed" {
+				t.Fatal("approved change missing", err)
+			}
+			info, err := os.Stat(name)
+			if err != nil || info.Mode() != original.Mode() || readAttributes() != before {
+				t.Fatalf("mode or %s changed during file replacement: %v", kind, err)
 			}
 		})
 	}
