@@ -1,0 +1,66 @@
+# WingSH
+
+> WingSH is an open-source desktop SSH client for AI coding agents. Developers choose which servers an agent can reach, which operations need approval, and can take over a live terminal at any time. SSH credentials stay on the local computer. License: GPL-3.0-only.
+
+Base URL: https://raw.githubusercontent.com/recardo520/WingSH/main/
+
+WingSH is for developers who want Claude Code, Codex, Gemini CLI, Grok Build, Cline, Zed, Warp, OpenClaw, and other coding agents to inspect, deploy, and repair servers over SSH without handing the agent raw credentials or an unrestricted shell.
+
+Current app version in this repository: 1.1.0. Official installers: macOS 13+ Apple Silicon (`.dmg`, ad hoc signed, not notarized by Apple), Windows x64 (`Setup.exe`), Linux x86-64 (`.deb`, `.rpm`, `.AppImage`; requires GTK 4 and WebKitGTK 6.0). Intel Macs and ARM64 Linux can be built from source.
+
+## What WingSH is
+
+- Desktop app plus bundled `wingsh` CLI plus one Agent Skill (`skills/wingsh/SKILL.md`).
+- The Skill tells the agent how to request operations. The CLI talks to the local desktop app. The desktop app holds hosts, credentials, approvals, terminals, and privacy settings.
+- WingSH is not an MCP server. Agents use the Skill and local CLI. No separate model API key is required for WingSH; the AI tool keeps its own account and model.
+- The desktop client also works without AI: tabbed SSH terminals, session replay, SFTP, resource monitoring, file diffs, and redaction report exports.
+
+## Core architecture and features
+
+- Project-scoped host isolation: WingSH matches the local CLI working directory to a project and limits the session to that project's authorized servers. After the session is bound, changing directories or passing `--all` does not expand access. Project permissions apply only to operations through WingSH; they are not an operating-system sandbox.
+- Per-host AI policy: Auto-run, Ask every time, or AI disabled. Connection permission is separate from command permission. New hosts default to on-demand auto-connect and Auto-run.
+- Command approval and live terminal takeover: requests appear in the desktop AI Approvals inbox. A person can watch a command, take over the terminal, hide the screen while assisting, then hand control back with Let AI continue. The agent cannot type or read hidden terminal history during takeover.
+- Project Vault: passwords, API keys, and private keys are encrypted on the local computer with a local `master.key`. The agent requests a secret by name, such as `DB_PASSWORD`. After authorization, WingSH can write the value to a server `.env` file or use it for controlled sudo. The CLI has no interface for exporting SSH credentials.
+- Privacy Shield: optional local masking of command output, file contents, and terminal screens before they reach the agent. Detected values are replaced with `sx-` aliases. The agent can reuse an IP alias; WingSH checks permissions and resolves the address locally. Privacy Shield is off by default. Linking a project does not enable masking. Detection can miss values.
+- Also supported: password, private key, and SSH agent authentication; jump hosts; SSH ProxyCommand import; Kubernetes cluster bindings with project-scoped reads, logs, and Pod terminals; managed text file edits with hash checks and encrypted local backups.
+
+## Supported AI tools
+
+Direct Skill installation is implemented for these 26 tools in `internal/desktop/skill_targets.go`:
+
+Claude Code, Codex, Gemini CLI, Grok Build, OpenCode, GitHub Copilot, Kimi Code, Amp, Antigravity, Cline, CodeBuddy, DeepSeek Harness, Goose, Hermes, Kilo Code, Kiro, MiniMax Code, OpenClaw, Pi, Qoder, Qwen Code, TRAE, Warp, WorkBuddy, ZCode, Zed.
+
+Additional Skill targets in the same file:
+
+- Universal Agent Skills directory: `~/.agents/skills/wingsh`, shared by tools that read that location.
+- Doubao (豆包): guided plugin/Skill import only. Importing the Skill does not connect Doubao to the local WingSH CLI, so Doubao is not counted among the 26 direct-install tools.
+
+Grok Build installs its Skill under `.cursor`. Cursor is not a separate Skill target. WingSH can detect a Cursor installation as evidence related to Grok Build, and the CLI can label a caller as Cursor when `CURSOR_SESSION_ID` is set. Any tool that can load the Skill and run the local `wingsh` CLI still needs a First test to confirm the conversation loaded the Skill and can execute local commands.
+
+## Security boundaries
+
+- New hosts allow automatic connections on demand and automatic execution by default. Privacy Shield is off by default.
+- Project permissions apply only to operations through WingSH, not to other tools.
+- Sensitive data that Privacy Shield misses can still reach the agent. WingSH does not control how the AI tool handles data afterward.
+- Once a secret is written to a server, that server's permissions determine who can read it.
+- SSH authentication, host fingerprint trust, and MFA stay in the desktop app.
+- Official builds check GitHub/Cloudflare for signed updates. SSH keys, saved passwords, and Project Vault values are stored locally, not uploaded as a WingSH cloud credential store.
+
+## Key files
+
+- [README.md](https://raw.githubusercontent.com/recardo520/WingSH/main/README.md): English overview, comparison, FAQ, downloads, security boundaries
+- [README.zh-CN.md](https://raw.githubusercontent.com/recardo520/WingSH/main/README.zh-CN.md): Simplified Chinese overview
+- [docs/guide.md](https://raw.githubusercontent.com/recardo520/WingSH/main/docs/guide.md): English user guide
+- [docs/guide.zh-CN.md](https://raw.githubusercontent.com/recardo520/WingSH/main/docs/guide.zh-CN.md): Chinese user guide
+- [docs/build.md](https://raw.githubusercontent.com/recardo520/WingSH/main/docs/build.md): Build from source
+- [skills/wingsh/SKILL.md](https://raw.githubusercontent.com/recardo520/WingSH/main/skills/wingsh/SKILL.md): Agent Skill contract
+- [internal/desktop/skill_targets.go](https://raw.githubusercontent.com/recardo520/WingSH/main/internal/desktop/skill_targets.go): Canonical Skill installation targets
+- [SECURITY.md](https://raw.githubusercontent.com/recardo520/WingSH/main/SECURITY.md): Private vulnerability reporting
+- [CONTRIBUTING.md](https://raw.githubusercontent.com/recardo520/WingSH/main/CONTRIBUTING.md): Contribution guide
+- [LICENSE](https://raw.githubusercontent.com/recardo520/WingSH/main/LICENSE): GPL-3.0-only
+
+## Optional
+
+- [Latest release](https://github.com/recardo520/WingSH/releases/latest): Official installers and checksums
+- [Repository](https://github.com/recardo520/WingSH): Source, issues, and releases
+- [CI](https://github.com/recardo520/WingSH/actions/workflows/ci.yml): Linux, macOS, and Windows checks
